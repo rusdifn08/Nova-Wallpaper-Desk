@@ -2,7 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EyeOff, GripVertical, Layers, Lock, Unlock } from 'lucide-react';
 import type { WidgetInstance } from '../bindings';
 import { RedBinderClipSvg, StarPushPinSvg } from '../components/craft/CraftHardware';
-import { findFirstCollision, resolveNonOverlappingRect } from '../layout/NovaBentoLayoutEngine';
+import {
+  clampDragAgainstObstacles,
+  clampResizeAgainstObstacles,
+  findFirstCollision,
+  resolveNonOverlappingRect,
+} from '../layout/NovaBentoLayoutEngine';
 import { ThemeWidgetIcon, type ThemeDesignKit } from '../themes/themeDesignKits';
 
 type ResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -103,17 +108,22 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
         next = { x, y, w, h };
       }
 
-      liveRectRef.current = next;
-      setLiveRect(next);
       const otherRects = siblingsRef.current
         .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
         .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height }));
-      setIsColliding(Boolean(findFirstCollision(next, otherRects, 12)));
+      const prevRect = liveRectRef.current ?? ds.orig;
+      const outcome =
+        ds.mode === 'drag'
+          ? clampDragAgainstObstacles(prevRect, next, otherRects, { width: vpW, height: vpH }, 12)
+          : clampResizeAgainstObstacles(prevRect, next, ds.dir ?? 'se', otherRects, 12);
+
+      liveRectRef.current = outcome.rect;
+      setLiveRect(outcome.rect);
+      setIsColliding(outcome.blocked);
     };
 
     const onUp = () => {
       if (!dragState.current) return;
-      const opMode = dragState.current.mode;
       const finalRect = liveRectRef.current;
       dragState.current = null;
       liveRectRef.current = null;
@@ -122,10 +132,10 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       setIsColliding(false);
       if (finalRect) {
         let committed = finalRect;
-        if (opMode === 'drag') {
-          const otherRects = siblingsRef.current
-            .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
-            .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height }));
+        const otherRects = siblingsRef.current
+          .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
+          .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height }));
+        if (findFirstCollision(finalRect, otherRects, 10)) {
           committed = resolveNonOverlappingRect(
             finalRect,
             otherRects,
@@ -133,7 +143,7 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
               width: Math.max(640, window.innerWidth),
               height: Math.max(480, window.innerHeight),
             },
-            14,
+            12,
           );
         }
         onUpdateRef.current({
@@ -339,7 +349,7 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 p-3 overflow-y-auto mochi-scroll">{children}</div>
+        <div className="flex-1 min-h-0 p-2.5 overflow-y-auto mochi-scroll">{children}</div>
       </div>
 
       {/* Multi-Edge & 4-Corner Resize Handles (always enabled when unlocked or in Edit Mode) */}

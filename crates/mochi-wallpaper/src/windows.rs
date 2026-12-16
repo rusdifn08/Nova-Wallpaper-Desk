@@ -17,24 +17,27 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetParent,
-    GetWindowLongW, IsWindowVisible, SendMessageW, SetForegroundWindow, SetParent,
-    SetWindowLongW, SetWindowPos, ShowWindow, WindowFromPoint, GWL_EXSTYLE, GWL_STYLE,
-    HWND_BOTTOM, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SW_RESTORE, SW_SHOWNOACTIVATE, WM_COMMAND, WS_BORDER, WS_CAPTION, WS_CHILD, WS_DLGFRAME,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
-    WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE,
+    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow,
+    GetParent, GetWindow, GetWindowLongW, IsIconic, IsWindowVisible, SendMessageW,
+    SetForegroundWindow, SetParent, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, ShowWindow,
+    WindowFromPoint, GWL_EXSTYLE, GWL_STYLE, GWLP_HWNDPARENT, GW_OWNER, HWND_BOTTOM,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE,
+    SW_SHOWNOACTIVATE, WM_COMMAND, WS_BORDER, WS_CAPTION, WS_CHILD, WS_CLIPSIBLINGS,
+    WS_DLGFRAME, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX,
+    WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE,
 };
 
 static OS_ICONS_HIDDEN_BY_APP: AtomicBool = AtomicBool::new(false);
 
-unsafe fn find_shell_view_and_listview() -> Option<(HWND, Option<HWND>)> {
+unsafe fn find_shell_view_and_listview() -> Option<(HWND, HWND, Option<HWND>)> {
     unsafe {
+        let mut desktop_host_hwnd: Option<HWND> = None;
         let mut shell_view_hwnd: Option<HWND> = None;
         if let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) {
             if !progman.0.is_null() {
-                if let Ok(sv) = FindWindowExW(progman, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
+                if let Ok(sv) = FindWindowExW(progman, None, w!("SHELLDLL_DefView"), PCWSTR::null()) {
                     if !sv.0.is_null() {
+                        desktop_host_hwnd = Some(progman);
                         shell_view_hwnd = Some(sv);
                     }
                 }
@@ -50,18 +53,20 @@ unsafe fn find_shell_view_and_listview() -> Option<(HWND, Option<HWND>)> {
                 LPARAM(&mut ctx as *mut _ as isize),
             );
             if let Some(parent) = ctx.shelldll_parent {
-                if let Ok(sv) = FindWindowExW(parent, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
+                if let Ok(sv) = FindWindowExW(parent, None, w!("SHELLDLL_DefView"), PCWSTR::null()) {
                     if !sv.0.is_null() {
+                        desktop_host_hwnd = Some(parent);
                         shell_view_hwnd = Some(sv);
                     }
                 }
             }
         }
+        let host = desktop_host_hwnd?;
         let sv = shell_view_hwnd?;
         let lv = FindWindowExW(sv, None, w!("SysListView32"), PCWSTR::null())
             .ok()
             .filter(|h| !h.0.is_null());
-        Some((sv, lv))
+        Some((host, sv, lv))
     }
 }
 
@@ -70,7 +75,7 @@ pub fn restore_desktop_icons_emergency() {
         return;
     }
     unsafe {
-        if let Some((sv, lv)) = find_shell_view_and_listview() {
+        if let Some((_host, sv, lv)) = find_shell_view_and_listview() {
             let visible_now = lv.map(|h| IsWindowVisible(h).as_bool()).unwrap_or(true);
             if !visible_now {
                 let _ = SendMessageW(sv, WM_COMMAND, WPARAM(0x7402), LPARAM(0));
@@ -176,7 +181,7 @@ struct WorkerSearchCtx {
 unsafe extern "system" fn enum_windows_for_workerw(hwnd: HWND, lparam: LPARAM) -> BOOL {
     unsafe {
         let ctx = &mut *(lparam.0 as *mut WorkerSearchCtx);
-        if let Ok(shell_view) = FindWindowExW(hwnd, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
+        if let Ok(shell_view) = FindWindowExW(hwnd, None, w!("SHELLDLL_DefView"), PCWSTR::null()) {
             if !shell_view.0.is_null() {
                 ctx.shelldll_parent = Some(hwnd);
                 if let Ok(worker) = FindWindowExW(None, hwnd, w!("WorkerW"), PCWSTR::null()) {
@@ -202,7 +207,7 @@ unsafe fn is_cursor_over_desktop(pt: POINT) -> bool {
         let cls = String::from_utf16_lossy(&buf[..len as usize]);
         if matches!(
             cls.as_str(),
-            "Progman" | "WorkerW" | "SysListView32" | "SHELLDLL_DEF_VIEW"
+            "Progman" | "WorkerW" | "SysListView32" | "SHELLDLL_DefView"
         ) {
             return true;
         }
@@ -212,7 +217,7 @@ unsafe fn is_cursor_over_desktop(pt: POINT) -> bool {
                 let pcls = String::from_utf16_lossy(&buf[..plen as usize]);
                 if matches!(
                     pcls.as_str(),
-                    "Progman" | "WorkerW" | "SHELLDLL_DEF_VIEW"
+                    "Progman" | "WorkerW" | "SHELLDLL_DefView"
                 ) {
                     return true;
                 }
@@ -357,12 +362,18 @@ impl WallpaperHost for WindowsWallpaperHost {
             let _ = SetParent(hwnd, None);
             let clean_style = (current_style & !strip_chrome & !(WS_CHILD.0 as i32))
                 | (WS_POPUP.0 as i32)
-                | (WS_VISIBLE.0 as i32);
+                | (WS_VISIBLE.0 as i32)
+                | (WS_CLIPSIBLINGS.0 as i32);
             SetWindowLongW(hwnd, GWL_STYLE, clean_style);
 
-            // Interactive bottom-most desktop canvas:
-            // Remove WS_EX_NOACTIVATE and WS_EX_TRANSPARENT so clicks, drag/resize,
-            // checkboxes, and keyboard <input> typing work natively on desktop cards!
+            // Bind Win32 owner (GWLP_HWNDPARENT) to desktop_host_hwnd (Progman/WorkerW):
+            // 1) Owned top-level windows are NEVER minimized on Show Desktop / Win+D,
+            //    so clicking bottom-right Show Desktop displays NovaWalldesk instead of vanilla Windows!
+            // 2) Removing WS_EX_NOACTIVATE / WS_EX_TRANSPARENT keeps clicks & typing 100% interactive.
+            if let Some((desktop_host, _, _)) = find_shell_view_and_listview() {
+                let _ = SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, desktop_host.0 as isize);
+            }
+
             let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
             SetWindowLongW(
                 hwnd,
@@ -401,6 +412,7 @@ impl WallpaperHost for WindowsWallpaperHost {
         let hwnd = HWND(raw_hwnd.0);
         unsafe {
             let _ = SetParent(hwnd, None);
+            let _ = SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, 0);
             let _ = window.set_decorations(false);
             let _ = window.set_shadow(false);
             if let Some(orig) = *self.original_style.lock() {
@@ -513,11 +525,52 @@ impl WallpaperHost for WindowsWallpaperHost {
                 let mut last_emit = Instant::now();
                 let mut last_pt = POINT { x: -1, y: -1 };
                 let mut last_explorer_check = Instant::now();
+                let mut last_desktop_guard = Instant::now();
                 let mut last_progman_hwnd: isize = 0;
                 let mut last_work_area = unsafe { get_work_area_for_monitor(&primary_bounds) };
 
                 loop {
                     std::thread::sleep(Duration::from_millis(16));
+
+                    // Lightweight Show-Desktop & Owner Sync Guard (~150ms):
+                    // Keeps `wallpaper-primary` owned by desktop_host (Progman/WorkerW) and restored on Win+D / Show Desktop.
+                    if last_desktop_guard.elapsed() >= Duration::from_millis(150) {
+                        last_desktop_guard = Instant::now();
+                        if hitboxes.wallpaper_mode() != WallpaperAttachMode::Paused {
+                            if let Some(wp) = app_handle.get_webview_window("wallpaper-primary") {
+                                if let Ok(raw_hwnd) = wp.hwnd() {
+                                    let wp_hwnd = HWND(raw_hwnd.0);
+                                    unsafe {
+                                        if let Some((desktop_host, _, _)) = find_shell_view_and_listview() {
+                                            let cur_owner = GetWindow(wp_hwnd, GW_OWNER).unwrap_or_default();
+                                            if cur_owner != desktop_host {
+                                                let _ = SetWindowLongPtrW(
+                                                    wp_hwnd,
+                                                    GWLP_HWNDPARENT,
+                                                    desktop_host.0 as isize,
+                                                );
+                                            }
+                                            if IsIconic(wp_hwnd).as_bool()
+                                                || !IsWindowVisible(wp_hwnd).as_bool()
+                                                || GetForegroundWindow() == desktop_host
+                                            {
+                                                let _ = ShowWindow(wp_hwnd, SW_SHOWNOACTIVATE);
+                                                let _ = SetWindowPos(
+                                                    wp_hwnd,
+                                                    HWND_BOTTOM,
+                                                    last_work_area.0,
+                                                    last_work_area.1,
+                                                    last_work_area.2.max(320),
+                                                    last_work_area.3.max(240),
+                                                    SWP_NOACTIVATE,
+                                                );
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     // Explorer restart & taskbar work-area watchdog every 2 seconds
                     if last_explorer_check.elapsed() >= Duration::from_secs(2) {
@@ -652,7 +705,7 @@ impl WallpaperHost for WindowsWallpaperHost {
 
     fn is_desktop_icons_visible(&self) -> Result<bool, DomainError> {
         unsafe {
-            let (_sv, lv) = find_shell_view_and_listview()
+            let (_host, _sv, lv) = find_shell_view_and_listview()
                 .ok_or_else(|| DomainError::Wallpaper("Desktop icon host tidak ditemukan".into()))?;
             Ok(lv.map(|h| IsWindowVisible(h).as_bool()).unwrap_or(true))
         }
@@ -660,13 +713,18 @@ impl WallpaperHost for WindowsWallpaperHost {
 
     fn set_desktop_icons_visible(&self, visible: bool) -> Result<bool, DomainError> {
         unsafe {
-            let (sv, lv) = find_shell_view_and_listview()
+            let (_host, sv, lv) = find_shell_view_and_listview()
                 .ok_or_else(|| DomainError::Wallpaper("Desktop icon host tidak ditemukan".into()))?;
             let current = lv.map(|h| IsWindowVisible(h).as_bool()).unwrap_or(true);
             if current != visible {
                 let _ = SendMessageW(sv, WM_COMMAND, WPARAM(0x7402), LPARAM(0));
             }
             OS_ICONS_HIDDEN_BY_APP.store(!visible, Ordering::SeqCst);
+            info!(
+                visible,
+                changed = (current != visible),
+                "Updated Windows desktop icons visibility"
+            );
             Ok(visible)
         }
     }

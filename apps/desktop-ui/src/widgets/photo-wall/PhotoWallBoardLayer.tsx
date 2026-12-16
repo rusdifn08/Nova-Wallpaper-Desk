@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StarPushPinSvg } from '../../components/craft/CraftHardware';
 import type { SafeBounds } from '../../design-system/applySkin';
 import { useMochiStore } from '../../store/useMochiStore';
@@ -19,6 +19,8 @@ export interface PhotoSlotSpec {
 /**
  * Returns deterministic curated photo frame positions for a given theme so both
  * `PhotoWallBoardLayer` and `shuffleThemePhotoSlots` stay aligned.
+ * Themes without a specialized gallery layout still display a clean 2-frame
+ * personal Polaroid showcase in the protected center breathing room!
  */
 export function getThemePhotoSlotSpecs(theme: ThemeDef): PhotoSlotSpec[] {
   const layout = theme.photoLayout ?? 'none';
@@ -26,52 +28,72 @@ export function getThemePhotoSlotSpecs(theme: ThemeDef): PhotoSlotSpec[] {
     case 'strip_plus_twine7':
       return [
         // Vertical 3-photo strip anchored left-center
-        { slotKey: 'strip_1', frameStyle: 'photobooth_strip_cell', rotationDeg: -2, xRatio: 0.25, yRatio: 0.14, widthPx: 112, heightPx: 92 },
-        { slotKey: 'strip_2', frameStyle: 'photobooth_strip_cell', rotationDeg: -2, xRatio: 0.25, yRatio: 0.30, widthPx: 112, heightPx: 92 },
-        { slotKey: 'strip_3', frameStyle: 'photobooth_strip_cell', rotationDeg: -2, xRatio: 0.25, yRatio: 0.46, widthPx: 112, heightPx: 92 },
+        { slotKey: 'strip_1', frameStyle: 'photobooth_strip_cell', rotationDeg: -2, xRatio: 0.28, yRatio: 0.14, widthPx: 108, heightPx: 88 },
+        { slotKey: 'strip_2', frameStyle: 'photobooth_strip_cell', rotationDeg: -2, xRatio: 0.28, yRatio: 0.31, widthPx: 108, heightPx: 88 },
+        { slotKey: 'strip_3', frameStyle: 'photobooth_strip_cell', rotationDeg: -2, xRatio: 0.28, yRatio: 0.48, widthPx: 108, heightPx: 88 },
         // 4 hanging Polaroids on top twine string
-        { slotKey: 'twine_1', frameStyle: 'twine_clothespin', rotationDeg: -4, xRatio: 0.38, yRatio: 0.08, widthPx: 122, heightPx: 108, defaultCaption: 'momen 1 ✨' },
-        { slotKey: 'twine_2', frameStyle: 'twine_clothespin', rotationDeg: 3, xRatio: 0.50, yRatio: 0.10, widthPx: 122, heightPx: 108, defaultCaption: 'momen 2' },
-        { slotKey: 'twine_3', frameStyle: 'twine_clothespin', rotationDeg: -2.5, xRatio: 0.62, yRatio: 0.09, widthPx: 122, heightPx: 108, defaultCaption: 'liburan!' },
-        { slotKey: 'twine_4', frameStyle: 'twine_clothespin', rotationDeg: 4, xRatio: 0.74, yRatio: 0.08, widthPx: 122, heightPx: 108, defaultCaption: 'kenangan' },
+        { slotKey: 'twine_1', frameStyle: 'twine_clothespin', rotationDeg: -4, xRatio: 0.39, yRatio: 0.09, widthPx: 118, heightPx: 102, defaultCaption: 'momen 1 ✨' },
+        { slotKey: 'twine_2', frameStyle: 'twine_clothespin', rotationDeg: 3, xRatio: 0.50, yRatio: 0.11, widthPx: 118, heightPx: 102, defaultCaption: 'momen 2' },
+        { slotKey: 'twine_3', frameStyle: 'twine_clothespin', rotationDeg: -2.5, xRatio: 0.61, yRatio: 0.10, widthPx: 118, heightPx: 102, defaultCaption: 'liburan!' },
+        { slotKey: 'twine_4', frameStyle: 'twine_clothespin', rotationDeg: 4, xRatio: 0.70, yRatio: 0.09, widthPx: 118, heightPx: 102, defaultCaption: 'kenangan' },
       ];
     case 'gallery6':
       return [
-        { slotKey: 'gal_1', frameStyle: 'polaroid_single', rotationDeg: -2, xRatio: 0.35, yRatio: 0.10, widthPx: 132, heightPx: 114, defaultCaption: 'memori #1' },
-        { slotKey: 'gal_2', frameStyle: 'polaroid_single', rotationDeg: 1.5, xRatio: 0.49, yRatio: 0.08, widthPx: 132, heightPx: 114, defaultCaption: 'memori #2' },
-        { slotKey: 'gal_3', frameStyle: 'polaroid_single', rotationDeg: 3, xRatio: 0.63, yRatio: 0.10, widthPx: 132, heightPx: 114, defaultCaption: 'memori #3' },
-        { slotKey: 'gal_4', frameStyle: 'polaroid_single', rotationDeg: 2, xRatio: 0.35, yRatio: 0.42, widthPx: 132, heightPx: 114, defaultCaption: 'memori #4' },
-        { slotKey: 'gal_5', frameStyle: 'polaroid_single', rotationDeg: -1.5, xRatio: 0.49, yRatio: 0.40, widthPx: 132, heightPx: 114, defaultCaption: 'memori #5' },
-        { slotKey: 'gal_6', frameStyle: 'polaroid_single', rotationDeg: -3, xRatio: 0.63, yRatio: 0.42, widthPx: 132, heightPx: 114, defaultCaption: 'memori #6' },
+        { slotKey: 'gal_1', frameStyle: 'polaroid_single', rotationDeg: -2, xRatio: 0.34, yRatio: 0.11, widthPx: 124, heightPx: 104, defaultCaption: 'memori #1' },
+        { slotKey: 'gal_2', frameStyle: 'polaroid_single', rotationDeg: 1.5, xRatio: 0.46, yRatio: 0.09, widthPx: 124, heightPx: 104, defaultCaption: 'memori #2' },
+        { slotKey: 'gal_3', frameStyle: 'polaroid_single', rotationDeg: 3, xRatio: 0.58, yRatio: 0.11, widthPx: 124, heightPx: 104, defaultCaption: 'memori #3' },
+        { slotKey: 'gal_4', frameStyle: 'polaroid_single', rotationDeg: 2, xRatio: 0.34, yRatio: 0.44, widthPx: 124, heightPx: 104, defaultCaption: 'memori #4' },
+        { slotKey: 'gal_5', frameStyle: 'polaroid_single', rotationDeg: -1.5, xRatio: 0.46, yRatio: 0.42, widthPx: 124, heightPx: 104, defaultCaption: 'memori #5' },
+        { slotKey: 'gal_6', frameStyle: 'polaroid_single', rotationDeg: -3, xRatio: 0.58, yRatio: 0.44, widthPx: 124, heightPx: 104, defaultCaption: 'memori #6' },
       ];
     case 'newyear3':
       return [
-        { slotKey: 'twine_1', frameStyle: 'twine_clothespin', rotationDeg: -3.5, xRatio: 0.36, yRatio: 0.10, widthPx: 132, heightPx: 116, defaultCaption: 'harapan #1' },
-        { slotKey: 'twine_2', frameStyle: 'twine_clothespin', rotationDeg: 2, xRatio: 0.50, yRatio: 0.12, widthPx: 132, heightPx: 116, defaultCaption: 'momen emas' },
-        { slotKey: 'twine_3', frameStyle: 'twine_clothespin', rotationDeg: -2, xRatio: 0.64, yRatio: 0.10, widthPx: 132, heightPx: 116, defaultCaption: 'tahun baru ✨' },
+        { slotKey: 'twine_1', frameStyle: 'twine_clothespin', rotationDeg: -3.5, xRatio: 0.34, yRatio: 0.12, widthPx: 124, heightPx: 106, defaultCaption: 'harapan #1' },
+        { slotKey: 'twine_2', frameStyle: 'twine_clothespin', rotationDeg: 2, xRatio: 0.47, yRatio: 0.14, widthPx: 124, heightPx: 106, defaultCaption: 'momen emas' },
+        { slotKey: 'twine_3', frameStyle: 'twine_clothespin', rotationDeg: -2, xRatio: 0.60, yRatio: 0.12, widthPx: 124, heightPx: 106, defaultCaption: 'tahun baru ✨' },
       ];
     case 'polaroid2':
       return [
-        { slotKey: 'polaroid_1', frameStyle: 'polaroid_single', rotationDeg: -3.5, xRatio: 0.37, yRatio: 0.12, widthPx: 146, heightPx: 130, defaultCaption: 'kenangan manis' },
-        { slotKey: 'polaroid_2', frameStyle: 'polaroid_single', rotationDeg: 3.5, xRatio: 0.54, yRatio: 0.15, widthPx: 146, heightPx: 130, defaultCaption: 'hari spesial ♥' },
+        { slotKey: 'polaroid_1', frameStyle: 'polaroid_single', rotationDeg: -3.5, xRatio: 0.35, yRatio: 0.50, widthPx: 134, heightPx: 114, defaultCaption: 'kenangan manis' },
+        { slotKey: 'polaroid_2', frameStyle: 'polaroid_single', rotationDeg: 3.5, xRatio: 0.54, yRatio: 0.52, widthPx: 134, heightPx: 114, defaultCaption: 'hari spesial ♥' },
       ];
     case 'polaroid1':
       return [
-        { slotKey: 'polaroid_main', frameStyle: 'polaroid_single', rotationDeg: -2.5, xRatio: 0.42, yRatio: 0.14, widthPx: 158, heightPx: 142, defaultCaption: 'favoritku ✨' },
+        { slotKey: 'polaroid_main', frameStyle: 'polaroid_single', rotationDeg: -2.5, xRatio: 0.43, yRatio: 0.50, widthPx: 148, heightPx: 124, defaultCaption: 'favoritku ✨' },
       ];
+    case 'none':
     default:
-      return [];
+      // Always-visible clean 2-frame personal Polaroid showcase in protected center breathing zone
+      return [
+        { slotKey: 'polaroid_1', frameStyle: 'polaroid_single', rotationDeg: -3, xRatio: 0.34, yRatio: 0.56, widthPx: 134, heightPx: 112, defaultCaption: 'foto kita ✨' },
+        { slotKey: 'polaroid_2', frameStyle: 'polaroid_single', rotationDeg: 2.5, xRatio: 0.52, yRatio: 0.58, widthPx: 134, heightPx: 112, defaultCaption: 'kenangan ♥' },
+      ];
   }
 }
 
 export const PhotoWallBoardLayer: React.FC<{
   theme: ThemeDef;
   safeBounds: SafeBounds;
-}> = ({ theme, safeBounds }) => {
+}> = ({ theme }) => {
   const { settings, userPhotos, photoSlots } = useMochiStore();
+  const [vp, setVp] = useState(() => ({
+    width: Math.max(800, window.innerWidth || 1280),
+    height: Math.max(540, window.innerHeight || 720),
+  }));
+
+  useEffect(() => {
+    const onResize = () => {
+      setVp({
+        width: Math.max(800, window.innerWidth || 1280),
+        height: Math.max(540, window.innerHeight || 720),
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const specs = useMemo(() => getThemePhotoSlotSpecs(theme), [theme]);
-  if (!settings?.visibility.wallpaper.photo_wall || specs.length === 0) {
+  if (settings?.visibility.wallpaper.photo_wall === false || specs.length === 0) {
     return null;
   }
 
@@ -84,20 +106,16 @@ export const PhotoWallBoardLayer: React.FC<{
     theme.photoLayout === 'strip_plus_twine7' || theme.photoLayout === 'newyear3';
   const hasStripBacking = theme.photoLayout === 'strip_plus_twine7';
 
+  // Keep photo frames cleanly inside the center breathing zone, never colliding with left/right Bento columns
+  const sideColReserve = Math.round(Math.max(256, Math.min(296, vp.width * 0.215))) + 30;
+  const frameScale = vp.width < 1180 ? 0.86 : 1;
+
   return (
-    <div
-      className="pointer-events-none absolute z-10"
-      style={{
-        left: `${safeBounds.x}px`,
-        top: `${safeBounds.y}px`,
-        width: `${safeBounds.width}px`,
-        height: `${safeBounds.height}px`,
-      }}
-    >
+    <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
       {/* Curved Catenary Twine Rope across top photo zone */}
       {hasTwine && (
         <svg
-          className="absolute left-[34%] top-[6%] w-[54%] h-14 overflow-visible pointer-events-none"
+          className="absolute left-[34%] top-[6%] w-[36%] h-14 overflow-visible pointer-events-none"
           viewBox="0 0 600 60"
           preserveAspectRatio="none"
         >
@@ -116,10 +134,10 @@ export const PhotoWallBoardLayer: React.FC<{
         <div
           className="absolute bg-[#FFFDF8] border border-black/10 rounded-sm shadow-md pointer-events-none"
           style={{
-            left: '24%',
+            left: `${Math.max(sideColReserve, Math.round(vp.width * 0.27))}px`,
             top: '12%',
-            width: '128px',
-            height: '390px',
+            width: `${Math.round(124 * frameScale)}px`,
+            height: `${Math.round(360 * frameScale)}px`,
             transform: 'rotate(-2deg)',
           }}
         >
@@ -142,13 +160,25 @@ export const PhotoWallBoardLayer: React.FC<{
       {specs.map((spec) => {
         const slot = slotMap.get(spec.slotKey);
         const photo = slot?.photo_id ? photoMap.get(slot.photo_id) : undefined;
+        const scaledW = Math.round(spec.widthPx * frameScale);
+        const scaledH = Math.round(spec.heightPx * frameScale);
+        const minLeft = sideColReserve;
+        const maxLeft = Math.max(minLeft, vp.width - sideColReserve - scaledW);
+        const rawLeft = Math.round(spec.xRatio * vp.width);
+        const clampedLeft = Math.max(minLeft, Math.min(maxLeft, rawLeft));
+
+        const minTop = 56;
+        const maxTop = Math.max(minTop, vp.height - 96 - scaledH);
+        const rawTop = Math.round(spec.yRatio * vp.height);
+        const clampedTop = Math.max(minTop, Math.min(maxTop, rawTop));
+
         return (
           <div
             key={`${theme.id}:${spec.slotKey}`}
             className="pointer-events-auto absolute"
             style={{
-              left: `${Math.round(spec.xRatio * Math.max(320, safeBounds.width - spec.widthPx))}px`,
-              top: `${Math.round(spec.yRatio * Math.max(240, safeBounds.height - spec.heightPx))}px`,
+              left: `${clampedLeft}px`,
+              top: `${clampedTop}px`,
             }}
           >
             <InteractivePhotoFrame
@@ -158,8 +188,8 @@ export const PhotoWallBoardLayer: React.FC<{
               rotationDeg={spec.rotationDeg}
               slot={slot}
               photo={photo}
-              widthPx={spec.widthPx}
-              heightPx={spec.heightPx}
+              widthPx={scaledW}
+              heightPx={scaledH}
               defaultCaption={spec.defaultCaption}
             />
           </div>

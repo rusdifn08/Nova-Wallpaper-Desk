@@ -354,7 +354,7 @@ pub fn run() {
                 }
                 cfg.wallpaper.desktop_vault_hide_os_icons
             };
-            if should_hide_os_icons {
+            if should_hide_os_icons && std::env::var("NOVADESK_SMOKE_KEEP_OS_ICONS").is_err() {
                 let _ = wallpaper_host.set_desktop_icons_visible(false);
             }
 

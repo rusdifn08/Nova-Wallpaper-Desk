@@ -60,6 +60,126 @@ export function findFirstCollision(
 }
 
 /**
+ * Clamps drag movement against viewport boundaries and stops cleanly at the edges of sibling cards
+ * (axis-separated so dragging along a touching card edge still slides smoothly).
+ */
+export function clampDragAgainstObstacles(
+  prev: GridRect,
+  desired: GridRect,
+  others: GridRect[],
+  viewport: { width: number; height: number },
+  gutterPx = 12,
+): { rect: GridRect; blocked: boolean } {
+  const minX = 12;
+  const minY = 48;
+  const maxX = Math.max(minX, viewport.width - desired.w - 12);
+  const maxY = Math.max(minY, viewport.height - desired.h - 56);
+
+  const clampedDesired: GridRect = {
+    x: Math.max(minX, Math.min(maxX, Math.round(desired.x))),
+    y: Math.max(minY, Math.min(maxY, Math.round(desired.y))),
+    w: desired.w,
+    h: desired.h,
+  };
+
+  if (!findFirstCollision(clampedDesired, others, gutterPx)) {
+    return { rect: clampedDesired, blocked: false };
+  }
+
+  // Axis X pass
+  const candX: GridRect = { x: clampedDesired.x, y: prev.y, w: prev.w, h: prev.h };
+  for (const o of others) {
+    if (!intersectsWithGutter(candX, o, gutterPx)) continue;
+    if (clampedDesired.x > prev.x) {
+      candX.x = Math.min(candX.x, o.x - prev.w - gutterPx);
+    } else if (clampedDesired.x < prev.x) {
+      candX.x = Math.max(candX.x, o.x + o.w + gutterPx);
+    }
+  }
+  candX.x = Math.max(minX, Math.min(maxX, Math.round(candX.x)));
+  if (findFirstCollision(candX, others, gutterPx)) {
+    candX.x = Math.max(minX, Math.min(maxX, Math.round(prev.x)));
+  }
+
+  // Axis Y pass
+  const resolvedX = candX.x;
+  const candY: GridRect = { x: resolvedX, y: clampedDesired.y, w: prev.w, h: prev.h };
+  for (const o of others) {
+    if (!intersectsWithGutter(candY, o, gutterPx)) continue;
+    if (clampedDesired.y > prev.y) {
+      candY.y = Math.min(candY.y, o.y - prev.h - gutterPx);
+    } else if (clampedDesired.y < prev.y) {
+      candY.y = Math.max(candY.y, o.y + o.h + gutterPx);
+    }
+  }
+  candY.y = Math.max(minY, Math.min(maxY, Math.round(candY.y)));
+  if (findFirstCollision(candY, others, gutterPx)) {
+    candY.y = Math.max(minY, Math.min(maxY, Math.round(prev.y)));
+  }
+
+  return {
+    rect: { x: resolvedX, y: candY.y, w: prev.w, h: prev.h },
+    blocked: true,
+  };
+}
+
+/**
+ * Clamps card resize edges so resizing stops cleanly at adjacent sibling widget edges.
+ */
+export function clampResizeAgainstObstacles(
+  prev: GridRect,
+  desired: GridRect,
+  dir: string,
+  others: GridRect[],
+  gutterPx = 12,
+): { rect: GridRect; blocked: boolean } {
+  if (!findFirstCollision(desired, others, gutterPx)) {
+    return { rect: desired, blocked: false };
+  }
+
+  const minW = 160;
+  const minH = 96;
+  const cand: GridRect = { ...desired };
+
+  for (const o of others) {
+    if (!intersectsWithGutter(cand, o, gutterPx)) continue;
+    if (dir.includes('e')) {
+      const maxRight = Math.max(cand.x + minW, o.x - gutterPx);
+      if (cand.x + cand.w > o.x - gutterPx && prev.x + prev.w <= o.x - gutterPx) {
+        cand.w = Math.max(minW, Math.min(cand.w, maxRight - cand.x));
+      }
+    }
+    if (dir.includes('w')) {
+      const minLeft = Math.min(cand.x + cand.w - minW, o.x + o.w + gutterPx);
+      if (cand.x < o.x + o.w + gutterPx && prev.x >= o.x + o.w + gutterPx) {
+        const right = cand.x + cand.w;
+        cand.x = Math.max(cand.x, minLeft);
+        cand.w = Math.max(minW, right - cand.x);
+      }
+    }
+    if (dir.includes('s')) {
+      const maxBot = Math.max(cand.y + minH, o.y - gutterPx);
+      if (cand.y + cand.h > o.y - gutterPx && prev.y + prev.h <= o.y - gutterPx) {
+        cand.h = Math.max(minH, Math.min(cand.h, maxBot - cand.y));
+      }
+    }
+    if (dir.includes('n')) {
+      const minTop = Math.min(cand.y + cand.h - minH, o.y + o.h + gutterPx);
+      if (cand.y < o.y + o.h + gutterPx && prev.y >= o.y + o.h + gutterPx) {
+        const bottom = cand.y + cand.h;
+        cand.y = Math.max(cand.y, minTop);
+        cand.h = Math.max(minH, bottom - cand.y);
+      }
+    }
+  }
+
+  if (findFirstCollision(cand, others, gutterPx)) {
+    return { rect: prev, blocked: true };
+  }
+  return { rect: cand, blocked: true };
+}
+
+/**
  * Clamps `candidate` inside viewport bounds and, if it collides with any existing widget,
  * searches outward in spiral steps of 16px to find the closest clean non-overlapping spot.
  */
@@ -130,7 +250,12 @@ export function detectLegacyOverlaps(widgets: WidgetInstance[]): boolean {
       w: visible[i].width,
       h: visible[i].height,
     };
-    if (a.x + a.w > vpW - 6 || a.y + a.h > vpH - 48) {
+    if (
+      a.x + a.w > vpW - 8 ||
+      a.y + a.h > vpH - 48 ||
+      a.w > vpW * 0.35 ||
+      a.h > vpH * 0.65
+    ) {
       return true;
     }
     for (let j = i + 1; j < visible.length; j++) {
@@ -167,32 +292,31 @@ export function buildCuratedV4Slots(
   const vpW = Math.max(800, window.innerWidth || 1280);
   const vpH = Math.max(540, window.innerHeight || 720);
 
-  const leftMargin = 20;
-  const rightMargin = 20;
-  const topY = 54;
-  const deskReserve = 94; // Reserve bottom Desk Ledge + Folder Portal Dock + Pro Pet
-  const availH = Math.max(380, vpH - topY - deskReserve);
-  const sideW = Math.max(248, Math.min(300, Math.round(vpW * 0.22)));
-  const rightX = vpW - rightMargin - sideW;
+  const sideMargin = 18;
+  const topY = 50;
+  const bottomReserve = 66; // Desk Ledge + compact controls
+  const availH = Math.max(420, vpH - topY - bottomReserve);
+  const sideW = Math.round(Math.max(256, Math.min(296, vpW * 0.215)));
+  const rightX = vpW - sideMargin - sideW;
 
-  const calH = Math.round(availH * 0.61);
-  const progH = Math.max(128, availH - calH - DEFAULT_GUTTER_PX);
+  const calH = Math.min(346, Math.max(292, Math.round(availH * 0.62)));
+  const progH = Math.min(168, Math.max(146, availH - calH - DEFAULT_GUTTER_PX));
 
-  const todoH = Math.round(availH * 0.50);
-  const pomoH = Math.max(172, availH - todoH - DEFAULT_GUTTER_PX);
+  const todoH = Math.min(308, Math.max(248, Math.round(availH * 0.54)));
+  const pomoH = Math.min(220, Math.max(188, availH - todoH - DEFAULT_GUTTER_PX));
 
   const slots: CuratedSlotDef[] = [
     {
       slotCode: 'SLOT_A',
       widgetType: 'calendar_agenda',
       label: 'Kalender & Agenda',
-      rect: { x: leftMargin, y: topY, w: sideW, h: calH },
+      rect: { x: sideMargin, y: topY, w: sideW, h: calH },
     },
     {
       slotCode: 'SLOT_B',
       widgetType: 'daily_progress',
       label: 'Progres & Jurnal',
-      rect: { x: leftMargin, y: topY + calH + DEFAULT_GUTTER_PX, w: sideW, h: progH },
+      rect: { x: sideMargin, y: topY + calH + DEFAULT_GUTTER_PX, w: sideW, h: progH },
     },
     {
       slotCode: 'SLOT_D',
@@ -208,13 +332,13 @@ export function buildCuratedV4Slots(
     },
   ];
 
-  // Optional Poster Quote only on >=1440px logical wide screens
-  if (themeDef.hasPoster && vpW >= 1440) {
+  // Compact Center-Top Poster Quote fit-content card on >=1200px logical screens
+  if (themeDef.hasPoster && vpW >= 1200) {
     slots.push({
       slotCode: 'SLOT_F',
       widgetType: 'poster_quote',
       label: 'Poster Kutipan',
-      rect: { x: leftMargin + sideW + 24, y: topY, w: 230, h: 160 },
+      rect: { x: sideMargin + sideW + 20, y: topY, w: 248, h: 104 },
     });
   }
 

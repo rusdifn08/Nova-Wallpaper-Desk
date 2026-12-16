@@ -16,7 +16,6 @@ import { applySkinToDocument } from '../../design-system/applySkin';
 import { useMochiStore } from '../../store/useMochiStore';
 import { resolveEffectiveThemeId } from '../../themes/seasonalResolver';
 import { getThemeDef } from '../../themes/themeCatalog';
-import { DesktopFolderDock } from '../../widgets/app-vault/DesktopFolderDock';
 import { AppGenreFoldersWidget } from '../../widgets/apps/AppGenreFoldersWidget';
 import { ProPetCanvas } from '../../widgets/roaming-pet/ProPetCanvas';
 import { UtilityDrawer } from '../../widgets/utility/UtilityDrawer';
@@ -173,8 +172,7 @@ export const OverlayWindow: React.FC = () => {
         />
       )}
 
-      {/* v4.0 In-Wallpaper App Folder Portal Dock (macOS/iOS Squircle Shelf + Clean Desktop Toggle) */}
-      <DesktopFolderDock />
+      {/* DesktopFolderDock moved to WallpaperWindow so it never floats above running apps */}
 
       {/* Single Sleek Top-Right Control Pill: [25:00 ▶ | 📁 | 🎛 Utilitas | Layout | ⚙] */}
       <div

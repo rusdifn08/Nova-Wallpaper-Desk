@@ -1,5 +1,18 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { BookOpen, Check, EyeOff, LayoutGrid, Plus, Sparkles, StickyNote, Wand2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import {
+  BookOpen,
+  Camera,
+  Check,
+  EyeOff,
+  LayoutGrid,
+  Palette,
+  Plus,
+  Sparkles,
+  StickyNote,
+  Wand2,
+  X,
+} from 'lucide-react';
 import { commands, type HitboxRect, type Note, type WidgetInstance } from '../../bindings';
 import { RoamingAnimalsLayer } from '../../companions/RoamingAnimalsLayer';
 import { GreetingBubblePill } from '../../components/craft/CraftHardware';
@@ -14,12 +27,17 @@ import { useMochiStore } from '../../store/useMochiStore';
 import { CraftMaterialOverlays } from '../../themes/materials/CraftMaterialOverlays';
 import { RoomBackdropLayer } from '../../themes/RoomBackdropLayer';
 import { resolveEffectiveThemeId } from '../../themes/seasonalResolver';
-import { getThemeDef } from '../../themes/themeCatalog';
+import { getThemeDef, LAUNCH_THEMES } from '../../themes/themeCatalog';
 import { resolveThemeDesignKit } from '../../themes/themeDesignKits';
 import { WallpaperCanvas } from '../../themes/WallpaperCanvas';
+import { DesktopFolderDock } from '../../widgets/app-vault/DesktopFolderDock';
 import { MochiWidgetContainer } from '../../widgets/MochiWidgetContainer';
-import { PhotoWallBoardLayer } from '../../widgets/photo-wall/PhotoWallBoardLayer';
+import {
+  getThemePhotoSlotSpecs,
+  PhotoWallBoardLayer,
+} from '../../widgets/photo-wall/PhotoWallBoardLayer';
 import { renderWidgetContent, StickyNoteCard } from '../../widgets/WallpaperWidgets';
+import { OpenBookJournalModal } from '../journal/OpenBookJournalModal';
 
 const ALL_WIDGET_TYPES = [
   'calendar_agenda',
@@ -50,13 +68,17 @@ export const WallpaperWindow: React.FC = () => {
     interactiveWallpaperMode,
     workArea,
     appFolders,
+    photoSlots,
     setEditLayoutMode,
+    setJournalOpen,
     setCompanionBubble,
+    updateSettings,
     refreshBootstrap,
   } = useMochiStore();
 
   const overlayRootRef = useRef<HTMLDivElement>(null);
   const autoTidiedRef = useRef(false);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
 
   // Determine effective UI theme palette + skin pack + full design kit (honoring Mode Ikut Musim!)
   const { effectiveThemeId } = resolveEffectiveThemeId(settings);
@@ -97,19 +119,20 @@ export const WallpaperWindow: React.FC = () => {
     return () => window.removeEventListener('resize', onResize);
   }, [ready, settings, widgets, themeDef, workArea, refreshBootstrap]);
 
-  // Keyboard shortcuts: Ctrl+J opens Journal in foreground Dashboard, Esc exits Edit Layout / Interactive Mode
+  // Keyboard shortcuts: Ctrl+J opens Journal directly inline over wallpaper, Esc exits Edit Layout / Interactive Mode
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault();
-        void commands.openDashboardWithView('journal');
+        void commands.playUiSfx('page_flip');
+        setJournalOpen(true);
       } else if (e.key === 'Escape' && (editLayoutMode || interactiveWallpaperMode)) {
         void setEditLayoutMode(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editLayoutMode, interactiveWallpaperMode, setEditLayoutMode]);
+  }, [editLayoutMode, interactiveWallpaperMode, setEditLayoutMode, setJournalOpen]);
 
   // Sync wallpaper hitboxes whenever layout, notes, or visibility changes
   useEffect(() => {
@@ -137,29 +160,8 @@ export const WallpaperWindow: React.FC = () => {
     const t = setTimeout(syncBoxes, 120);
     const ro = new ResizeObserver(syncBoxes);
     if (overlayRootRef.current) ro.observe(overlayRootRef.current);
-    const handleSpawnSticky = async () => {
-    await commands.playUiSfx('sticky_peel');
-    const offsetCount = pinnedNotes.length % 5;
-    const paletteCycle = ['pastel_yellow', 'sakura', 'mint', 'sky', 'lavender'];
-    const posX = Math.round(safeBounds.x + 24 + offsetCount * 28);
-    const posY = Math.round(safeBounds.y + 44 + offsetCount * 22);
-    await commands.upsertNote({
-      id: null,
-      title: 'Catatan Cepat',
-      content_md: 'Tulis ide atau pengingat di sini...',
-      note_type: 'sticky',
-      paper_style: paletteCycle[pinnedNotes.length % paletteCycle.length],
-      is_pinned: true,
-      pos_x: posX,
-      pos_y: posY,
-      width: null,
-      height: null,
-      rotation_deg: ((offsetCount % 3) - 1) * 1.5,
-    });
-    await refreshBootstrap();
-  };
 
-  return () => {
+    return () => {
       clearTimeout(t);
       ro.disconnect();
     };
@@ -310,6 +312,54 @@ export const WallpaperWindow: React.FC = () => {
     await refreshBootstrap();
   };
 
+  const handleQuickAddPhoto = async () => {
+    const selected = await openDialog({
+      multiple: false,
+      title: 'Tambah Foto Kenangan ke Wallpaper',
+      filters: [{ name: 'Foto', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }],
+    });
+    if (typeof selected !== 'string') return;
+    const res = await commands.ingestUserPhotos([selected]);
+    if (res.status === 'ok' && res.data.length > 0) {
+      const specs = getThemePhotoSlotSpecs(themeDef);
+      const usedKeys = new Set(
+        photoSlots
+          .filter((s) => s.theme_id === themeDef.id && s.photo_id)
+          .map((s) => s.slot_key),
+      );
+      const targetSpec = specs.find((sp) => !usedKeys.has(sp.slotKey)) ?? specs[0];
+      if (targetSpec) {
+        await commands.assignPhotoToSlot(
+          themeDef.id,
+          targetSpec.slotKey,
+          targetSpec.frameStyle,
+          targetSpec.rotationDeg,
+          res.data[0].id,
+        );
+      }
+      await commands.playUiSfx('camera_shutter');
+      await refreshBootstrap();
+    }
+  };
+
+  const handleSelectThemeInline = async (themeId: string) => {
+    const t = getThemeDef(themeId);
+    await commands.playUiSfx('radio_click');
+    await updateSettings({
+      ...settings,
+      wallpaper: {
+        ...settings.wallpaper,
+        theme_id: t.id,
+        base_theme_id: t.id,
+        ui_palette: t.uiPalette,
+        ui_skin_pack: t.skinPack ?? settings.wallpaper.ui_skin_pack,
+        weather_override: t.defaultWeather,
+      },
+    });
+    setThemePickerOpen(false);
+    await refreshBootstrap();
+  };
+
   return (
     <div
       ref={overlayRootRef}
@@ -418,19 +468,88 @@ export const WallpaperWindow: React.FC = () => {
         />
       ))}
 
-      {/* Subtle Bottom-Right Grounding Ledge Actions: Jurnal + Sticky + Edit Layout + Studio */}
+      {/* Collapsible & Draggable In-Wallpaper App Folder Portal Dock (stays on wallpaper only) */}
+      <DesktopFolderDock />
+
+      {/* Inline Theme Switcher Popover (no jump to Settings/Studio) */}
+      {themePickerOpen && (
+        <div
+          data-hitbox-id="wallpaper_theme_popover"
+          className="fixed bottom-14 right-4 z-40 w-[340px] max-w-[92vw] p-3 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
+              <Palette className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Pilih Tema Wallpaper
+            </span>
+            <button
+              type="button"
+              onClick={() => setThemePickerOpen(false)}
+              className="p-1 rounded-lg hover:bg-[var(--surface-interactive)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 max-h-60 overflow-y-auto mochi-scroll pr-0.5">
+            {LAUNCH_THEMES.map((t) => {
+              const active = t.id === effectiveThemeId;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => void handleSelectThemeInline(t.id)}
+                  className={`flex items-center gap-2 p-1.5 rounded-xl text-left border transition-all cursor-pointer ${
+                    active
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 ring-1 ring-[var(--accent-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-interactive)]/60 hover:bg-[var(--surface-interactive)]'
+                  }`}
+                >
+                  <span
+                    className="w-6 h-6 rounded-lg shrink-0 border border-black/10"
+                    style={{ background: t.previewGradient }}
+                  />
+                  <span className="text-[11px] font-bold truncate leading-tight flex-1">{t.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Bottom-Right Grounding Ledge Actions: Jurnal + Foto + Tema + Sticky + Edit + Studio */}
       <div className="fixed bottom-1.5 right-4 z-30 flex items-center gap-1.5">
         <button
           type="button"
           data-hitbox-id="wallpaper_journal_btn"
           onClick={() => {
             void commands.playUiSfx('page_flip');
-            void commands.openDashboardWithView('journal');
+            setJournalOpen(true);
           }}
-          className="px-3 py-1 rounded-full mochi-widget-surface text-[11px] font-bold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
-          title="Buka Jurnal 2 Halaman (Ctrl+J)"
+          className="px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-bold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+          title="Buka Jurnal 2 Halaman langsung di desktop (Ctrl+J)"
         >
           <BookOpen className="w-3 h-3 text-[var(--accent-primary)]" /> Jurnal ✎
+        </button>
+
+        <button
+          type="button"
+          data-hitbox-id="wallpaper_photo_btn"
+          onClick={() => void handleQuickAddPhoto()}
+          className="px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-bold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+          title="Tambah Foto langsung ke bingkai Polaroid desktop"
+        >
+          <Camera className="w-3 h-3 text-[var(--accent-secondary)]" /> + Foto
+        </button>
+
+        <button
+          type="button"
+          data-hitbox-id="wallpaper_theme_btn"
+          onClick={() => setThemePickerOpen((v) => !v)}
+          className={`px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-bold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer ${
+            themePickerOpen ? 'ring-2 ring-[var(--accent-primary)]' : ''
+          }`}
+          title="Ganti tema langsung di wallpaper tanpa membuka Settings"
+        >
+          <Palette className="w-3 h-3 text-[var(--accent-primary)]" /> Tema
         </button>
 
         {vis.sticky_spawner && (
@@ -438,7 +557,7 @@ export const WallpaperWindow: React.FC = () => {
             type="button"
             data-hitbox-id="wallpaper_sticky_spawner"
             onClick={() => void handleSpawnSticky()}
-            className="mochi-tactile-btn px-3 py-1 rounded-full bg-[var(--accent-primary)] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            className="mochi-tactile-btn px-2.5 py-1 rounded-full bg-[var(--accent-primary)] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             title="Tambah Sticky Note Baru"
           >
             <StickyNote className="w-3 h-3" /> + sticky
@@ -465,6 +584,9 @@ export const WallpaperWindow: React.FC = () => {
           <Sparkles className="w-3 h-3 text-[var(--accent-primary)]" /> Studio
         </button>
       </div>
+
+      {/* Inline 2-Page Open Book Journal Modal directly over Wallpaper (no jump to Studio!) */}
+      <OpenBookJournalModal />
 
       {/* Floating Canvas Studio Toolbar when Editing Layout / Resizing */}
       {editLayoutMode && (

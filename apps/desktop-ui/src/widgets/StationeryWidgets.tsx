@@ -1,11 +1,16 @@
 import React, { useMemo, useState } from 'react';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import {
   BookOpen,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
+  ImagePlus,
+  Pencil,
   Plus,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { commands } from '../bindings';
 import { RedBinderClipSvg } from '../components/craft/CraftHardware';
@@ -53,7 +58,7 @@ export const DailyProgressCardBody: React.FC = () => {
         type="button"
         onClick={async () => {
           await commands.playUiSfx('page_flip');
-          await commands.openDashboardWithView('journal');
+          useMochiStore.getState().setJournalOpen(true);
         }}
         className="mochi-tactile-btn w-full py-2 px-3 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
       >
@@ -254,10 +259,10 @@ export const TearOffCalendarWidgetBody: React.FC = () => {
 };
 
 // ============================================================================
-// 4. TWO-LINE TYPOGRAPHIC POSTER & LOCAL PHOTO FRAME CARD (v3.0)
+// 4. TWO-LINE TYPOGRAPHIC POSTER & LOCAL PHOTO FRAME CARD (v4.1 Inline Editable)
 // ============================================================================
 export const PosterQuoteCardBody: React.FC = () => {
-  const { profile, settings } = useMochiStore();
+  const { profile, settings, refreshBootstrap } = useMochiStore();
   const themeDef = getThemeDef(settings?.wallpaper.theme_id ?? 'mochi_cat_cafe');
   const rawL1 = profile?.poster_quote?.trim() || '';
   const rawL2 = profile?.poster_quote_line_2?.trim() || '';
@@ -265,33 +270,131 @@ export const PosterQuoteCardBody: React.FC = () => {
   const line2 = rawL1 || rawL2 ? rawL2 : themeDef.defaultPosterLine2 || 'setiap hari';
   const img = profile?.poster_image_path;
 
+  const [editing, setEditing] = useState(false);
+  const [l1Input, setL1Input] = useState(line1);
+  const [l2Input, setL2Input] = useState(line2);
+
+  const openInlineEdit = () => {
+    setL1Input(rawL1 || line1);
+    setL2Input(rawL2 || line2);
+    setEditing(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await commands.updateV2Personalization({
+      display_name: null,
+      poster_quote: l1Input.trim(),
+      poster_quote_line_2: l2Input.trim(),
+      poster_image_path: null,
+      icon_safe_zone: null,
+      icon_safe_margin_px: null,
+      animations_enabled: null,
+      onboarding_completed: null,
+      show_greeting_pill: null,
+    });
+    await commands.playUiSfx('task_complete');
+    setEditing(false);
+    await refreshBootstrap();
+  };
+
+  const handlePickPosterImg = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const selected = await openDialog({
+      multiple: false,
+      title: 'Pilih Foto Poster Kartu',
+      filters: [{ name: 'Foto', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }],
+    });
+    if (typeof selected === 'string') {
+      await commands.importPosterPhoto(selected);
+      await commands.playUiSfx('camera_shutter');
+      await refreshBootstrap();
+    }
+  };
+
+  if (editing) {
+    return (
+      <form
+        onSubmit={handleSave}
+        onPointerDown={(e) => e.stopPropagation()}
+        className="flex flex-col justify-between gap-1.5 h-full"
+      >
+        <input
+          value={l1Input}
+          onChange={(e) => setL1Input(e.target.value)}
+          placeholder="Kutipan baris 1..."
+          className="px-2 py-1 rounded-lg bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+          autoFocus
+        />
+        <div className="flex items-center gap-1">
+          <input
+            value={l2Input}
+            onChange={(e) => setL2Input(e.target.value)}
+            placeholder="Baris 2..."
+            className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] outline-none focus:border-[var(--accent-primary)]"
+          />
+          <button
+            type="button"
+            onClick={handlePickPosterImg}
+            title="Ganti foto poster"
+            className="p-1 rounded-lg bg-[var(--surface-interactive)] text-[var(--accent-primary)] hover:opacity-85 cursor-pointer"
+          >
+            <ImagePlus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="submit"
+            title="Simpan"
+            className="p-1 rounded-lg bg-[var(--accent-primary)] text-white hover:opacity-90 cursor-pointer"
+          >
+            <Check className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            title="Batal"
+            className="p-1 rounded-lg bg-[var(--surface-interactive)] text-[var(--text-muted)] cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </form>
+    );
+  }
+
   return (
-    <div className="flex items-center gap-3 h-full">
+    <div
+      onClick={openInlineEdit}
+      title="Klik untuk ubah kutipan atau foto langsung di sini"
+      className="group flex items-center gap-2.5 h-full cursor-pointer"
+    >
       {img ? (
         <img
           src={img}
           alt="Poster"
-          className="w-16 h-16 rounded-xl object-cover border-2 border-white shadow-sm shrink-0"
+          className="w-12 h-12 rounded-xl object-cover border-2 border-white shadow-sm shrink-0"
         />
       ) : (
-        <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[var(--accent-primary)]/15 to-[var(--surface-interactive)] border border-[var(--border-subtle)] flex items-center justify-center text-2xl shadow-inner shrink-0">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[var(--accent-primary)]/15 to-[var(--surface-interactive)] border border-[var(--border-subtle)] flex items-center justify-center text-xl shadow-inner shrink-0">
           🌼
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] uppercase tracking-widest font-bold text-[var(--accent-primary)] flex items-center gap-1">
-          <Sparkles className="w-3 h-3 shrink-0" />
-          <span className="truncate">{profile?.display_name || 'Nova Friend'}</span>
+        <div className="text-[10px] uppercase tracking-widest font-bold text-[var(--accent-primary)] flex items-center justify-between gap-1">
+          <span className="flex items-center gap-1 truncate">
+            <Sparkles className="w-3 h-3 shrink-0" />
+            <span className="truncate">{profile?.display_name || 'Nova Friend'}</span>
+          </span>
+          <Pencil className="w-2.5 h-2.5 opacity-0 group-hover:opacity-80 shrink-0 transition-opacity" />
         </div>
         <div
-          className="text-sm font-extrabold italic leading-snug mt-0.5 line-clamp-1 text-[var(--text-primary)]"
+          className="text-xs font-extrabold italic leading-snug mt-0.5 line-clamp-1 text-[var(--text-primary)]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {line1}
         </div>
         {line2 && (
           <div
-            className="text-xs font-medium text-[var(--text-secondary)] leading-tight line-clamp-1 mt-0.5"
+            className="text-[11px] font-medium text-[var(--text-secondary)] leading-tight line-clamp-1 mt-0.5"
             style={{ fontFamily: 'var(--font-handwriting, var(--font-sans))' }}
           >
             {line2}
