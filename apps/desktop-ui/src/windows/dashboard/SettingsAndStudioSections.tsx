@@ -1,28 +1,37 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Check,
   Coins,
   Download,
   Eye,
+  EyeOff,
   Heart,
   Layers,
+  LayoutGrid,
   Lock,
+  Monitor,
   Palette,
   Plus,
+  Search,
   Shield,
   ShoppingBag,
   Sparkles,
   Trash2,
   Upload,
+  Wand2,
 } from 'lucide-react';
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 import { commands, type AppSettings, type LayerVisibility } from '../../bindings';
 import { CompanionAvatar } from '../../companions/CompanionAvatar';
-import { applyCuratedBoardLayout } from '../../design-system/applySkin';
 import { useMochiStore } from '../../store/useMochiStore';
 import { LAUNCH_THEMES } from '../../themes/themeCatalog';
-import { DEFAULT_WIDGET_SIZES, resolveNonOverlappingRect } from '../../layout/NovaBentoLayoutEngine';
+import {
+  DEFAULT_WIDGET_SIZES,
+  findSmartFreeSlot,
+  getWallpaperLogicalViewport,
+  type GridRect,
+} from '../../layout/NovaBentoLayoutEngine';
 import { ThemeDesktopMiniPreview } from '../../themes/ThemeDesktopMiniPreview';
 
 // ============================================================================
@@ -33,10 +42,6 @@ export const ThemesAndProfilesSection: React.FC = () => {
     settings,
     profiles,
     customThemes,
-    widgets,
-    workArea,
-    profile,
-    favoriteThemeIds,
     updateSettings,
     refreshBootstrap,
   } = useMochiStore();
@@ -58,22 +63,13 @@ export const ThemesAndProfilesSection: React.FC = () => {
       wallpaper: {
         ...settings.wallpaper,
         theme_id: themeId,
+        base_theme_id: themeId,
         ui_palette: 'auto',
         ui_skin_pack: 'auto',
         weather_override: 'theme_default',
       },
     });
-    if (def) {
-      await applyCuratedBoardLayout(
-        def,
-        widgets,
-        workArea,
-        profile?.icon_safe_zone ?? 'left',
-        profile?.icon_safe_margin_px ?? 116,
-        settings.wallpaper.preserve_layout_on_switch,
-      );
-      await refreshBootstrap();
-    }
+    await refreshBootstrap();
   };
 
   const importThemeFile = async () => {
@@ -705,6 +701,104 @@ const CARD_GROUPS: {
   },
 ];
 
+const ProToggleSwitch: React.FC<{ checked: boolean; disabled?: boolean }> = ({
+  checked,
+  disabled = false,
+}) => (
+  <span
+    aria-hidden="true"
+    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-colors duration-150 ${
+      checked
+        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)]'
+        : 'bg-[var(--surface-widget)] border-[var(--text-muted)]/45'
+    } ${disabled ? 'opacity-60' : ''}`}
+  >
+    <span
+      className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+        checked ? 'translate-x-5' : 'translate-x-0.5 border border-black/15'
+      }`}
+    />
+  </span>
+);
+
+const ModuleToggleCard: React.FC<{
+  label: string;
+  desc: string;
+  on: boolean;
+  busy?: boolean;
+  onToggle: () => void;
+}> = ({ label, desc, on, busy = false, onToggle }) => (
+  <div
+    onClick={() => {
+      if (!busy) onToggle();
+    }}
+    role="button"
+    tabIndex={0}
+    onKeyDown={(e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && !busy) {
+        e.preventDefault();
+        onToggle();
+      }
+    }}
+    className={`flex flex-col justify-between gap-3 p-3.5 rounded-2xl border transition-all cursor-pointer select-none ${
+      on
+        ? 'border-[var(--accent-primary)]/70 bg-[var(--accent-primary)]/10 shadow-xs'
+        : 'border-[var(--border-subtle)] bg-[var(--surface-interactive)]/65 hover:border-[var(--text-muted)]/50'
+    } ${busy ? 'opacity-70 pointer-events-none' : ''}`}
+  >
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              on ? 'bg-emerald-500' : 'bg-[var(--text-muted)]/55'
+            }`}
+          />
+          <span className="text-xs font-extrabold truncate">{label}</span>
+        </div>
+        <div className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">{desc}</div>
+      </div>
+      <ProToggleSwitch checked={on} disabled={busy} />
+    </div>
+
+    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]/60">
+      <span
+        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+          on
+            ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35'
+            : 'bg-[var(--surface-widget)] text-[var(--text-secondary)] border-[var(--text-muted)]/35'
+        }`}
+      >
+        {on ? 'Aktif' : 'Nonaktif'}
+      </span>
+
+      <button
+        type="button"
+        disabled={busy}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle();
+        }}
+        className={`px-3 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+          on
+            ? 'border border-[var(--border-subtle)] bg-[var(--surface-widget)] text-[var(--text-primary)] hover:border-rose-500 hover:bg-rose-500 hover:text-white shadow-xs'
+            : 'bg-[var(--accent-primary)] text-white shadow-xs hover:brightness-110'
+        }`}
+      >
+        {on ? (
+          <>
+            <EyeOff className="w-3 h-3" /> Sembunyikan
+          </>
+        ) : (
+          <>
+            <Eye className="w-3 h-3" /> Tampilkan
+          </>
+        )}
+      </button>
+    </div>
+  </div>
+);
+
 export const CompleteSettingsSection: React.FC = () => {
   const {
     settings,
@@ -718,6 +812,10 @@ export const CompleteSettingsSection: React.FC = () => {
     refreshBootstrap,
   } = useMochiStore();
   const [tab, setTab] = useState<'kartu' | 'overlay' | 'fokus' | 'backup'>('kartu');
+  const [cardFilter, setCardFilter] = useState<'all' | 'active' | 'hidden'>('all');
+  const [cardSearch, setCardSearch] = useState('');
+  const [togglingKey, setTogglingKey] = useState<string | null>(null);
+  const [osIconsHidden, setOsIconsHidden] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
   const [newRulePattern, setNewRulePattern] = useState('');
   const [newRuleType, setNewRuleType] = useState('window_title_contains');
@@ -725,7 +823,18 @@ export const CompleteSettingsSection: React.FC = () => {
   const [vaultPass, setVaultPass] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    void commands.getWindowsDesktopIconsVisible().then((res) => {
+      if (res.status === 'ok') setOsIconsHidden(!res.data);
+    });
+  }, [settings?.wallpaper.desktop_vault_hide_os_icons]);
+
   if (!settings) return null;
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2400);
+  };
 
   const toggleVis = (layer: 'wallpaper' | 'overlay', mod: keyof LayerVisibility) => {
     updateSettings({
@@ -745,111 +854,180 @@ export const CompleteSettingsSection: React.FC = () => {
     if (WIDGET_BACKED_KEYS.has(mod)) {
       return flag && widgets.some((w) => w.widget_type === mod && w.is_visible);
     }
-    if (mod === 'sticky_notes') return flag;
     return flag;
   };
 
   const handleToggleWallpaperModule = async (mod: keyof LayerVisibility) => {
-    const nextVal = !isModuleOnDesktop(mod);
-    await updateSettings({
-      ...settings,
-      visibility: {
-        ...settings.visibility,
-        wallpaper: { ...settings.visibility.wallpaper, [mod]: nextVal },
-      },
-    });
+    if (togglingKey) return;
+    setTogglingKey(mod);
+    try {
+      const nextVal = !isModuleOnDesktop(mod);
+      // Fetch freshest live widgets & notes so rapid toggles never place cards over one another
+      const bootRes = await commands.getBootstrapState();
+      const liveWidgets = bootRes.status === 'ok' ? bootRes.data.widgets : widgets;
+      const liveNotes = bootRes.status === 'ok' ? bootRes.data.notes : notes;
+      const liveWorkArea = bootRes.status === 'ok' ? bootRes.data.work_area : workArea;
 
-    const nowSec = Math.floor(Date.now() / 1000);
-    // Approximate wallpaper logical viewport (dashboard window size differs from wallpaper)
-    const dpr = window.devicePixelRatio || 1;
-    const vpW = Math.max(1200, Math.round((workArea?.width ?? 1920) / dpr));
-    const vpH = Math.max(680, Math.round((workArea?.height ?? 1020) / dpr));
-
-    if (WIDGET_BACKED_KEYS.has(mod)) {
-      const existing = widgets.find((w) => w.widget_type === mod);
-      if (nextVal) {
-        const size = DEFAULT_WIDGET_SIZES[mod] ?? { w: 256, h: 180 };
-        const others = [
-          ...widgets
-            .filter((w) => w.is_visible && w.widget_type !== mod)
-            .map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height })),
-          ...notes
-            .filter((n) => n.is_pinned_to_wallpaper)
-            .map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
-        ];
-        const spot = resolveNonOverlappingRect(
-          { x: Math.round(vpW * 0.36), y: 64, w: size.w, h: size.h },
-          others,
-          { width: vpW, height: vpH },
-          14,
-        );
-        const profileId = existing?.profile_id || widgets[0]?.profile_id || '';
-        if (profileId) {
-          await commands.upsertWidgetInstance({
-            id: existing?.id ?? crypto.randomUUID(),
-            profile_id: profileId,
-            monitor_id: existing?.monitor_id ?? 'primary',
-            widget_type: mod,
-            pos_x: spot.x,
-            pos_y: spot.y,
-            width: size.w,
-            height: size.h,
-            z_index: existing?.z_index ?? 20,
-            opacity: existing?.opacity ?? 0.95,
-            is_locked: existing?.is_locked ?? false,
-            is_visible: true,
-            config_json: existing?.config_json ?? '{}',
-            updated_at: nowSec,
-          });
-        }
-      } else if (existing) {
-        await commands.upsertWidgetInstance({ ...existing, is_visible: false, updated_at: nowSec });
-      }
-    }
-
-    if (mod === 'sticky_notes' && nextVal && !notes.some((n) => n.is_pinned_to_wallpaper)) {
-      const first = notes[0];
-      const noteObstacles = widgets
-        .filter((w) => w.is_visible)
-        .map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height }));
-      const spot = resolveNonOverlappingRect(
-        { x: Math.round(vpW * 0.4), y: 64, w: 236, h: 138 },
-        noteObstacles,
-        { width: vpW, height: vpH },
-        14,
-      );
-      await commands.upsertNote({
-        id: first?.id ?? null,
-        title: first?.title ?? 'Catatan Cepat',
-        content_md: first?.content_md ?? 'Tulis ide atau pengingat di sini...',
-        note_type: first?.note_type ?? 'sticky',
-        paper_style: first?.paper_style ?? 'pastel_yellow',
-        is_pinned: true,
-        pos_x: spot.x,
-        pos_y: spot.y,
-        width: 236,
-        height: 138,
-        rotation_deg: -1,
+      await updateSettings({
+        ...settings,
+        visibility: {
+          ...settings.visibility,
+          wallpaper: { ...settings.visibility.wallpaper, [mod]: nextVal },
+        },
       });
-    }
 
-    await refreshBootstrap();
-    setToast(nextVal ? 'Ditampilkan di desktop wallpaper' : 'Disembunyikan dari desktop wallpaper');
-    setTimeout(() => setToast(null), 2200);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const vp = getWallpaperLogicalViewport(liveWorkArea);
+      const photoSoftZone: GridRect = {
+        x: vp.width * 0.3,
+        y: vp.height * 0.5,
+        w: vp.width * 0.4,
+        h: vp.height * 0.36,
+      };
+
+      if (WIDGET_BACKED_KEYS.has(mod)) {
+        const existing = liveWidgets.find((w) => w.widget_type === mod);
+        if (nextVal) {
+          const size = DEFAULT_WIDGET_SIZES[mod] ?? { w: 256, h: 180 };
+          const others: GridRect[] = [
+            ...liveWidgets
+              .filter((w) => w.is_visible && w.widget_type !== mod)
+              .map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height })),
+            ...liveNotes
+              .filter((n) => n.is_pinned_to_wallpaper)
+              .map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
+          ];
+          const spot = findSmartFreeSlot(size, others, vp, 14, [photoSoftZone]);
+          const profileId = existing?.profile_id || liveWidgets[0]?.profile_id || '';
+          if (profileId) {
+            await commands.upsertWidgetInstance({
+              id: existing?.id ?? crypto.randomUUID(),
+              profile_id: profileId,
+              monitor_id: existing?.monitor_id ?? 'primary',
+              widget_type: mod,
+              pos_x: spot.x,
+              pos_y: spot.y,
+              width: spot.w,
+              height: spot.h,
+              z_index: existing?.z_index ?? 20,
+              opacity: existing?.opacity ?? 0.95,
+              is_locked: existing?.is_locked ?? false,
+              is_visible: true,
+              config_json: existing?.config_json ?? '{}',
+              updated_at: nowSec,
+            });
+          }
+        } else if (existing) {
+          await commands.upsertWidgetInstance({ ...existing, is_visible: false, updated_at: nowSec });
+        }
+      }
+
+      if (mod === 'sticky_notes' && nextVal && !liveNotes.some((n) => n.is_pinned_to_wallpaper)) {
+        const first = liveNotes[0];
+        const noteObstacles = liveWidgets
+          .filter((w) => w.is_visible)
+          .map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height }));
+        const spot = findSmartFreeSlot({ w: 236, h: 138 }, noteObstacles, vp, 14, [photoSoftZone]);
+        await commands.upsertNote({
+          id: first?.id ?? null,
+          title: first?.title ?? 'Catatan Cepat',
+          content_md: first?.content_md ?? 'Tulis ide atau pengingat di sini...',
+          note_type: first?.note_type ?? 'sticky',
+          paper_style: first?.paper_style ?? 'pastel_yellow',
+          is_pinned: true,
+          pos_x: spot.x,
+          pos_y: spot.y,
+          width: spot.w,
+          height: spot.h,
+          rotation_deg: -1,
+        });
+      }
+
+      await refreshBootstrap();
+      showToast(nextVal ? 'Ditampilkan di desktop wallpaper' : 'Disembunyikan dari desktop wallpaper');
+    } finally {
+      setTogglingKey(null);
+    }
   };
 
   const requestRelayout = () => {
     localStorage.removeItem('novadesk_fit_v42_applied');
     localStorage.setItem('novadesk_relayout_request', String(Date.now()));
-    setToast('Meminta wallpaper merapikan layout default...');
-    setTimeout(() => setToast(null), 2400);
+    showToast('Meminta wallpaper merapikan layout default...');
   };
 
   const enableAllMain = async () => {
-    for (const g of MAIN_CARD_KEYS) {
-      if (!isModuleOnDesktop(g)) {
-        await handleToggleWallpaperModule(g);
+    if (togglingKey) return;
+    setTogglingKey('__batch__');
+    try {
+      const bootRes = await commands.getBootstrapState();
+      const liveWidgets = bootRes.status === 'ok' ? bootRes.data.widgets : widgets;
+      const liveNotes = bootRes.status === 'ok' ? bootRes.data.notes : notes;
+      const liveWorkArea = bootRes.status === 'ok' ? bootRes.data.work_area : workArea;
+      const vp = getWallpaperLogicalViewport(liveWorkArea);
+      const photoSoftZone: GridRect = {
+        x: vp.width * 0.3,
+        y: vp.height * 0.5,
+        w: vp.width * 0.4,
+        h: vp.height * 0.36,
+      };
+      const occupied: GridRect[] = [
+        ...liveWidgets
+          .filter((w) => w.is_visible)
+          .map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height })),
+        ...liveNotes
+          .filter((n) => n.is_pinned_to_wallpaper)
+          .map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
+      ];
+      const nextWp = { ...settings.visibility.wallpaper };
+      const nowSec = Math.floor(Date.now() / 1000);
+      const profileId = liveWidgets[0]?.profile_id || '';
+
+      for (const mod of MAIN_CARD_KEYS) {
+        nextWp[mod] = true;
+        if (WIDGET_BACKED_KEYS.has(mod)) {
+          const existing = liveWidgets.find((w) => w.widget_type === mod);
+          if (!existing?.is_visible && profileId) {
+            const size = DEFAULT_WIDGET_SIZES[mod] ?? { w: 256, h: 180 };
+            const spot = findSmartFreeSlot(size, occupied, vp, 14, [photoSoftZone]);
+            occupied.push(spot);
+            await commands.upsertWidgetInstance({
+              id: existing?.id ?? crypto.randomUUID(),
+              profile_id: profileId,
+              monitor_id: existing?.monitor_id ?? 'primary',
+              widget_type: mod,
+              pos_x: spot.x,
+              pos_y: spot.y,
+              width: spot.w,
+              height: spot.h,
+              z_index: existing?.z_index ?? 15,
+              opacity: existing?.opacity ?? 0.95,
+              is_locked: existing?.is_locked ?? false,
+              is_visible: true,
+              config_json: existing?.config_json ?? '{}',
+              updated_at: nowSec,
+            });
+          }
+        }
       }
+      await updateSettings({
+        ...settings,
+        visibility: { ...settings.visibility, wallpaper: nextWp },
+      });
+      await refreshBootstrap();
+      showToast('Semua kartu utama diaktifkan tanpa tumpang tindih');
+    } finally {
+      setTogglingKey(null);
+    }
+  };
+
+  const handleToggleOsIcons = async () => {
+    const nextVisible = osIconsHidden;
+    const res = await commands.setWindowsDesktopIconsVisible(nextVisible);
+    if (res.status === 'ok') {
+      setOsIconsHidden(!res.data);
+      await refreshBootstrap();
+      showToast(res.data ? 'Ikon desktop Windows ditampilkan' : 'Mode desktop bersih aktif (ikon Windows disembunyikan)');
     }
   };
 
@@ -933,10 +1111,14 @@ export const CompleteSettingsSection: React.FC = () => {
     }
   };
 
+  const allCardItems = CARD_GROUPS.flatMap((g) => g.items);
+  const activeCount = allCardItems.filter((i) => isModuleOnDesktop(i.key)).length;
+  const hiddenCount = allCardItems.length - activeCount;
+
   return (
     <div className="flex flex-col gap-5">
-      {/* Tab bar: alur pengaturan yang jelas */}
-      <div className="flex items-center gap-1.5 flex-wrap p-1 rounded-2xl bg-[var(--surface-interactive)]/70 w-fit">
+      {/* Tab bar: alur pengaturan yang jelas & kontras */}
+      <div className="flex items-center gap-1.5 flex-wrap p-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-interactive)]/80 w-fit">
         {([
           { id: 'kartu', label: '1. Kartu Desktop' },
           { id: 'overlay', label: '2. Overlay & Tampilan' },
@@ -947,8 +1129,10 @@ export const CompleteSettingsSection: React.FC = () => {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
-              tab === t.id ? 'bg-[var(--accent-primary)] text-white shadow-sm' : 'hover:bg-[var(--surface-widget)]'
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+              tab === t.id
+                ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-widget)]'
             }`}
           >
             {t.label}
@@ -956,80 +1140,117 @@ export const CompleteSettingsSection: React.FC = () => {
         ))}
       </div>
       {toast && (
-        <div className="text-xs font-semibold text-[var(--accent-primary)]">{toast}</div>
+        <div className="px-3 py-2 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/12 text-xs font-bold text-[var(--accent-primary)]">
+          {toast}
+        </div>
       )}
 
       {tab === 'kartu' && (
         <div className="flex flex-col gap-4">
-          <div className="mochi-widget-surface p-4 flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <div className="text-sm font-bold">Pilih kartu yang tampil di desktop wallpaper</div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                Klik kartu untuk menyalakan/mematikan. Perubahan langsung muncul di desktop.
+          <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <div className="text-sm font-bold">Pilih kartu yang tampil di desktop wallpaper</div>
+                <div className="text-xs text-[var(--text-secondary)]">
+                  Klik tombol <strong>Tampilkan</strong> atau <strong>Sembunyikan</strong> — kartu baru otomatis ditempatkan di ruang kosong tanpa tumpang tindih.
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(togglingKey)}
+                  onClick={() => void enableAllMain()}
+                  className="px-3.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Aktifkan Semua Utama
+                </button>
+                <button
+                  type="button"
+                  onClick={requestRelayout}
+                  className="px-3.5 py-1.5 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs hover:brightness-110 transition-all"
+                >
+                  <Wand2 className="w-3.5 h-3.5" /> Rapikan Layout Default
+                </button>
               </div>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => void enableAllMain()}
-                className="px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-bold cursor-pointer"
-              >
-                Aktifkan Semua Utama
-              </button>
-              <button
-                type="button"
-                onClick={requestRelayout}
-                className="px-3 py-1.5 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-bold cursor-pointer"
-              >
-                Rapikan Layout Default
-              </button>
+
+            {/* Filter pills + search */}
+            <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[var(--border-subtle)]/70">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {([
+                  { id: 'all', label: `Semua (${allCardItems.length})` },
+                  { id: 'active', label: `Aktif (${activeCount})` },
+                  { id: 'hidden', label: `Tersembunyi (${hiddenCount})` },
+                ] as const).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setCardFilter(f.id)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-all ${
+                      cardFilter === f.id
+                        ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface-widget)] text-[var(--text-secondary)] hover:border-[var(--text-muted)]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <div className="relative min-w-[210px]">
+                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  value={cardSearch}
+                  onChange={(e) => setCardSearch(e.target.value)}
+                  placeholder="Cari kartu atau widget..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-interactive)] text-xs outline-none focus:border-[var(--accent-primary)]"
+                />
+              </div>
             </div>
           </div>
 
-          {CARD_GROUPS.map((group) => (
-            <div key={group.title} className="mochi-widget-surface p-4 flex flex-col gap-3">
-              <div className="text-sm font-bold">{group.title}</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {group.items.map((item) => {
-                  const on = isModuleOnDesktop(item.key);
-                  return (
-                    <button
+          {CARD_GROUPS.map((group) => {
+            const q = cardSearch.trim().toLowerCase();
+            const filteredItems = group.items.filter((item) => {
+              const on = isModuleOnDesktop(item.key);
+              if (cardFilter === 'active' && !on) return false;
+              if (cardFilter === 'hidden' && on) return false;
+              if (q && !item.label.toLowerCase().includes(q) && !item.desc.toLowerCase().includes(q)) {
+                return false;
+              }
+              return true;
+            });
+            if (filteredItems.length === 0) return null;
+            return (
+              <div key={group.title} className="mochi-widget-surface p-4 flex flex-col gap-3">
+                <div className="text-sm font-bold flex items-center gap-2">
+                  <LayoutGrid className="w-4 h-4 text-[var(--accent-primary)]" />
+                  {group.title}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {filteredItems.map((item) => (
+                    <ModuleToggleCard
                       key={item.key}
-                      type="button"
-                      onClick={() => void handleToggleWallpaperModule(item.key)}
-                      className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
-                        on
-                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-interactive)]/50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold">{item.label}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            on ? 'bg-[var(--accent-primary)] text-white' : 'bg-black/10 text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {on ? 'Aktif di Desktop' : 'Tersembunyi'}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[var(--text-secondary)] mt-1">{item.desc}</div>
-                    </button>
-                  );
-                })}
+                      label={item.label}
+                      desc={item.desc}
+                      on={isModuleOnDesktop(item.key)}
+                      busy={togglingKey === item.key || togglingKey === '__batch__'}
+                      onToggle={() => void handleToggleWallpaperModule(item.key)}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           <details className="mochi-widget-surface p-4">
             <summary className="text-xs font-bold cursor-pointer">
-              Lanjutan: matriks Desktop vs Overlay (semua modul)
+              Lanjutan: matriks lengkap Desktop vs Always-On-Top Overlay
             </summary>
             <div className="pt-3">
               <button
                 type="button"
                 onClick={applyMinimalistPreset}
-                className="mb-2 px-3 py-1 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold cursor-pointer"
+                className="mb-2 px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)] text-xs font-bold cursor-pointer"
               >
                 Preset Overlay Minimal (Pet + Timer saja)
               </button>
@@ -1073,7 +1294,30 @@ export const CompleteSettingsSection: React.FC = () => {
       )}
 
       {tab === 'overlay' && (
-      <>
+      <div className="flex flex-col gap-4">
+      {/* 0. Clean Windows Desktop Icons Toggle Card */}
+      <div className="mochi-widget-surface p-4 flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <div className="text-sm font-bold flex items-center gap-1.5">
+            <Monitor className="w-4 h-4 text-[var(--accent-secondary)]" /> Ikon Bawaan Desktop Windows
+          </div>
+          <div className="text-xs text-[var(--text-secondary)]">
+            Sembunyikan ikon asli Windows secara non-destruktif agar wallpaper NovaWalldesk tetap bersih (pulih otomatis saat aplikasi ditutup).
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleToggleOsIcons()}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+            osIconsHidden
+              ? 'border border-[var(--border-subtle)] bg-[var(--surface-widget)] text-[var(--text-primary)] hover:border-[var(--accent-primary)] shadow-xs'
+              : 'bg-[var(--accent-primary)] text-white shadow-xs hover:brightness-110'
+          }`}
+        >
+          {osIconsHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+          {osIconsHidden ? 'Tampilkan Ikon Windows' : 'Sembunyikan Ikon Windows'}
+        </button>
+      </div>
       {/* 1. Always-On-Top Non-Blocking Overlay Controls */}
       <div className="mochi-widget-surface p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1218,9 +1462,8 @@ export const CompleteSettingsSection: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. Wallpaper Layer, Multi-Monitor, Parallax & Performance */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+      {/* 3. Wallpaper Layer, Multi-Monitor & Display */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
           <div className="text-sm font-bold flex items-center gap-1.5">
             <Palette className="w-4 h-4 text-[var(--accent-primary)]" /> Desktop Wallpaper Layer &amp; Display
           </div>
@@ -1359,7 +1602,11 @@ export const CompleteSettingsSection: React.FC = () => {
             </div>
           </div>
         </div>
+      </div>
+      )}
 
+      {tab === 'fokus' && (
+      <div className="flex flex-col gap-4">
         <div className="mochi-widget-surface p-4 flex flex-col gap-3">
           <div className="text-sm font-bold">Performance Guardian, Timer &amp; Accessibility</div>
           <div className="grid grid-cols-3 gap-2 text-xs">
@@ -1469,13 +1716,6 @@ export const CompleteSettingsSection: React.FC = () => {
             </label>
           </div>
         </div>
-      </div>
-
-      </>
-      )}
-
-      {tab === 'fokus' && (
-      <>
       {/* 4. Gentle Distraction Shield & Watchlist */}
       <div className="mochi-widget-surface p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1576,7 +1816,7 @@ export const CompleteSettingsSection: React.FC = () => {
         </div>
       </div>
 
-      </>
+      </div>
       )}
 
       {tab === 'backup' && (
@@ -1597,10 +1837,10 @@ export const CompleteSettingsSection: React.FC = () => {
           <button type="button" onClick={handleExportVault} className="px-3.5 py-1.5 rounded-xl bg-[var(--accent-secondary)] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> Export .mochi-vault
           </button>
-          <button type="button" onClick={handleImportVault} className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={handleImportVault} className="px-3.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-xs">
             <Upload className="w-3.5 h-3.5" /> Decrypt / Restore Vault
           </button>
-          <button type="button" onClick={handleExportJson} className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold cursor-pointer">
+          <button type="button" onClick={handleExportJson} className="px-3.5 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)] text-xs font-bold cursor-pointer shadow-xs">
             Export JSON
           </button>
         </div>

@@ -23,10 +23,13 @@ import {
   computeSafeBoundsJs,
 } from '../../design-system/applySkin';
 import {
+  WALLPAPER_VP_STORAGE_KEY,
   autoHealLayoutV4,
   autoHealNotesV4,
   buildCuratedV4Slots,
   detectLegacyOverlaps,
+  findSmartFreeSlot,
+  intersectsWithGutter,
   resolveNonOverlappingRect,
   type GridRect,
 } from '../../layout/NovaBentoLayoutEngine';
@@ -86,7 +89,95 @@ export const WallpaperWindow: React.FC = () => {
 
   const overlayRootRef = useRef<HTMLDivElement>(null);
   const autoTidiedRef = useRef(false);
+  const overlapFixingRef = useRef(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+
+  // Sync wallpaper logical viewport dimensions so Settings window places newly enabled cards accurately
+  useEffect(() => {
+    const syncVp = () => {
+      try {
+        localStorage.setItem(
+          WALLPAPER_VP_STORAGE_KEY,
+          JSON.stringify({
+            width: Math.max(640, window.innerWidth || 1280),
+            height: Math.max(480, window.innerHeight || 720),
+          }),
+        );
+      } catch {
+        // ignore
+      }
+    };
+    syncVp();
+    window.addEventListener('resize', syncVp);
+    return () => window.removeEventListener('resize', syncVp);
+  }, []);
+
+  // Overlap guard: if any visible cards overlap (e.g. after toggling modules rapidly), move only the newer overlapping card to a smart free slot
+  useEffect(() => {
+    if (!ready || !settings || widgets.length === 0 || overlapFixingRef.current) return;
+    const visMap = settings.visibility.wallpaper as unknown as Record<string, boolean | undefined>;
+    const visible = widgets.filter(
+      (w) =>
+        w.is_visible &&
+        (w.widget_type.startsWith('app_fence:')
+          ? visMap.app_folders !== false
+          : visMap[w.widget_type] !== false),
+    );
+    let mover: WidgetInstance | null = null;
+    for (let i = 0; i < visible.length && !mover; i++) {
+      for (let j = i + 1; j < visible.length; j++) {
+        const a = visible[i];
+        const b = visible[j];
+        if (
+          intersectsWithGutter(
+            { x: a.pos_x, y: a.pos_y, w: a.width, h: a.height },
+            { x: b.pos_x, y: b.pos_y, w: b.width, h: b.height },
+            8,
+          )
+        ) {
+          mover = b.updated_at >= a.updated_at ? b : a;
+          break;
+        }
+      }
+    }
+    if (!mover) return;
+    overlapFixingRef.current = true;
+    const target = mover;
+    const others: GridRect[] = [
+      ...visible
+        .filter((w) => w.id !== target.id)
+        .map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height })),
+      ...notes
+        .filter((n) => n.is_pinned_to_wallpaper)
+        .map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
+    ];
+    const vp = {
+      width: Math.max(640, window.innerWidth || 1280),
+      height: Math.max(480, window.innerHeight || 720),
+    };
+    const spot = findSmartFreeSlot(
+      { w: target.width, h: target.height },
+      others,
+      vp,
+      14,
+      [{ x: vp.width * 0.3, y: vp.height * 0.5, w: vp.width * 0.4, h: vp.height * 0.36 }],
+    );
+    void commands
+      .upsertWidgetInstance({
+        ...target,
+        pos_x: spot.x,
+        pos_y: spot.y,
+        width: spot.w,
+        height: spot.h,
+        updated_at: Math.floor(Date.now() / 1000),
+      })
+      .then(() => refreshBootstrap())
+      .finally(() => {
+        setTimeout(() => {
+          overlapFixingRef.current = false;
+        }, 350);
+      });
+  }, [ready, settings, widgets, notes, refreshBootstrap]);
 
   // Determine effective UI theme palette + skin pack + full design kit (honoring Mode Ikut Musim!)
   const { effectiveThemeId } = resolveEffectiveThemeId(settings);

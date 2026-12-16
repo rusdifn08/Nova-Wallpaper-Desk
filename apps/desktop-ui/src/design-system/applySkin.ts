@@ -240,7 +240,7 @@ export async function applyCleanBentoLayout(
   preserveLayout: boolean,
   forceApply = false,
 ): Promise<void> {
-  if (preserveLayout && !forceApply) {
+  if (preserveLayout || !forceApply) {
     return;
   }
 
@@ -298,14 +298,15 @@ export async function applyCleanBentoLayout(
  * Backward-compatible alias called by theme switchers.
  */
 export async function applyCuratedBoardLayout(
-  themeDef: ThemeDef,
-  widgets: WidgetInstance[],
-  workArea: WorkAreaBounds | null,
+  _themeDef: ThemeDef,
+  _widgets: WidgetInstance[],
+  _workArea: WorkAreaBounds | null,
   _safeZone: string,
   _marginPx: number,
-  preserveLayout: boolean,
+  _preserveLayout: boolean,
 ): Promise<void> {
-  await applyCleanBentoLayout(themeDef, widgets, workArea, preserveLayout, false);
+  // v4.3: Preserves all user cards & custom layout consistently when switching themes.
+  return;
 }
 
 /**

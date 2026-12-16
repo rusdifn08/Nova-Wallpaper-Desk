@@ -28,6 +28,34 @@ export const DEFAULT_WIDGET_SIZES: Record<string, { w: number; h: number }> = {
 };
 
 export const DEFAULT_GUTTER_PX = 16;
+export const WALLPAPER_VP_STORAGE_KEY = 'novadesk_wallpaper_viewport';
+
+export function getWallpaperLogicalViewport(workArea: WorkAreaBounds | null): {
+  width: number;
+  height: number;
+} {
+  try {
+    const raw = localStorage.getItem(WALLPAPER_VP_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { width?: number; height?: number };
+      if (
+        typeof parsed.width === 'number' &&
+        typeof parsed.height === 'number' &&
+        parsed.width >= 640 &&
+        parsed.height >= 480
+      ) {
+        return { width: parsed.width, height: parsed.height };
+      }
+    }
+  } catch {
+    // ignore corrupt storage
+  }
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  return {
+    width: Math.max(800, Math.round((workArea?.width ?? 1920) / dpr)),
+    height: Math.max(540, Math.round((workArea?.height ?? 1020) / dpr)),
+  };
+}
 
 export const SECONDARY_UTILITY_TYPES = new Set([
   'habits',
@@ -199,8 +227,107 @@ export function clampResizeAgainstObstacles(
 }
 
 /**
+ * Scans the entire desktop canvas for a guaranteed zero-overlap slot that avoids existing cards
+ * (and gently prefers avoiding soft zones like the center photo wall when edge space is free).
+ * If full-size does not fit without overlap, retries with scaled-down compact dimensions (90%/82%/74%).
+ */
+export function findSmartFreeSlot(
+  size: { w: number; h: number },
+  others: GridRect[],
+  viewport: { width: number; height: number },
+  gutterPx = 14,
+  softAvoidRects: GridRect[] = [],
+): GridRect {
+  const minX = 16;
+  const minY = 50;
+
+  const scanForSize = (w: number, h: number, gutter: number): GridRect | null => {
+    const maxX = Math.max(minX, viewport.width - w - 16);
+    const maxY = Math.max(minY, viewport.height - h - 62);
+
+    const alignedXs = new Set<number>([
+      18,
+      maxX,
+      Math.round(viewport.width * 0.28),
+      Math.round(viewport.width * 0.50),
+    ]);
+    for (const o of others) {
+      alignedXs.add(o.x);
+      alignedXs.add(o.x + o.w + gutter);
+      alignedXs.add(o.x - w - gutter);
+    }
+    for (let x = minX; x <= maxX; x += 16) {
+      alignedXs.add(x);
+    }
+    const candidateXs = Array.from(alignedXs)
+      .filter((x) => x >= minX && x <= maxX)
+      .sort((a, b) => a - b);
+
+    const alignedYs = new Set<number>([minY, maxY]);
+    for (const o of others) {
+      alignedYs.add(o.y);
+      alignedYs.add(o.y + o.h + gutter);
+      alignedYs.add(o.y - h - gutter);
+    }
+    for (let y = minY; y <= maxY; y += 16) {
+      alignedYs.add(y);
+    }
+    const candidateYs = Array.from(alignedYs)
+      .filter((y) => y >= minY && y <= maxY)
+      .sort((a, b) => a - b);
+
+    let best: GridRect | null = null;
+    let bestScore = Infinity;
+
+    for (const x of candidateXs) {
+      for (const y of candidateYs) {
+        const cand: GridRect = { x, y, w, h };
+        if (findFirstCollision(cand, others, gutter)) continue;
+
+        let score = y * 0.25 + Math.min(Math.abs(x - 18), Math.abs(x - maxX)) * 0.05;
+        // Bonus for aligning cleanly to left/right margin or an existing widget column edge
+        const alignsToEdge =
+          Math.abs(x - 18) <= 8 ||
+          Math.abs(x - maxX) <= 8 ||
+          others.some((o) => Math.abs(x - o.x) <= 8);
+        if (alignsToEdge) score -= 40;
+
+        // Soft penalty for sitting over the personal photo zone
+        if (softAvoidRects.some((s) => intersectsWithGutter(cand, s, 8))) {
+          score += 180;
+        }
+
+        if (score < bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
+    }
+    return best;
+  };
+
+  const fullFit = scanForSize(size.w, size.h, gutterPx);
+  if (fullFit) return fullFit;
+
+  // Retry cleanly with slight compact scaling if desktop is crowded
+  for (const scale of [0.9, 0.82, 0.74]) {
+    const sw = Math.max(196, Math.round(size.w * scale));
+    const sh = Math.max(112, Math.round(size.h * scale));
+    const fit = scanForSize(sw, sh, 10);
+    if (fit) return fit;
+  }
+
+  return {
+    x: Math.max(minX, Math.min(Math.max(minX, viewport.width - size.w - 16), 24)),
+    y: minY,
+    w: size.w,
+    h: size.h,
+  };
+}
+
+/**
  * Clamps `candidate` inside viewport bounds and, if it collides with any existing widget,
- * searches outward in spiral steps of 16px to find the closest clean non-overlapping spot.
+ * searches outward in spiral steps of 16px, falling back to full-canvas smart slot scan.
  */
 export function resolveNonOverlappingRect(
   candidate: GridRect,
@@ -245,7 +372,7 @@ export function resolveNonOverlappingRect(
     }
   }
 
-  return base;
+  return findSmartFreeSlot({ w: candidate.w, h: candidate.h }, others, viewport, gutterPx);
 }
 
 /**

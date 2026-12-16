@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import type { PhotoFrameSlot, UserPhoto } from '../../bindings';
 import { StarPushPinSvg } from '../../components/craft/CraftHardware';
 import type { SafeBounds } from '../../design-system/applySkin';
 import { useMochiStore } from '../../store/useMochiStore';
@@ -95,11 +96,17 @@ export const PhotoWallBoardLayer: React.FC<{
 
   const [transforms, setTransforms] = useState<Record<string, FrameRect>>(loadTransforms);
 
-  const updateTransform = (key: string, rect: FrameRect | null) => {
+  const updateTransform = (themeKey: string, slotKey: string, rect: FrameRect | null) => {
+    const sharedKey = `slot:${slotKey}`;
     setTransforms((cur) => {
       const next = { ...cur };
-      if (rect) next[key] = rect;
-      else delete next[key];
+      if (rect) {
+        next[themeKey] = rect;
+        next[sharedKey] = rect;
+      } else {
+        delete next[themeKey];
+        delete next[sharedKey];
+      }
       try {
         localStorage.setItem(TRANSFORMS_KEY, JSON.stringify(next));
       } catch {
@@ -125,10 +132,34 @@ export const PhotoWallBoardLayer: React.FC<{
     return null;
   }
 
-  const slotMap = new Map(
+  const exactThemeSlotMap = new Map<string, PhotoFrameSlot>(
     photoSlots.filter((s) => s.theme_id === theme.id).map((s) => [s.slot_key, s]),
   );
-  const photoMap = new Map(userPhotos.map((p) => [p.id, p]));
+  const photoMap = new Map<string, UserPhoto>(userPhotos.map((p) => [p.id, p]));
+
+  // Global cross-theme photo & slot fallbacks so personal photos NEVER disappear when switching themes
+  const sortedSlotsDesc = [...photoSlots].sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0));
+  const globalSlotByKey = new Map<string, PhotoFrameSlot>();
+  const globalAssignedPhotos: UserPhoto[] = [];
+  const seenPhotoIds = new Set<string>();
+  for (const s of sortedSlotsDesc) {
+    if (s.photo_id && !globalSlotByKey.has(s.slot_key)) {
+      globalSlotByKey.set(s.slot_key, s);
+    }
+    if (s.photo_id && !seenPhotoIds.has(s.photo_id)) {
+      const p = photoMap.get(s.photo_id);
+      if (p) {
+        globalAssignedPhotos.push(p);
+        seenPhotoIds.add(s.photo_id);
+      }
+    }
+  }
+  for (const p of userPhotos) {
+    if (!seenPhotoIds.has(p.id)) {
+      globalAssignedPhotos.push(p);
+      seenPhotoIds.add(p.id);
+    }
+  }
 
   const hasTwine =
     theme.photoLayout === 'strip_plus_twine7' || theme.photoLayout === 'newyear3';
@@ -185,16 +216,27 @@ export const PhotoWallBoardLayer: React.FC<{
       )}
 
       {/* Individual Interactive Photo Frames */}
-      {specs.map((spec) => {
-        const slot = slotMap.get(spec.slotKey);
-        const photo = slot?.photo_id ? photoMap.get(slot.photo_id) : undefined;
+      {specs.map((spec, idx) => {
+        const exactSlot = exactThemeSlotMap.get(spec.slotKey);
+        const fallbackSlot = exactSlot ? undefined : globalSlotByKey.get(spec.slotKey);
+        const slot = exactSlot ?? fallbackSlot;
+        let photo: UserPhoto | undefined;
+        if (exactSlot) {
+          // If exactSlot exists with photo_id === null, user explicitly cleared this frame
+          photo = exactSlot.photo_id ? photoMap.get(exactSlot.photo_id) : undefined;
+        } else if (fallbackSlot?.photo_id) {
+          photo = photoMap.get(fallbackSlot.photo_id);
+        } else {
+          photo = globalAssignedPhotos[idx];
+        }
         const scaledW = Math.round(spec.widthPx * frameScale);
         const scaledH = Math.round(spec.heightPx * frameScale);
         const minLeft = sideColReserve;
         const maxLeft = Math.max(minLeft, vp.width - sideColReserve - scaledW);
         const rawLeft = Math.round(spec.xRatio * vp.width);
         const tKey = `${theme.id}:${spec.slotKey}`;
-        const saved = transforms[tKey];
+        const sharedKey = `slot:${spec.slotKey}`;
+        const saved = transforms[tKey] ?? transforms[sharedKey];
         const frameW = saved ? saved.w : scaledW;
         const frameH = saved ? saved.h : scaledH;
         const clampedLeft = saved
@@ -229,8 +271,8 @@ export const PhotoWallBoardLayer: React.FC<{
               defaultCaption={spec.defaultCaption}
               posX={clampedLeft}
               posY={clampedTop}
-              onMoveResize={(r) => updateTransform(tKey, r)}
-              onResetTransform={() => updateTransform(tKey, null)}
+              onMoveResize={(r) => updateTransform(tKey, spec.slotKey, r)}
+              onResetTransform={() => updateTransform(tKey, spec.slotKey, null)}
             />
           </div>
         );
