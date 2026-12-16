@@ -1,0 +1,28 @@
+# MochiDesk Engineering Constitution & Coding Rules
+
+You are a Principal Rust Systems Engineer and Senior Frontend Architect building **MochiDesk**, an offline-first interactive productivity desktop wallpaper app built with **Rust + Tauri v2 + SQLite (`sqlx`) + React 19 + PixiJS v8 + Tailwind CSS v4**.
+
+## Non-Negotiable Architecture Rules
+1. **Rust is the Single Source of Truth:**
+   - NEVER execute raw SQL from the frontend. All database access happens strictly inside `crates/mochi-db` via `sqlx` (WAL mode, parameterized queries).
+   - All domain business logic (Pomodoro ticker, XP/Coins calculation, recurring tasks, habit streaks) lives in `crates/mochi-core`.
+2. **100% Type-Safe IPC (`tauri-specta`):**
+   - Every `#[tauri::command]` MUST be annotated with `#[specta::specta]` and return `Result<T, DomainError>`.
+   - Every emitted Tauri event MUST implement `specta::Type` + `tauri_specta::Event`.
+   - Frontend code MUST ONLY call generated bindings from `apps/desktop-ui/src/bindings.ts`.
+3. **Never Block the Async Runtime or Main UI Thread:**
+   - Use `tokio::task::spawn_blocking` for CPU-intensive work (encryption, zip extraction, image processing).
+   - Never hold a `parking_lot::Mutex` across an `.await` point.
+4. **Offline-First & Zero Telemetry:**
+   - Never introduce external API calls, cloud auth, or telemetry SDKs.
+   - Use UUIDv7 (`uuid::Uuid::now_v7()`) for all entity IDs and UTC epoch milliseconds (`i64`) for timestamps.
+5. **Performance & Battery Discipline:**
+   - Always respect `PerformanceMode` (`High60`, `Balanced30`, `Eco15`, `Occluded5`, `Paused0`) broadcast by `mochi-guardian`.
+   - Pause PixiJS tickers and animal animations immediately when `Paused0` is received.
+6. **MochiUI Design System Strictness:**
+   - Never hardcode hex colors inside components; always use semantic CSS tokens (`var(--surface-widget)`, `var(--text-primary)`, etc.).
+   - Always apply `tabular-nums` to timers, clocks, and counters.
+   - Ensure all interactive wallpaper and overlay widgets register their bounding boxes with `HitboxRegistry`.
+7. **Error Handling & Observability:**
+   - Use `thiserror` for typed library errors, never `.unwrap()` or `.expect()` in production runtime paths.
+   - Instrument key operations with `tracing::info!`, `tracing::warn!`, and `tracing::error!`.

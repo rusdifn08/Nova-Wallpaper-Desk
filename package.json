@@ -1,0 +1,13 @@
+{
+  "name": "mochidesk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MochiDesk — Living Cozy Interactive Wallpaper & Offline-First Productivity OS",
+  "scripts": {
+    "dev": "pnpm --filter desktop-ui dev",
+    "build": "pnpm --filter desktop-ui build",
+    "typecheck": "pnpm --filter desktop-ui exec tsc --noEmit",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  }
+}

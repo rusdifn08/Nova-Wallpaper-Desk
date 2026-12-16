@@ -1,0 +1,43 @@
+[package]
+name = "mochidesk"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+description = "NovaWalldesk by Supernova Labs Studio — Interactive Photo Wall & Offline-First Productivity Suite"
+
+[lib]
+name = "mochidesk_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dependencies]
+mochi-core = { workspace = true }
+mochi-db = { workspace = true }
+mochi-wallpaper = { workspace = true }
+mochi-audio = { workspace = true }
+mochi-guardian = { workspace = true }
+mochi-calendar-sync = { workspace = true }
+nova-media = { workspace = true }
+base64 = { workspace = true }
+
+tauri = { workspace = true }
+tauri-specta = { workspace = true }
+specta = { workspace = true }
+specta-typescript = { workspace = true }
+tauri-plugin-global-shortcut = { workspace = true }
+tauri-plugin-autostart = { workspace = true }
+tauri-plugin-notification = { workspace = true }
+tauri-plugin-dialog = { workspace = true }
+
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+parking_lot = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+zip = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

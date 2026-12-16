@@ -1,0 +1,35 @@
+{
+  "id": "custom_sakura_tea",
+  "name": "Sakura Tea Veranda",
+  "version": "1.0.0",
+  "author": "Community Creator",
+  "description": "Soft spring veranda overlooking blooming sakura trees with warm sencha tea.",
+  "default_companion": "mochi_cat",
+  "default_sound_preset": "Cozy Rainy Cafe",
+  "ui_palette": "mochi-cream",
+  "weather_default": "sakura",
+  "palettes": {
+    "day": {
+      "sky_top": "#FCE4EC",
+      "sky_bottom": "#FFF8E7",
+      "accent": "#FF7B9C",
+      "desk": "#D9B391"
+    },
+    "night": {
+      "sky_top": "#1A182E",
+      "sky_bottom": "#2E2542",
+      "accent": "#FF94B2",
+      "desk": "#5B4236"
+    }
+  },
+  "interactive_hotspots": [
+    {
+      "id": "tea_kettle",
+      "label": "Pour Warm Sencha",
+      "x": 0.68,
+      "y": 0.72,
+      "radius": 0.05,
+      "sfx_cue": "water_drop"
+    }
+  ]
+}

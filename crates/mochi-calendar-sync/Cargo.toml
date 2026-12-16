@@ -1,0 +1,23 @@
+[package]
+name = "mochi-calendar-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mochi-core = { workspace = true }
+mochi-db = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+sqlx = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+reqwest = { workspace = true }
+keyring = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+rand = { workspace = true }
+tauri = { workspace = true }
+tauri-specta = { workspace = true }
+tracing = { workspace = true }

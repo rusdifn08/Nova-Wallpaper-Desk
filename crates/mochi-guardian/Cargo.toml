@@ -1,0 +1,20 @@
+[package]
+name = "mochi-guardian"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mochi-core = { workspace = true }
+mochi-db = { workspace = true }
+tauri = { workspace = true }
+tauri-specta = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+parking_lot = { workspace = true }
+sysinfo = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { workspace = true }

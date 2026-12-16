@@ -1,0 +1,193 @@
+pub mod pool;
+pub mod repos;
+pub mod repos_v2;
+pub mod repos_v3;
+pub mod vault;
+
+pub use pool::MochiDb;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mochi_core::{
+        CreateLocalEventInput, CreateTaskInput, UpdatePhotoSlotCropInput, UpsertJournalPageInput,
+        UpsertStickerInput,
+    };
+
+    #[tokio::test]
+    async fn test_migrations_and_atomic_task_completion() {
+        let db = MochiDb::connect_in_memory().await.expect("in-memory db");
+        let before = repos::get_profile(&db.pool).await.expect("profile");
+        let task = repos::create_task(
+            &db.pool,
+            CreateTaskInput {
+                title: "Build MochiDesk SQLite test".into(),
+                project_id: None,
+                parent_task_id: None,
+                description_md: Some("Testing FTS5 indexing".into()),
+                status: Some("todo".into()),
+                priority: Some(1),
+                quest_type: Some("main".into()),
+                estimated_pomodoros: Some(2),
+                due_at: None,
+                scheduled_start_at: None,
+                scheduled_end_at: None,
+                recurrence_rule: None,
+                tags: vec!["rust".into()],
+            },
+        )
+        .await
+        .expect("create task");
+
+        let (done_task, after_profile, coins) =
+            repos::complete_task_atomic(&db.pool, &task.id).await.expect("complete atomic");
+        assert_eq!(done_task.status, "done");
+        assert_eq!(coins, 30);
+        assert_eq!(after_profile.focus_coins, before.focus_coins + 30);
+        assert_eq!(after_profile.total_xp, before.total_xp + 60);
+
+        let hits = repos::global_search(&db.pool, "SQLite", 10).await.expect("fts5 search");
+        assert!(hits.iter().any(|h| h.entity_id == task.id));
+    }
+
+    #[test]
+    fn test_vault_encrypt_decrypt_roundtrip() {
+        let secret = b"SQLite format 3\0mock_sqlite_payload_data";
+        let encrypted = vault::encrypt_bytes(secret, "cozy-passphrase").expect("encrypt");
+        let decrypted = vault::decrypt_bytes(&encrypted, "cozy-passphrase").expect("decrypt");
+        assert_eq!(decrypted, secret);
+        assert!(vault::decrypt_bytes(&encrypted, "wrong-pass").is_err());
+    }
+
+    #[tokio::test]
+    async fn test_v2_journal_fts5_monthly_notes_and_calendar() {
+        let db = MochiDb::connect_in_memory().await.expect("in-memory db");
+
+        let page = repos_v2::upsert_journal_page(
+            &db.pool,
+            UpsertJournalPageInput {
+                entry_date: "2026-12-16".into(),
+                mood_score: Some(5),
+                mood_sticker: Some("joy".into()),
+                gratitude_1: "Warm matcha tea".into(),
+                gratitude_2: "Productive Rust session".into(),
+                gratitude_3: "Cozy rain outside".into(),
+                story_content: "Hari ini menulis di buku jurnal terbuka terasa sangat menenangkan.".into(),
+                ribbon_color_hex: Some("#FF5C77".into()),
+            },
+        )
+        .await
+        .expect("upsert journal");
+        assert_eq!(page.word_count, 10);
+
+        let hits = repos::global_search(&db.pool, "menenangkan", 10)
+            .await
+            .expect("fts5 journal");
+        assert!(hits.iter().any(|h| h.entity_type == "journal"));
+
+        let monthly = repos_v2::upsert_monthly_note(&db.pool, "2026-12", "Target bulan Desember: selesaikan v2.0")
+            .await
+            .expect("monthly note");
+        assert!(monthly.content.contains("Desember"));
+
+        let ev = repos_v2::create_local_calendar_event(
+            &db.pool,
+            CreateLocalEventInput {
+                title: "Demo MochiDesk v2.0".into(),
+                description: None,
+                location: Some("Home Desk".into()),
+                start_at: 1_765_880_000_000,
+                end_at: 1_765_883_600_000,
+                is_all_day: false,
+                local_date_key: "2026-12-16".into(),
+                reminder_minutes_before: Some(15),
+            },
+        )
+        .await
+        .expect("create event");
+        let all_events = repos_v2::list_calendar_events(&db.pool).await.expect("list events");
+        assert!(all_events.iter().any(|e| e.id == ev.id));
+    }
+
+    #[tokio::test]
+    async fn test_v3_photo_slots_stickers_favorites_and_subcalendars() {
+        let db = MochiDb::connect_in_memory().await.expect("in-memory db");
+
+        // Favorite themes toggle
+        let favs = repos_v3::toggle_favorite_theme(&db.pool, "gabus_denim")
+            .await
+            .expect("add fav");
+        assert!(favs.contains(&"gabus_denim".to_string()));
+        let favs2 = repos_v3::toggle_favorite_theme(&db.pool, "gabus_denim")
+            .await
+            .expect("remove fav");
+        assert!(!favs2.contains(&"gabus_denim".to_string()));
+
+        // Photo slot crop persistence
+        let slot = repos_v3::assign_photo_to_slot(
+            &db.pool,
+            "gabus_denim",
+            "polaroid_1",
+            "polaroid_single",
+            -3.5,
+            None,
+        )
+        .await
+        .expect("assign slot");
+        let cropped = repos_v3::update_photo_slot_crop(
+            &db.pool,
+            UpdatePhotoSlotCropInput {
+                slot_id: slot.id.clone(),
+                crop_offset_x: 18.5,
+                crop_offset_y: -12.0,
+                zoom_scale: 1.75,
+                caption_override: Some("liburan bandung ✨".into()),
+            },
+        )
+        .await
+        .expect("update crop");
+        assert_eq!(cropped.zoom_scale, 1.75);
+        assert_eq!(cropped.caption_override, "liburan bandung ✨");
+
+        // Decorative sticker persistence
+        let sticker = repos_v3::upsert_decorative_sticker(
+            &db.pool,
+            UpsertStickerInput {
+                id: None,
+                theme_id: "gabus_denim".into(),
+                sticker_asset_key: "plush_bear".into(),
+                pos_x_norm: 0.42,
+                pos_y_norm: 0.35,
+                scale: 1.15,
+                rotation_deg: -6.0,
+                z_index: 12,
+                is_visible: true,
+            },
+        )
+        .await
+        .expect("upsert sticker");
+        let stickers = repos_v3::list_decorative_stickers(&db.pool)
+            .await
+            .expect("list stickers");
+        assert!(stickers.iter().any(|s| s.id == sticker.id));
+
+        // Sub-calendar toggle
+        let src_id = repos_v2::ensure_local_calendar_source(&db.pool)
+            .await
+            .expect("local source");
+        let sub = repos_v3::upsert_calendar_subcalendar(
+            &db.pool,
+            &src_id,
+            "primary",
+            "Jadwal Kuliah",
+            "#3B5578",
+            true,
+        )
+        .await
+        .expect("upsert subcalendar");
+        let toggled = repos_v3::toggle_calendar_subcalendar(&db.pool, &sub.id, false)
+            .await
+            .expect("toggle subcalendar");
+        assert!(!toggled.is_selected);
+    }
+}

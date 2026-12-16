@@ -1,0 +1,15 @@
+[package]
+name = "mochi-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mochi-core = { workspace = true }
+cpal = { workspace = true }
+symphonia = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+walkdir = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

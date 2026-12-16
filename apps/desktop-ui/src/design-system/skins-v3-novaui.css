@@ -1,0 +1,219 @@
+/* ==========================================================================
+   NOVAUI v3.0 — TACTILE MATERIALITY, DENIM CRAFT & MINIMAL DARK TOKENS
+   Supernova Labs Studio — NovaWalldesk
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   SKIN 8: CORKBOARD & DENIM CRAFT ("Gabus Denim" / "Papan Gabus Polaroid")
+   -------------------------------------------------------------------------- */
+[data-skin-pack="corkboard-denim-craft"] {
+  --font-display: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+  --font-handwriting: 'Caveat', 'Patrick Hand', 'Segoe Script', cursive;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --canvas-bg-color: #C89B6E;
+  --canvas-grain-opacity: 0.24;
+  --material-denim-base: #3B5578;
+  --material-denim-stitch: #E8C07D;
+
+  --surface-widget: #FFFDF8;
+  --surface-widget-lined-rule: rgba(180, 155, 130, 0.25);
+  --surface-widget-header: #F9F2E7;
+  --surface-interactive: #F4E9D8;
+
+  --border-width: 1px;
+  --border-widget: rgba(92, 62, 36, 0.22);
+  --border-subtle: rgba(92, 62, 36, 0.20);
+
+  --text-primary: #2E2118;
+  --text-secondary: #6B5344;
+  --text-muted: #9C8373;
+
+  --accent-primary: #D94848;
+  --accent-primary-hover: #C23636;
+  --accent-secondary: #3B5578;
+  --accent-warm: #E9A825;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+
+  --shadow-widget: 0 8px 18px -4px rgba(56, 33, 14, 0.26),
+                   0 2px 4px -1px rgba(56, 33, 14, 0.16);
+  --shadow-polaroid: 0 10px 22px -5px rgba(42, 24, 10, 0.32),
+                     0 2px 5px rgba(42, 24, 10, 0.18);
+  --blur-widget: none;
+
+  --clip-metal-color: #D9383A;
+  --tape-translucent: rgba(255, 250, 230, 0.68);
+  --twine-rope-color: #8C6239;
+}
+
+/* --------------------------------------------------------------------------
+   SKIN 9: MINIMAL HITAM CRT ("Minimal Hitam" — Ultra-Clean Dark Mode)
+   -------------------------------------------------------------------------- */
+[data-skin-pack="minimal-hitam-crt"] {
+  --font-display: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+  --font-handwriting: 'Caveat', 'Segoe Script', cursive;
+  --font-sans: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --canvas-bg-color: #0D1117;
+  --surface-widget: rgba(20, 25, 33, 0.92);
+  --surface-widget-lined-rule: rgba(148, 163, 184, 0.12);
+  --surface-widget-header: #161C26;
+  --surface-interactive: #1F2735;
+
+  --border-width: 1px;
+  --border-widget: rgba(148, 163, 184, 0.24);
+  --border-subtle: rgba(148, 163, 184, 0.22);
+
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+
+  --accent-primary: #38BDF8;
+  --accent-primary-hover: #7DD3FC;
+  --accent-secondary: #4ADE80;
+  --accent-warm: #FBBF24;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-widget: 0 12px 30px -8px rgba(0, 0, 0, 0.70),
+                   inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  --shadow-polaroid: 0 14px 28px -6px rgba(0, 0, 0, 0.75);
+  --blur-widget: blur(12px);
+}
+
+/* --------------------------------------------------------------------------
+   SKIN 10: FESTIVE CHRISTMAS CORK ("Natal Gabus")
+   -------------------------------------------------------------------------- */
+[data-skin-pack="festive-christmas-cork"] {
+  --font-display: 'Fredoka', 'Playfair Display', serif;
+  --font-handwriting: 'Caveat', 'Patrick Hand', 'Segoe Script', cursive;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --canvas-bg-color: #C49363;
+  --surface-widget: #FFFDF9;
+  --surface-widget-lined-rule: rgba(180, 155, 130, 0.22);
+  --surface-widget-header: #F6EFE6;
+  --surface-interactive: #F9EFE2;
+
+  --border-width: 1.5px;
+  --border-widget: rgba(31, 92, 59, 0.28);
+  --border-subtle: rgba(31, 92, 59, 0.28);
+
+  --text-primary: #24211D;
+  --text-secondary: #5E554C;
+  --text-muted: #8E8377;
+
+  --accent-primary: #C92A2A;
+  --accent-primary-hover: #A61E1E;
+  --accent-secondary: #1F5C3B;
+  --accent-warm: #E6A919;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-widget: 0 8px 20px -4px rgba(45, 25, 12, 0.28);
+  --shadow-polaroid: 0 12px 22px -4px rgba(42, 22, 10, 0.34);
+  --blur-widget: none;
+
+  --clip-metal-color: #C92A2A;
+  --tape-translucent: rgba(255, 246, 222, 0.72);
+  --twine-rope-color: #7D5333;
+}
+
+/* --------------------------------------------------------------------------
+   POLAROID, LINED NOTEPAD & CRAFT HARDWARE PRIMITIVES
+   -------------------------------------------------------------------------- */
+.nova-polaroid-frame {
+  background: #FFFFFF;
+  color: #2E2118;
+  padding: 9px 9px 26px 9px;
+  border-radius: 3px;
+  border: 1px solid rgba(46, 33, 24, 0.12);
+  box-shadow: var(--shadow-polaroid, 0 10px 20px rgba(0, 0, 0, 0.22));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nova-polaroid-frame:hover {
+  box-shadow: 0 16px 28px -6px rgba(32, 18, 8, 0.36);
+}
+
+.nova-polaroid-viewport {
+  overflow: hidden;
+  background: #EFECE6;
+  position: relative;
+  cursor: grab;
+  user-select: none;
+}
+
+.nova-polaroid-viewport:active {
+  cursor: grabbing;
+}
+
+.nova-tape-handle {
+  background: var(--tape-translucent, rgba(255, 248, 224, 0.70));
+  backdrop-filter: blur(2px);
+  border-left: 1px dashed rgba(120, 100, 75, 0.28);
+  border-right: 1px dashed rgba(120, 100, 75, 0.28);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.nova-lined-paper {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 23px,
+    var(--surface-widget-lined-rule, rgba(160, 140, 120, 0.22)) 24px
+  );
+}
+
+@keyframes novaTwineSway {
+  0%, 100% { transform: rotate(var(--base-rot, 0deg)); }
+  50% { transform: rotate(calc(var(--base-rot, 0deg) + 1.5deg)); }
+}
+
+.nova-twine-sway:hover {
+  animation: novaTwineSway 1.6s ease-in-out infinite;
+}
+
+@keyframes novaEqBar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+.nova-eq-bar {
+  transform-origin: bottom;
+  animation: novaEqBar 0.7s ease-in-out infinite;
+}
+
+@keyframes novaFairyBlink {
+  0%, 100% { opacity: 0.45; filter: drop-shadow(0 0 2px currentColor); }
+  50% { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+}
+
+.nova-fairy-blink {
+  animation: novaFairyBlink 2.2s ease-in-out infinite;
+}
+
+[data-animations="false"] .nova-twine-sway:hover,
+[data-animations="false"] .nova-eq-bar,
+[data-animations="false"] .nova-fairy-blink {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nova-twine-sway:hover,
+  .nova-eq-bar,
+  .nova-fairy-blink {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,343 @@
+import React, { useEffect, useState } from 'react';
+import {
+  BarChart3,
+  BookOpen,
+  CalendarClock,
+  CheckSquare,
+  Coins,
+  Droplets,
+  Flame,
+  Heart,
+  Home,
+  Layers,
+  Music,
+  Palette,
+  Settings,
+  Sparkles,
+  StickyNote,
+} from 'lucide-react';
+import { commands } from '../../bindings';
+import { applySkinToDocument } from '../../design-system/applySkin';
+import { useMochiStore } from '../../store/useMochiStore';
+import { getThemeDef } from '../../themes/themeCatalog';
+import { OpenBookJournalModal } from '../journal/OpenBookJournalModal';
+import { OnboardingWizard } from '../onboarding/OnboardingWizard';
+import { CozySettingsStudioModal } from '../settings-studio/CozySettingsStudioModal';
+import { PomodoroWidgetBody, QuickTodoWidgetBody, WellnessWidgetBody } from '../../widgets/WallpaperWidgets';
+import {
+  AnalyticsSection,
+  AudioStudioSection,
+  HabitsSection,
+  NotesScratchpadSection,
+  TasksKanbanSection,
+  TimeBlockingSection,
+  WellnessJournalSection,
+} from './ProductivitySections';
+import {
+  CompanionsAndShopSection,
+  CompleteSettingsSection,
+  ThemesAndProfilesSection,
+} from './SettingsAndStudioSections';
+
+type NavTab =
+  | 'overview'
+  | 'tasks'
+  | 'planner'
+  | 'habits'
+  | 'notes'
+  | 'wellness'
+  | 'audio'
+  | 'themes'
+  | 'companions'
+  | 'analytics'
+  | 'settings';
+
+export const DashboardWindow: React.FC = () => {
+  const {
+    ready,
+    profile,
+    settings,
+    tasks,
+    habits,
+    performanceMode,
+    updateSettings,
+    setJournalOpen,
+    setSettingsStudioOpen,
+    setOnboardingOpen,
+  } = useMochiStore();
+  const [tab, setTab] = useState<NavTab>('overview');
+
+  const themeDef = getThemeDef(settings?.wallpaper.theme_id ?? 'mochi_cat_cafe');
+
+  useEffect(() => {
+    applySkinToDocument(themeDef, settings, profile?.animations_enabled !== false);
+  }, [themeDef, settings, profile?.animations_enabled]);
+
+  if (!ready || !settings) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-sm text-[var(--text-secondary)]">
+        Waking up MochiDesk Studio...
+      </div>
+    );
+  }
+
+  const navItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'overview', label: 'Overview', icon: <Home className="w-4 h-4" /> },
+    { id: 'themes', label: '38 Themes & Profiles', icon: <Palette className="w-4 h-4" /> },
+    { id: 'companions', label: 'Pets, Animals & Shop', icon: <Heart className="w-4 h-4" /> },
+    { id: 'settings', label: 'Display & Settings', icon: <Settings className="w-4 h-4" /> },
+    { id: 'tasks', label: 'Tasks & Kanban', icon: <CheckSquare className="w-4 h-4" /> },
+    { id: 'planner', label: 'Time-Blocking', icon: <CalendarClock className="w-4 h-4" /> },
+    { id: 'habits', label: 'Habits & Garden', icon: <Flame className="w-4 h-4" /> },
+    { id: 'notes', label: 'Sticky Notes & FTS5', icon: <StickyNote className="w-4 h-4" /> },
+    { id: 'wellness', label: 'Wellness & Journal', icon: <Droplets className="w-4 h-4" /> },
+    { id: 'audio', label: 'Audio Studio', icon: <Music className="w-4 h-4" /> },
+    { id: 'analytics', label: 'Deep Analytics', icon: <BarChart3 className="w-4 h-4" /> },
+  ];
+
+  const openTasks = tasks.filter((t) => t.status !== 'done').length;
+  const completedHabits = habits.filter((h) => h.today_completed).length;
+
+  return (
+    <div className="w-full h-full flex bg-[var(--surface-canvas)] text-[var(--text-primary)] overflow-hidden">
+      {/* Sidebar */}
+      <aside className="w-60 shrink-0 border-r border-[var(--border-subtle)] p-4 flex flex-col gap-3 bg-[var(--surface-widget)]">
+        <div className="flex items-center gap-2.5 px-2 py-1">
+          <div className="w-9 h-9 rounded-2xl bg-[var(--accent-primary)] text-white flex items-center justify-center text-lg shadow-sm">
+            🍡
+          </div>
+          <div>
+            <div className="text-sm font-bold" style={{ fontFamily: 'var(--font-display)' }}>
+              NovaWalldesk
+            </div>
+            <div className="text-[10px] text-[var(--text-secondary)]">Supernova Labs Studio</div>
+          </div>
+        </div>
+
+        {/* Profile & Coins Pill */}
+        <div className="p-3 rounded-2xl bg-[var(--surface-interactive)] flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span>{profile?.display_name ?? 'Mochi Friend'}</span>
+            <span className="text-[var(--accent-primary)] tabular-nums">Lv.{profile?.level ?? 1}</span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-[var(--surface-canvas)] overflow-hidden">
+            <div
+              className="h-full bg-[var(--accent-primary)]"
+              style={{ width: `${((profile?.total_xp ?? 0) % 100)}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+            <span className="flex items-center gap-1 font-semibold text-[var(--accent-warm)]">
+              <Coins className="w-3.5 h-3.5" /> {profile?.focus_coins ?? 0}
+            </span>
+            <span>{profile?.total_xp ?? 0} XP</span>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto mochi-scroll flex flex-col gap-1 pr-1">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-all cursor-pointer ${
+                tab === item.id
+                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-interactive)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {item.icon}
+              <span className="truncate">{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="text-[10px] text-[var(--text-muted)] px-2 pt-2 border-t border-[var(--border-subtle)] flex justify-between">
+          <span>100% Offline-First</span>
+          <span>{performanceMode}</span>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top Quick Layer Control Bar */}
+        <header className="px-6 py-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 flex-wrap bg-[var(--surface-widget)]/60">
+          <div>
+            <h1 className="text-lg font-bold" style={{ fontFamily: 'var(--font-display)' }}>
+              {navItems.find((n) => n.id === tab)?.label}
+            </h1>
+            <div className="text-xs text-[var(--text-secondary)]">
+              Active Theme: <strong>{themeDef.name}</strong> · {openTasks} open quests · {completedHabits}/{habits.length} habits today
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() =>
+                updateSettings({
+                  ...settings,
+                  overlay: { ...settings.overlay, enabled: !settings.overlay.enabled },
+                })
+              }
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                settings.overlay.enabled
+                  ? 'bg-[var(--accent-secondary)] text-white'
+                  : 'bg-[var(--surface-interactive)]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Always-On-Top Overlay: {settings.overlay.enabled ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                updateSettings({
+                  ...settings,
+                  wallpaper: {
+                    ...settings.wallpaper,
+                    layer_mode: settings.wallpaper.layer_mode === 'paused' ? 'desktop_layer' : 'paused',
+                  },
+                })
+              }
+              className="px-3 py-1.5 rounded-full bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              Wallpaper: {settings.wallpaper.layer_mode === 'paused' ? 'Paused' : 'Active'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setJournalOpen(true)}
+              className="px-3 py-1.5 rounded-full bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              Jurnal ✎
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSettingsStudioOpen(true)}
+              className="px-3 py-1.5 rounded-full bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              Pengaturan Cepat
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOnboardingOpen(true)}
+              className="px-3 py-1.5 rounded-full bg-[var(--surface-interactive)] text-xs font-semibold cursor-pointer"
+            >
+              Wizard
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('settings')}
+              className="px-3 py-1.5 rounded-full bg-[var(--accent-primary)] text-white text-xs font-semibold cursor-pointer"
+            >
+              Configure Display Matrix
+            </button>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto mochi-scroll p-6">
+          {tab === 'overview' && (
+            <div className="flex flex-col gap-5">
+              {/* Quick Highlights */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="mochi-widget-surface p-4">
+                  <div className="text-xs font-bold text-[var(--text-secondary)] mb-2 uppercase tracking-wider">
+                    Pomodoro Focus
+                  </div>
+                  <PomodoroWidgetBody />
+                </div>
+                <div className="mochi-widget-surface p-4">
+                  <div className="text-xs font-bold text-[var(--text-secondary)] mb-2 uppercase tracking-wider">
+                    Quick Quests
+                  </div>
+                  <QuickTodoWidgetBody />
+                </div>
+                <div className="mochi-widget-surface p-4">
+                  <div className="text-xs font-bold text-[var(--text-secondary)] mb-2 uppercase tracking-wider">
+                    Wellness Check
+                  </div>
+                  <WellnessWidgetBody />
+                </div>
+              </div>
+
+              {/* Dual-Layer Guide & Quick Actions */}
+              <div className="mochi-widget-surface p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <div className="text-sm font-bold flex items-center gap-1.5 text-[var(--accent-primary)]">
+                    🖥️ Desktop Wallpaper Layer
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                    Runs directly behind your desktop icons with 12 animated PixiJS themes, time-of-day lighting, weather particles, living habit plants, and customizable drag-and-drop widgets.
+                  </p>
+                  <div className="flex gap-2 mt-3">
+                    <button
+                      type="button"
+                      onClick={() => setTab('themes')}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Browse 38 Themes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => commands.setWallpaperInteractiveMode(true)}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold cursor-pointer"
+                    >
+                      Bring Wallpaper Forward to Edit
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-sm font-bold flex items-center gap-1.5 text-[var(--accent-secondary)]">
+                    🐾 Non-Blocking Always-On-Top Overlay
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                    Roaming cats, ducklings, shiba pups, butterflies, and optional mini timer/wellness pills float gently above your active apps without covering your workspace or blocking mouse clicks!
+                  </p>
+                  <div className="flex gap-2 mt-3">
+                    <button
+                      type="button"
+                      onClick={() => setTab('companions')}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--accent-secondary)] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Customize Moving Animals
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('settings')}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold cursor-pointer"
+                    >
+                      Overlay &amp; Visibility Matrix
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'tasks' && <TasksKanbanSection />}
+          {tab === 'planner' && <TimeBlockingSection />}
+          {tab === 'habits' && <HabitsSection />}
+          {tab === 'notes' && <NotesScratchpadSection />}
+          {tab === 'wellness' && <WellnessJournalSection />}
+          {tab === 'audio' && <AudioStudioSection />}
+          {tab === 'themes' && <ThemesAndProfilesSection />}
+          {tab === 'companions' && <CompanionsAndShopSection />}
+          {tab === 'analytics' && <AnalyticsSection />}
+          {tab === 'settings' && <CompleteSettingsSection />}
+        </div>
+      </main>
+      <OpenBookJournalModal />
+      <CozySettingsStudioModal />
+      <OnboardingWizard />
+    </div>
+  );
+};

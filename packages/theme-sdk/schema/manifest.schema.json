@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MochiDesk Theme Manifest",
+  "type": "object",
+  "required": ["id", "name", "version", "author", "default_companion", "palettes", "weather_default"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "author": { "type": "string" },
+    "description": { "type": "string" },
+    "default_companion": { "type": "string" },
+    "default_sound_preset": { "type": "string" },
+    "ui_palette": { "type": "string", "enum": ["mochi-cream", "midnight-matcha", "pixel-retro"] },
+    "weather_default": { "type": "string", "enum": ["clear", "rain", "storm", "snow", "sakura", "leaves", "fireflies", "bubbles"] },
+    "palettes": {
+      "type": "object",
+      "required": ["day", "night"],
+      "properties": {
+        "day": {
+          "type": "object",
+          "required": ["sky_top", "sky_bottom", "accent", "desk"],
+          "properties": {
+            "sky_top": { "type": "string" },
+            "sky_bottom": { "type": "string" },
+            "accent": { "type": "string" },
+            "desk": { "type": "string" }
+          }
+        },
+        "night": {
+          "type": "object",
+          "required": ["sky_top", "sky_bottom", "accent", "desk"],
+          "properties": {
+            "sky_top": { "type": "string" },
+            "sky_bottom": { "type": "string" },
+            "accent": { "type": "string" },
+            "desk": { "type": "string" }
+          }
+        }
+      }
+    },
+    "interactive_hotspots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "x", "y", "radius", "sfx_cue"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "x": { "type": "number", "minimum": 0, "maximum": 1 },
+          "y": { "type": "number", "minimum": 0, "maximum": 1 },
+          "radius": { "type": "number" },
+          "sfx_cue": { "type": "string" }
+        }
+      }
+    }
+  }
+}

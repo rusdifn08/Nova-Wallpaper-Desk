@@ -1,0 +1,686 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use mochi_core::{DesktopPointerEvent, DomainError, MonitorInfo, WorkAreaBounds, WorkAreaChangedEvent};
+use parking_lot::Mutex;
+use tauri::Manager;
+use tauri_specta::Event;
+use tracing::{info, warn};
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MENU};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetParent,
+    GetSystemMetrics, GetWindowLongW, SendMessageTimeoutW, SetParent, SetWindowLongW,
+    SetWindowPos, ShowWindow, WindowFromPoint, GWL_EXSTYLE, GWL_STYLE, HWND_BOTTOM, HWND_TOPMOST,
+    SMTO_NORMAL, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE, WS_CAPTION, WS_CHILD, WS_EX_LAYERED,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP, WS_THICKFRAME, WS_VISIBLE,
+};
+
+use crate::{HitboxRegistry, OverlayClickMode, WallpaperAttachMode, WallpaperHost};
+
+pub struct WindowsWallpaperHost {
+    router_started: AtomicBool,
+    overlay_is_click_through: AtomicBool,
+    last_attached_hwnd: Mutex<Option<isize>>,
+    original_style: Mutex<Option<i32>>,
+}
+
+impl WindowsWallpaperHost {
+    pub fn new() -> Self {
+        Self {
+            router_started: AtomicBool::new(false),
+            overlay_is_click_through: AtomicBool::new(true),
+            last_attached_hwnd: Mutex::new(None),
+            original_style: Mutex::new(None),
+        }
+    }
+}
+
+impl Default for WindowsWallpaperHost {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+struct EnumMonitorCtx {
+    monitors: Vec<MonitorInfo>,
+}
+
+unsafe extern "system" fn enum_monitor_proc(
+    hmon: HMONITOR,
+    _hdc: HDC,
+    _rect: *mut RECT,
+    lparam: LPARAM,
+) -> BOOL {
+    unsafe {
+        let ctx = &mut *(lparam.0 as *mut EnumMonitorCtx);
+        let mut info = MONITORINFOEXW::default();
+        info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        if GetMonitorInfoW(hmon, &mut info as *mut _ as *mut _).as_bool() {
+            let rc = info.monitorInfo.rcMonitor;
+            let is_primary = (info.monitorInfo.dwFlags & 1) != 0;
+            let name_end = info
+                .szDevice
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(info.szDevice.len());
+            let name = String::from_utf16_lossy(&info.szDevice[..name_end]);
+            let idx = ctx.monitors.len();
+            ctx.monitors.push(MonitorInfo {
+                id: if is_primary {
+                    "primary".into()
+                } else {
+                    format!("monitor_{idx}")
+                },
+                name,
+                x: rc.left,
+                y: rc.top,
+                width: (rc.right - rc.left).max(1) as u32,
+                height: (rc.bottom - rc.top).max(1) as u32,
+                scale_factor: 1.0,
+                is_primary,
+            });
+        }
+        BOOL(1)
+    }
+}
+
+struct WorkerSearchCtx {
+    shelldll_parent: Option<HWND>,
+    sibling_workerw: Option<HWND>,
+}
+
+unsafe extern "system" fn enum_windows_for_workerw(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    unsafe {
+        let ctx = &mut *(lparam.0 as *mut WorkerSearchCtx);
+        if let Ok(shell_view) = FindWindowExW(hwnd, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
+            if !shell_view.0.is_null() {
+                ctx.shelldll_parent = Some(hwnd);
+                if let Ok(worker) = FindWindowExW(None, hwnd, w!("WorkerW"), PCWSTR::null()) {
+                    if !worker.0.is_null() {
+                        ctx.sibling_workerw = Some(worker);
+                    }
+                }
+                return BOOL(0);
+            }
+        }
+        BOOL(1)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum AttachmentTarget {
+    WorkerW(HWND),
+    ProgmanChild(HWND, Option<HWND>), // (progman, shelldll_def_view)
+}
+
+/// Multi-probe discovery supporting Windows 10, Windows 11 22H2/23H2, and Windows 11 24H2/25H2/26H2 Raised Desktop.
+unsafe fn find_desktop_target() -> Option<AttachmentTarget> {
+    unsafe {
+        let progman = FindWindowW(w!("Progman"), PCWSTR::null()).ok()?;
+        if progman.0.is_null() {
+            return None;
+        }
+
+        let mut result: usize = 0;
+        let _ = SendMessageTimeoutW(
+            progman,
+            0x052C,
+            WPARAM(0x0D),
+            LPARAM(0x1),
+            SMTO_NORMAL,
+            1000,
+            Some(&mut result),
+        );
+
+        let mut ctx = WorkerSearchCtx {
+            shelldll_parent: None,
+            sibling_workerw: None,
+        };
+        let _ = EnumWindows(
+            Some(enum_windows_for_workerw),
+            LPARAM(&mut ctx as *mut _ as isize),
+        );
+
+        // Probe 1: Classic sibling WorkerW behind SHELLDLL_DEF_VIEW parent
+        if let Some(workerw) = ctx.sibling_workerw {
+            return Some(AttachmentTarget::WorkerW(workerw));
+        }
+
+        // Probe 2: Windows 11 24H2/25H2/26H2 Raised Desktop — child WorkerW inside Progman
+        if let Ok(child_worker) = FindWindowExW(progman, None, w!("WorkerW"), PCWSTR::null()) {
+            if !child_worker.0.is_null() {
+                return Some(AttachmentTarget::WorkerW(child_worker));
+            }
+        }
+
+        // Probe 3: Direct child of Progman positioned below SHELLDLL_DEF_VIEW
+        let shell_child = FindWindowExW(progman, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null())
+            .ok()
+            .filter(|h| !h.0.is_null());
+        Some(AttachmentTarget::ProgmanChild(progman, shell_child))
+    }
+}
+
+unsafe fn is_cursor_over_desktop(pt: POINT) -> bool {
+    unsafe {
+        let hwnd = WindowFromPoint(pt);
+        if hwnd.0.is_null() {
+            return false;
+        }
+        let mut buf = [0u16; 128];
+        let len = GetClassNameW(hwnd, &mut buf);
+        let cls = String::from_utf16_lossy(&buf[..len as usize]);
+        if matches!(
+            cls.as_str(),
+            "Progman" | "WorkerW" | "SysListView32" | "SHELLDLL_DEF_VIEW"
+        ) {
+            return true;
+        }
+        if let Ok(parent) = GetParent(hwnd) {
+            if !parent.0.is_null() {
+                let plen = GetClassNameW(parent, &mut buf);
+                let pcls = String::from_utf16_lossy(&buf[..plen as usize]);
+                if matches!(
+                    pcls.as_str(),
+                    "Progman" | "WorkerW" | "SHELLDLL_DEF_VIEW"
+                ) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+unsafe fn get_work_area_for_monitor(monitor: &MonitorInfo) -> (i32, i32, i32, i32) {
+    struct WorkCtx {
+        target_x: i32,
+        target_y: i32,
+        result: Option<(i32, i32, i32, i32)>,
+    }
+    unsafe extern "system" fn find_work(
+        hmon: HMONITOR,
+        _hdc: HDC,
+        _rc: *mut RECT,
+        lp: LPARAM,
+    ) -> BOOL {
+        unsafe {
+            let ctx = &mut *(lp.0 as *mut WorkCtx);
+            let mut info = MONITORINFOEXW::default();
+            info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+            if GetMonitorInfoW(hmon, &mut info as *mut _ as *mut _).as_bool() {
+                let m = info.monitorInfo.rcMonitor;
+                if m.left == ctx.target_x && m.top == ctx.target_y {
+                    let w = info.monitorInfo.rcWork;
+                    ctx.result = Some((w.left, w.top, w.right - w.left, w.bottom - w.top));
+                    return BOOL(0);
+                }
+            }
+            BOOL(1)
+        }
+    }
+    unsafe {
+        let mut ctx = WorkCtx {
+            target_x: monitor.x,
+            target_y: monitor.y,
+            result: None,
+        };
+        let _ = EnumDisplayMonitors(None, None, Some(find_work), LPARAM(&mut ctx as *mut _ as isize));
+        ctx.result
+            .unwrap_or((monitor.x, monitor.y, monitor.width as i32, (monitor.height as i32 - 48).max(200)))
+    }
+}
+
+impl WallpaperHost for WindowsWallpaperHost {
+    fn enumerate_monitors(&self) -> Vec<MonitorInfo> {
+        let mut ctx = EnumMonitorCtx {
+            monitors: Vec::new(),
+        };
+        unsafe {
+            let _ = EnumDisplayMonitors(
+                None,
+                None,
+                Some(enum_monitor_proc),
+                LPARAM(&mut ctx as *mut _ as isize),
+            );
+        }
+        if ctx.monitors.is_empty() {
+            ctx.monitors.push(MonitorInfo {
+                id: "primary".into(),
+                name: "Primary Display".into(),
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+                scale_factor: 1.0,
+                is_primary: true,
+            });
+        }
+        ctx.monitors
+    }
+
+    fn get_monitor_work_area(&self, monitor_id: &str) -> WorkAreaBounds {
+        let monitors = self.enumerate_monitors();
+        let target = monitors
+            .iter()
+            .find(|m| m.id == monitor_id)
+            .or_else(|| monitors.first())
+            .cloned()
+            .unwrap_or(MonitorInfo {
+                id: "primary".into(),
+                name: "Primary".into(),
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+                scale_factor: 1.0,
+                is_primary: true,
+            });
+        let (wx, wy, ww, wh) = unsafe { get_work_area_for_monitor(&target) };
+        WorkAreaBounds {
+            monitor_id: target.id,
+            x: wx,
+            y: wy,
+            width: ww.max(320) as u32,
+            height: wh.max(240) as u32,
+        }
+    }
+
+    fn attach_wallpaper(
+        &self,
+        window: &tauri::WebviewWindow,
+        monitor: &MonitorInfo,
+        mode: WallpaperAttachMode,
+    ) -> Result<String, DomainError> {
+        let raw_hwnd = window
+            .hwnd()
+            .map_err(|e| DomainError::Wallpaper(e.to_string()))?;
+        let hwnd = HWND(raw_hwnd.0);
+        *self.last_attached_hwnd.lock() = Some(hwnd.0 as isize);
+
+        unsafe {
+            let current_style = GetWindowLongW(hwnd, GWL_STYLE);
+            let mut orig = self.original_style.lock();
+            if orig.is_none() {
+                *orig = Some(current_style);
+            }
+            drop(orig);
+
+            if mode == WallpaperAttachMode::Paused {
+                let _ = window.hide();
+                return Ok("paused".into());
+            }
+
+            let _ = window.show();
+
+            if mode == WallpaperAttachMode::BottomWindow {
+                let _ = SetParent(hwnd, None);
+                let clean_style = (current_style & !(WS_CAPTION.0 as i32) & !(WS_THICKFRAME.0 as i32))
+                    | (WS_POPUP.0 as i32)
+                    | (WS_VISIBLE.0 as i32);
+                SetWindowLongW(hwnd, GWL_STYLE, clean_style);
+                let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+                SetWindowLongW(
+                    hwnd,
+                    GWL_EXSTYLE,
+                    (ex | (WS_EX_TOOLWINDOW.0 as i32) | (WS_EX_NOACTIVATE.0 as i32))
+                        & !(WS_EX_TRANSPARENT.0 as i32),
+                );
+                let _ = SetWindowPos(
+                    hwnd,
+                    HWND_BOTTOM,
+                    monitor.x,
+                    monitor.y,
+                    monitor.width as i32,
+                    monitor.height as i32,
+                    SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+                return Ok("bottom_window".into());
+            }
+
+            // DesktopLayer mode (Multi-probe WorkerW / Progman with graceful BottomWindow fallback)
+            if let Some(target) = find_desktop_target() {
+                let virt_x = GetSystemMetrics(SM_XVIRTUALSCREEN);
+                let virt_y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+
+                let child_style = (current_style
+                    & !(WS_POPUP.0 as i32)
+                    & !(WS_CAPTION.0 as i32)
+                    & !(WS_THICKFRAME.0 as i32))
+                    | (WS_CHILD.0 as i32)
+                    | (WS_VISIBLE.0 as i32);
+                SetWindowLongW(hwnd, GWL_STYLE, child_style);
+
+                let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+                SetWindowLongW(
+                    hwnd,
+                    GWL_EXSTYLE,
+                    ex | (WS_EX_TOOLWINDOW.0 as i32) | (WS_EX_NOACTIVATE.0 as i32),
+                );
+
+                let (parent_hwnd, label) = match target {
+                    AttachmentTarget::WorkerW(w) => (w, "workerw"),
+                    AttachmentTarget::ProgmanChild(p, _) => (p, "progman_raised"),
+                };
+
+                let prev_parent = SetParent(hwnd, parent_hwnd);
+                if prev_parent.is_ok() {
+                    let local_x = monitor.x - virt_x;
+                    let local_y = monitor.y - virt_y;
+                    let z_after = match target {
+                        AttachmentTarget::ProgmanChild(_, Some(shell_view)) => shell_view,
+                        _ => HWND_BOTTOM,
+                    };
+                    let _ = SetWindowPos(
+                        hwnd,
+                        z_after,
+                        local_x,
+                        local_y,
+                        monitor.width as i32,
+                        monitor.height as i32,
+                        SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                    );
+                    let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    info!(mode = label, x = local_x, y = local_y, "Wallpaper attached to desktop layer");
+                    return Ok(label.into());
+                } else {
+                    warn!("SetParent failed; falling back to BottomMost window mode");
+                }
+            }
+
+            // Graceful fallback to BottomMost
+            let _ = SetParent(hwnd, None);
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_BOTTOM,
+                monitor.x,
+                monitor.y,
+                monitor.width as i32,
+                monitor.height as i32,
+                SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
+
+        Ok("bottom_fallback".into())
+    }
+
+    fn detach_wallpaper(&self, window: &tauri::WebviewWindow) -> Result<(), DomainError> {
+        let raw_hwnd = window
+            .hwnd()
+            .map_err(|e| DomainError::Wallpaper(e.to_string()))?;
+        let hwnd = HWND(raw_hwnd.0);
+        unsafe {
+            let _ = SetParent(hwnd, None);
+            if let Some(orig) = *self.original_style.lock() {
+                SetWindowLongW(hwnd, GWL_STYLE, orig);
+            } else {
+                let st = GetWindowLongW(hwnd, GWL_STYLE);
+                SetWindowLongW(
+                    hwnd,
+                    GWL_STYLE,
+                    (st & !(WS_CHILD.0 as i32)) | (WS_POPUP.0 as i32) | (WS_VISIBLE.0 as i32),
+                );
+            }
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED,
+            );
+        }
+        Ok(())
+    }
+
+    fn configure_overlay(
+        &self,
+        window: &tauri::WebviewWindow,
+        monitor: &MonitorInfo,
+    ) -> Result<(), DomainError> {
+        let raw_hwnd = window
+            .hwnd()
+            .map_err(|e| DomainError::Wallpaper(e.to_string()))?;
+        let hwnd = HWND(raw_hwnd.0);
+        unsafe {
+            let (wx, wy, ww, wh) = get_work_area_for_monitor(monitor);
+            let st = GetWindowLongW(hwnd, GWL_STYLE);
+            SetWindowLongW(
+                hwnd,
+                GWL_STYLE,
+                (st & !(WS_CAPTION.0 as i32) & !(WS_THICKFRAME.0 as i32))
+                    | (WS_POPUP.0 as i32)
+                    | (WS_VISIBLE.0 as i32),
+            );
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            SetWindowLongW(
+                hwnd,
+                GWL_EXSTYLE,
+                ex | (WS_EX_LAYERED.0 as i32)
+                    | (WS_EX_TRANSPARENT.0 as i32)
+                    | (WS_EX_TOOLWINDOW.0 as i32)
+                    | (WS_EX_NOACTIVATE.0 as i32),
+            );
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                wx,
+                wy,
+                ww,
+                wh,
+                SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            self.overlay_is_click_through.store(true, Ordering::Relaxed);
+        }
+        Ok(())
+    }
+
+    fn set_overlay_click_through(
+        &self,
+        window: &tauri::WebviewWindow,
+        click_through: bool,
+    ) -> Result<(), DomainError> {
+        let prev = self
+            .overlay_is_click_through
+            .swap(click_through, Ordering::Relaxed);
+        if prev == click_through {
+            return Ok(());
+        }
+        let raw_hwnd = window
+            .hwnd()
+            .map_err(|e| DomainError::Wallpaper(e.to_string()))?;
+        let hwnd = HWND(raw_hwnd.0);
+        unsafe {
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            let next_ex = if click_through {
+                ex | (WS_EX_TRANSPARENT.0 as i32) | (WS_EX_NOACTIVATE.0 as i32)
+            } else {
+                (ex & !(WS_EX_TRANSPARENT.0 as i32)) | (WS_EX_NOACTIVATE.0 as i32)
+            };
+            SetWindowLongW(hwnd, GWL_EXSTYLE, next_ex);
+        }
+        Ok(())
+    }
+
+    fn start_input_router(
+        &self,
+        app_handle: tauri::AppHandle,
+        hitboxes: Arc<HitboxRegistry>,
+    ) -> Result<(), DomainError> {
+        if self.router_started.swap(true, Ordering::SeqCst) {
+            return Ok(());
+        }
+
+        let host_monitors = self.enumerate_monitors();
+        let primary_bounds = host_monitors.into_iter().next().unwrap_or(MonitorInfo {
+            id: "primary".into(),
+            name: "Primary".into(),
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+            scale_factor: 1.0,
+            is_primary: true,
+        });
+
+        let overlay_ct_flag = Arc::new(AtomicBool::new(true));
+
+        std::thread::Builder::new()
+            .name("mochi-input-router".into())
+            .spawn(move || {
+                let mut prev_lbutton_down = false;
+                let mut last_emit = Instant::now();
+                let mut last_pt = POINT { x: -1, y: -1 };
+                let mut last_explorer_check = Instant::now();
+                let mut last_progman_hwnd: isize = 0;
+                let mut last_work_area = unsafe { get_work_area_for_monitor(&primary_bounds) };
+
+                loop {
+                    std::thread::sleep(Duration::from_millis(16));
+
+                    // Explorer restart & taskbar work-area watchdog every 2 seconds
+                    if last_explorer_check.elapsed() >= Duration::from_secs(2) {
+                        last_explorer_check = Instant::now();
+                        let cur_wa = unsafe { get_work_area_for_monitor(&primary_bounds) };
+                        if cur_wa != last_work_area {
+                            last_work_area = cur_wa;
+                            let _ = WorkAreaChangedEvent {
+                                work_area: WorkAreaBounds {
+                                    monitor_id: primary_bounds.id.clone(),
+                                    x: cur_wa.0,
+                                    y: cur_wa.1,
+                                    width: cur_wa.2.max(320) as u32,
+                                    height: cur_wa.3.max(240) as u32,
+                                },
+                            }
+                            .emit(&app_handle);
+                        }
+                        unsafe {
+                            if let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) {
+                                let cur = progman.0 as isize;
+                                if last_progman_hwnd != 0 && cur != 0 && cur != last_progman_hwnd {
+                                    if let Some(wp) = app_handle.get_webview_window("wallpaper-primary") {
+                                        if hitboxes.wallpaper_mode() == WallpaperAttachMode::DesktopLayer
+                                            && !hitboxes.is_wallpaper_interactive()
+                                        {
+                                            let host = WindowsWallpaperHost::new();
+                                            let _ = host.attach_wallpaper(
+                                                &wp,
+                                                &primary_bounds,
+                                                WallpaperAttachMode::DesktopLayer,
+                                            );
+                                        }
+                                    }
+                                }
+                                last_progman_hwnd = cur;
+                            }
+                        }
+                    }
+
+                    let mut pt = POINT { x: 0, y: 0 };
+                    let got_pos = unsafe { GetCursorPos(&mut pt).is_ok() };
+                    if !got_pos {
+                        continue;
+                    }
+
+                    let lbutton_down = unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 };
+                    let alt_down = unsafe { (GetAsyncKeyState(VK_MENU.0 as i32) as u16 & 0x8000) != 0 };
+                    let clicked = lbutton_down && !prev_lbutton_down;
+                    prev_lbutton_down = lbutton_down;
+
+                    // Convert screen coords to overlay window logical coords
+                    let mut overlay_scale = 1.0_f64;
+                    let mut overlay_origin_x = primary_bounds.x as f64;
+                    let mut overlay_origin_y = primary_bounds.y as f64;
+                    if let Some(overlay_win) = app_handle.get_webview_window("pet-overlay") {
+                        overlay_scale = overlay_win.scale_factor().unwrap_or(1.0);
+                        if let Ok(pos) = overlay_win.outer_position() {
+                            overlay_origin_x = pos.x as f64;
+                            overlay_origin_y = pos.y as f64;
+                        }
+                        let ox = (pt.x as f64 - overlay_origin_x) / overlay_scale;
+                        let oy = (pt.y as f64 - overlay_origin_y) / overlay_scale;
+                        let hit_overlay = hitboxes.hit_test_overlay("primary", ox, oy);
+
+                        let mode = hitboxes.overlay_mode();
+                        let should_be_click_through = match mode {
+                            OverlayClickMode::FullGhost => !alt_down,
+                            OverlayClickMode::AutoDodge => {
+                                // Click-through unless hovering a pet hitbox (not a HUD card) or holding Alt
+                                if alt_down {
+                                    false
+                                } else {
+                                    match &hit_overlay {
+                                        Some(id) if id.starts_with("pet_") => lbutton_down,
+                                        _ => true,
+                                    }
+                                }
+                            }
+                            OverlayClickMode::SmartHover => {
+                                // Click-through whenever outside registered compact hitboxes
+                                hit_overlay.is_none()
+                            }
+                        };
+
+                        let prev_ct = overlay_ct_flag.swap(should_be_click_through, Ordering::Relaxed);
+                        if prev_ct != should_be_click_through {
+                            if let Ok(raw) = overlay_win.hwnd() {
+                                unsafe {
+                                    let hwnd = HWND(raw.0);
+                                    let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+                                    let next_ex = if should_be_click_through {
+                                        ex | (WS_EX_TRANSPARENT.0 as i32) | (WS_EX_NOACTIVATE.0 as i32)
+                                    } else {
+                                        (ex & !(WS_EX_TRANSPARENT.0 as i32)) | (WS_EX_NOACTIVATE.0 as i32)
+                                    };
+                                    SetWindowLongW(hwnd, GWL_EXSTYLE, next_ex);
+                                }
+                            }
+                        }
+                    }
+
+                    let over_desktop = unsafe { is_cursor_over_desktop(pt) };
+                    let lx = (pt.x as f64 - primary_bounds.x as f64) / overlay_scale;
+                    let ly = (pt.y as f64 - primary_bounds.y as f64) / overlay_scale;
+                    let norm_x = (lx / (primary_bounds.width as f64 / overlay_scale)).clamp(0.0, 1.0);
+                    let norm_y = (ly / (primary_bounds.height as f64 / overlay_scale)).clamp(0.0, 1.0);
+
+                    let clicked_widget_id = if clicked && over_desktop && !hitboxes.is_wallpaper_interactive() {
+                        hitboxes.hit_test_wallpaper("primary", lx, ly)
+                    } else {
+                        None
+                    };
+
+                    let moved = pt.x != last_pt.x || pt.y != last_pt.y;
+                    if (moved && last_emit.elapsed() >= Duration::from_millis(24))
+                        || clicked_widget_id.is_some()
+                    {
+                        last_pt = pt;
+                        last_emit = Instant::now();
+                        let _ = DesktopPointerEvent {
+                            monitor_id: "primary".into(),
+                            norm_x,
+                            norm_y,
+                            logical_x: lx,
+                            logical_y: ly,
+                            over_desktop,
+                            clicked_widget_id,
+                        }
+                        .emit(&app_handle);
+                    }
+                }
+            })
+            .map_err(|e| DomainError::Wallpaper(format!("Failed to start input router: {e}")))?;
+
+        Ok(())
+    }
+}

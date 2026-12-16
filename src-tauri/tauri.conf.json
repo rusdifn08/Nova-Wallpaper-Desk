@@ -1,0 +1,105 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "NovaWalldesk",
+  "version": "3.0.0",
+  "identifier": "studio.supernovalabs.novawalldesk",
+  "build": {
+    "beforeDevCommand": "pnpm --filter desktop-ui dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm --filter desktop-ui build",
+    "frontendDist": "../apps/desktop-ui/dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' nova-asset: http://nova-asset.localhost https://nova-asset.localhost data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost;"
+    },
+    "windows": [
+      {
+        "label": "wallpaper-primary",
+        "title": "NovaWalldesk Wallpaper",
+        "url": "index.html?window=wallpaper",
+        "width": 1920,
+        "height": 1080,
+        "x": 0,
+        "y": 0,
+        "decorations": false,
+        "transparent": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "focus": false,
+        "visible": true
+      },
+      {
+        "label": "pet-overlay",
+        "title": "NovaWalldesk Overlay",
+        "url": "index.html?window=overlay",
+        "width": 1920,
+        "height": 1032,
+        "x": 0,
+        "y": 0,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "focus": false,
+        "visible": true
+      },
+      {
+        "label": "dashboard",
+        "title": "NovaWalldesk Studio & Settings",
+        "url": "index.html?window=dashboard",
+        "width": 1240,
+        "height": 820,
+        "minWidth": 960,
+        "minHeight": 640,
+        "center": true,
+        "decorations": true,
+        "transparent": false,
+        "visible": true
+      },
+      {
+        "label": "command-palette",
+        "title": "NovaWalldesk Command Palette",
+        "url": "index.html?window=command-palette",
+        "width": 680,
+        "height": 420,
+        "center": true,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "visible": false
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Supernova Labs Studio",
+    "copyright": "Copyright (c) 2026 Supernova Labs Studio",
+    "fileAssociations": [
+      {
+        "ext": ["nova-vault", "mochi-vault"],
+        "name": "NovaWalldesk Encrypted Vault",
+        "role": "Editor"
+      },
+      {
+        "ext": ["nova-theme", "mochi-theme"],
+        "name": "NovaWalldesk Theme Pack",
+        "role": "Viewer"
+      }
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  }
+}

@@ -1,0 +1,1327 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Award,
+  Check,
+  Coins,
+  Download,
+  Eye,
+  Heart,
+  Layers,
+  Lock,
+  Palette,
+  Plus,
+  Shield,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
+import { commands, type AppSettings, type LayerVisibility } from '../../bindings';
+import { CompanionAvatar } from '../../companions/CompanionAvatar';
+import { applyCuratedBoardLayout } from '../../design-system/applySkin';
+import { useMochiStore } from '../../store/useMochiStore';
+import { LAUNCH_THEMES } from '../../themes/themeCatalog';
+
+// ============================================================================
+// 8. THEMES UNIVERSE, TIME/WEATHER, PROFILES & THEME SDK
+// ============================================================================
+export const ThemesAndProfilesSection: React.FC = () => {
+  const {
+    settings,
+    profiles,
+    customThemes,
+    widgets,
+    workArea,
+    profile,
+    favoriteThemeIds,
+    updateSettings,
+    refreshBootstrap,
+  } = useMochiStore();
+  const [newProfileName, setNewProfileName] = useState('');
+  const [themeCategory, setThemeCategory] = useState<
+    'all' | 'cork_photo' | 'stationery' | 'living' | 'minimal_dark' | 'seasonal'
+  >('all');
+  const [msg, setMsg] = useState<string | null>(null);
+
+  if (!settings) return null;
+
+  const setTheme = async (themeId: string) => {
+    const def = LAUNCH_THEMES.find((t) => t.id === themeId);
+    await updateSettings({
+      ...settings,
+      wallpaper: {
+        ...settings.wallpaper,
+        theme_id: themeId,
+        ui_skin_pack:
+          settings.wallpaper.ui_skin_pack === 'auto'
+            ? def?.skinPack ?? 'mochi-glass'
+            : settings.wallpaper.ui_skin_pack,
+      },
+    });
+    if (def) {
+      await applyCuratedBoardLayout(
+        def,
+        widgets,
+        workArea,
+        profile?.icon_safe_zone ?? 'left',
+        profile?.icon_safe_margin_px ?? 116,
+        settings.wallpaper.preserve_layout_on_switch,
+      );
+      await refreshBootstrap();
+    }
+  };
+
+  const importThemeFile = async () => {
+    const p = await openDialog({
+      multiple: false,
+      filters: [{ name: 'Mochi Theme', extensions: ['mochi-theme', 'zip', 'json'] }],
+    });
+    if (typeof p === 'string') {
+      const res = await commands.importMochiTheme(p);
+      if (res.status === 'ok') {
+        setMsg(`Imported custom theme: ${res.data.name}`);
+      } else {
+        setMsg(`Error: ${res.error.message}`);
+      }
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Workspace Profiles Bar */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="text-sm font-bold flex items-center gap-1.5">
+            <Layers className="w-4 h-4 text-[var(--accent-primary)]" /> Workspace Room Profiles
+          </div>
+          <button
+            type="button"
+            onClick={importThemeFile}
+            className="px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" /> Import .mochi-theme / manifest.json
+          </button>
+        </div>
+
+        {msg && <div className="text-xs text-[var(--accent-primary)] font-semibold">{msg}</div>}
+
+        <div className="flex flex-wrap gap-2">
+          {profiles.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => commands.activateWorkspaceProfile(p.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                p.is_active
+                  ? 'bg-[var(--accent-primary)] text-white border-transparent shadow-sm'
+                  : 'bg-[var(--surface-interactive)] border-[var(--border-subtle)]'
+              }`}
+            >
+              {p.name} · <span className="opacity-80">{p.theme_id.replace(/_/g, ' ')}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            value={newProfileName}
+            onChange={(e) => setNewProfileName(e.target.value)}
+            placeholder="Save current theme + weather as new profile..."
+            className="flex-1 px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              if (!newProfileName.trim()) return;
+              await commands.saveWorkspaceProfile(
+                newProfileName.trim(),
+                'sparkles',
+                settings.wallpaper.theme_id,
+                settings.wallpaper.weather_override,
+                settings.wallpaper.time_override,
+              );
+              setNewProfileName('');
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-[var(--accent-secondary)] text-white text-xs font-semibold cursor-pointer"
+          >
+            Save Profile
+          </button>
+        </div>
+      </div>
+
+      {/* Atmosphere Quick Controls */}
+      <div className="mochi-widget-surface p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div>
+          <label className="text-[11px] font-bold text-[var(--text-secondary)]">Time of Day Lighting</label>
+          <select
+            value={settings.wallpaper.time_override}
+            onChange={(e) =>
+              updateSettings({
+                ...settings,
+                wallpaper: { ...settings.wallpaper, time_override: e.target.value },
+              })
+            }
+            className="w-full mt-1 px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+          >
+            <option value="auto">Auto (Real Clock)</option>
+            <option value="dawn">Dawn (05:00)</option>
+            <option value="morning">Morning (09:00)</option>
+            <option value="afternoon">Afternoon (14:00)</option>
+            <option value="dusk">Golden Dusk (17:30)</option>
+            <option value="night">Night (21:00)</option>
+            <option value="midnight">Midnight (01:00)</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="text-[11px] font-bold text-[var(--text-secondary)]">Weather Particles</label>
+          <select
+            value={settings.wallpaper.weather_override}
+            onChange={(e) =>
+              updateSettings({
+                ...settings,
+                wallpaper: { ...settings.wallpaper, weather_override: e.target.value },
+              })
+            }
+            className="w-full mt-1 px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+          >
+            <option value="theme_default">Theme Default</option>
+            <option value="clear">Clear Sky</option>
+            <option value="rain">Gentle Rain</option>
+            <option value="storm">Rainstorm + Soft Thunder</option>
+            <option value="snow">Winter Snow</option>
+            <option value="sakura">Sakura Petals</option>
+            <option value="leaves">Autumn Leaves</option>
+            <option value="fireflies">Night Fireflies</option>
+            <option value="bubbles">Reef Bubbles</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="text-[11px] font-bold text-[var(--text-secondary)]">UI Surface Palette</label>
+          <select
+            value={settings.wallpaper.ui_palette}
+            onChange={(e) =>
+              updateSettings({
+                ...settings,
+                wallpaper: { ...settings.wallpaper, ui_palette: e.target.value },
+              })
+            }
+            className="w-full mt-1 px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+          >
+            <option value="auto">Auto Match Theme</option>
+            <option value="mochi-cream">Mochi Cream (Light)</option>
+            <option value="midnight-matcha">Midnight Matcha (Dark)</option>
+            <option value="pixel-retro">Pixel Retro</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+            Particle Density ({Math.round(settings.wallpaper.particle_density * 100)}%)
+          </label>
+          <input
+            type="range"
+            min={0}
+            max={1.5}
+            step={0.1}
+            value={settings.wallpaper.particle_density}
+            onChange={(e) =>
+              updateSettings({
+                ...settings,
+                wallpaper: { ...settings.wallpaper, particle_density: parseFloat(e.target.value) },
+              })
+            }
+            className="w-full mt-3 accent-[var(--accent-primary)]"
+          />
+        </div>
+      </div>
+
+      {/* Category Filter Pills & Preserve Layout Toggle */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {[
+            { id: 'all', label: `Semua (${LAUNCH_THEMES.length})` },
+            { id: 'cork_photo', label: 'Papan Gabus & Foto' },
+            { id: 'stationery', label: 'Stationery' },
+            { id: 'living', label: 'Living Rooms' },
+            { id: 'minimal_dark', label: 'Minimal & Dark' },
+            { id: 'seasonal', label: 'Musiman' },
+          ].map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() =>
+                setThemeCategory(
+                  c.id as 'all' | 'cork_photo' | 'stationery' | 'living' | 'minimal_dark' | 'seasonal',
+                )
+              }
+              className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                themeCategory === c.id
+                  ? 'bg-[var(--accent-primary)] text-white'
+                  : 'bg-[var(--surface-interactive)]'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={settings.wallpaper.preserve_layout_on_switch}
+            onChange={(e) =>
+              updateSettings({
+                ...settings,
+                wallpaper: {
+                  ...settings.wallpaper,
+                  preserve_layout_on_switch: e.target.checked,
+                },
+              })
+            }
+          />
+          Pertahankan tata letak saat ganti tema
+        </label>
+      </div>
+
+      {/* All 38 Built-In Launch Themes Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {LAUNCH_THEMES.filter((t) => {
+          const cat = t.category ?? 'living';
+          if (themeCategory === 'all') return true;
+          if (themeCategory === 'minimal_dark') return cat === 'minimal_dark' || t.dayPalette.isDark;
+          return cat === themeCategory;
+        }).map((t) => {
+          const active = settings.wallpaper.theme_id === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTheme(t.id)}
+              className={`mochi-widget-surface overflow-hidden text-left transition-all cursor-pointer hover:scale-[1.01] ${
+                active ? 'ring-2 ring-[var(--accent-primary)]' : ''
+              }`}
+            >
+              <div className="h-24 w-full relative p-3 flex items-end justify-between" style={{ background: t.previewGradient }}>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/45 text-white backdrop-blur-sm">
+                  {t.styleLabel}
+                </span>
+                {active && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-primary)] text-white flex items-center gap-1">
+                    <Check className="w-3 h-3" /> Active
+                  </span>
+                )}
+              </div>
+              <div className="p-3">
+                <div className="text-sm font-bold">{t.name}</div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">{t.tagline}</div>
+              </div>
+            </button>
+          );
+        })}
+
+        {customThemes.map((ct) => (
+          <button
+            key={ct.id}
+            type="button"
+            onClick={() => setTheme(ct.id)}
+            className="mochi-widget-surface p-3 text-left border border-dashed border-[var(--accent-primary)] cursor-pointer"
+          >
+            <div className="text-xs font-bold text-[var(--accent-primary)]">Custom Theme</div>
+            <div className="text-sm font-bold mt-1">{ct.name}</div>
+            <div className="text-xs text-[var(--text-secondary)]">{ct.description}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 9. COMPANIONS, ROAMING ANIMALS, COZY SHOP & ACHIEVEMENTS
+// ============================================================================
+export const CompanionsAndShopSection: React.FC = () => {
+  const { profile, inventory, shopCatalog, achievements, settings, updateSettings } = useMochiStore();
+  const [shopMsg, setShopMsg] = useState<string | null>(null);
+
+  const equippedItems = useMemo(
+    () => inventory.filter((i) => i.is_equipped).map((i) => i.item_key),
+    [inventory],
+  );
+
+  if (!settings) return null;
+
+  const companions = [
+    { id: 'mochi_cat', name: 'Mochi Cat' },
+    { id: 'shiba_inu', name: 'Shiba Inu' },
+    { id: 'capybara', name: 'Capybara' },
+    { id: 'axolotl', name: 'Axolotl' },
+    { id: 'red_panda', name: 'Red Panda' },
+    { id: 'little_ghost', name: 'Little Ghost' },
+  ];
+
+  const animalToggles: { key: keyof AppSettings['animals']; label: string; desc: string }[] = [
+    { key: 'roaming_cat', label: 'Roaming Calico / Mochi Cat', desc: 'Walks peacefully across your desk & taskbar' },
+    { key: 'waddling_ducklings', label: 'Waddling Ducklings', desc: 'Cute yellow ducklings waddling along the bottom edge' },
+    { key: 'hopping_shiba', label: 'Hopping Shiba Pup', desc: 'Cheerful bouncing shiba pup' },
+    { key: 'butterflies', label: 'Fluttering Butterflies', desc: 'Pastel butterflies drifting gently in the air' },
+    { key: 'koi_fish', label: 'Swimming Koi Fish', desc: 'Graceful koi swimming in wallpaper water zones' },
+    { key: 'blinking_owl', label: 'Perching Blinking Owl', desc: 'Wise cozy owl watching from the top corner' },
+    { key: 'fireflies', label: 'Glowing Fireflies', desc: 'Warm evening firefly ambiance' },
+  ];
+
+  const buyOrEquip = async (itemKey: string, owned: boolean) => {
+    setShopMsg(null);
+    if (owned) {
+      await commands.toggleEquipItem(itemKey);
+    } else {
+      const res = await commands.purchaseShopItem(itemKey);
+      if (res.status === 'error') {
+        setShopMsg(res.error.message);
+      } else {
+        setShopMsg('Unlocked! Click Equip to wear it.');
+      }
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Live Companion Preview & Roaming Animals Studio */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="mochi-widget-surface p-5 flex flex-col items-center justify-center gap-3">
+          <CompanionAvatar
+            species={settings.animals.primary_companion || profile?.active_companion_id || 'mochi_cat'}
+            moodState="idle"
+            equippedItems={equippedItems}
+            pointerNorm={{ x: 0.5, y: 0.5 }}
+            speechBubble="Click me to pet! ~"
+            onPet={() => commands.petCompanion()}
+          />
+          <div className="text-center">
+            <div className="text-sm font-bold">Primary Companion</div>
+            <select
+              value={settings.animals.primary_companion}
+              onChange={(e) =>
+                updateSettings({
+                  ...settings,
+                  animals: { ...settings.animals, primary_companion: e.target.value },
+                })
+              }
+              className="mt-2 px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold outline-none"
+            >
+              {companions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="lg:col-span-2 mochi-widget-surface p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="text-sm font-bold flex items-center gap-1.5">
+              <Heart className="w-4 h-4 text-[var(--accent-primary)]" /> Moving Animals &amp; Animated Assets
+            </div>
+            <div className="flex gap-3 text-xs">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.animals.show_on_wallpaper}
+                  onChange={(e) =>
+                    updateSettings({
+                      ...settings,
+                      animals: { ...settings.animals, show_on_wallpaper: e.target.checked },
+                    })
+                  }
+                />
+                Show on Wallpaper
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.animals.show_on_overlay}
+                  onChange={(e) =>
+                    updateSettings({
+                      ...settings,
+                      animals: { ...settings.animals, show_on_overlay: e.target.checked },
+                    })
+                  }
+                />
+                Show on Always-On-Top Overlay
+              </label>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {animalToggles.map((at) => (
+              <label
+                key={at.key}
+                className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--surface-interactive)]/60 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={Boolean(settings.animals[at.key])}
+                  onChange={(e) =>
+                    updateSettings({
+                      ...settings,
+                      animals: { ...settings.animals, [at.key]: e.target.checked },
+                    })
+                  }
+                />
+                <div>
+                  <div className="text-xs font-bold">{at.label}</div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">{at.desc}</div>
+                </div>
+              </label>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 pt-1">
+            <div>
+              <label className="text-xs font-semibold">
+                Movement Speed ({settings.animals.movement_speed.toFixed(1)}x)
+              </label>
+              <input
+                type="range"
+                min={0.3}
+                max={2.0}
+                step={0.1}
+                value={settings.animals.movement_speed}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    animals: { ...settings.animals, movement_speed: parseFloat(e.target.value) },
+                  })
+                }
+                className="w-full accent-[var(--accent-primary)]"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold">
+                Creature Count / Density ({settings.animals.animal_density})
+              </label>
+              <input
+                type="range"
+                min={1}
+                max={10}
+                step={1}
+                value={settings.animals.animal_density}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    animals: { ...settings.animals, animal_density: Number(e.target.value) },
+                  })
+                }
+                className="w-full accent-[var(--accent-secondary)]"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Cozy Local Shop */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <div className="text-sm font-bold flex items-center gap-1.5">
+            <ShoppingBag className="w-4 h-4 text-[var(--accent-warm)]" /> Cozy Local Shop (100% Earned Offline)
+          </div>
+          <div className="px-3 py-1 rounded-full bg-[var(--surface-interactive)] text-xs font-bold tabular-nums flex items-center gap-1.5">
+            <Coins className="w-3.5 h-3.5 text-[var(--accent-warm)]" /> {profile?.focus_coins ?? 0} Focus Coins
+          </div>
+        </div>
+
+        {shopMsg && <div className="text-xs font-semibold text-[var(--accent-primary)]">{shopMsg}</div>}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {shopCatalog.map((item) => {
+            const invItem = inventory.find((i) => i.item_key === item.item_key);
+            const owned = Boolean(invItem);
+            const equipped = Boolean(invItem?.is_equipped);
+            return (
+              <div
+                key={item.item_key}
+                className="p-3 rounded-xl bg-[var(--surface-widget-elevated)] border border-[var(--border-subtle)] flex flex-col justify-between gap-2"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold">{item.name}</span>
+                    <span
+                      className="text-[10px] px-2 py-0.5 rounded-full text-white font-semibold"
+                      style={{ background: item.accent_hex }}
+                    >
+                      {item.category}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-1">{item.description}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => buyOrEquip(item.item_key, owned)}
+                  className={`py-1.5 px-3 rounded-xl text-xs font-semibold cursor-pointer ${
+                    equipped
+                      ? 'bg-[var(--status-success)] text-white'
+                      : owned
+                      ? 'bg-[var(--surface-interactive)]'
+                      : 'bg-[var(--accent-primary)] text-white'
+                  }`}
+                >
+                  {equipped ? 'Equipped ✓' : owned ? 'Equip' : `Unlock · 🪙 ${item.price_coins}`}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Achievements */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-2">
+        <div className="text-sm font-bold flex items-center gap-1.5">
+          <Award className="w-4 h-4 text-[var(--accent-warm)]" /> Milestones &amp; Achievements
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+          {achievements.map((a) => (
+            <div
+              key={a.id}
+              className={`p-2.5 rounded-xl border text-xs ${
+                a.unlocked_at
+                  ? 'border-[var(--accent-warm)] bg-[var(--accent-warm)]/10'
+                  : 'border-[var(--border-subtle)] opacity-75'
+              }`}
+            >
+              <div className="font-bold">{a.code.replace(/_/g, ' ')}</div>
+              <div className="text-[11px] tabular-nums text-[var(--text-secondary)] mt-0.5">
+                Progress: {a.progress_current} / {a.progress_target} {a.unlocked_at ? '🏆' : ''}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 11. COMPLETE SETTINGS CENTER (LAYER VISIBILITY MATRIX, OVERLAY, SHIELD, VAULT)
+// ============================================================================
+const VISIBILITY_MODULES: { key: keyof LayerVisibility; label: string; desc: string }[] = [
+  { key: 'companion', label: 'Primary Mascot Companion', desc: 'Your interactive pet buddy' },
+  { key: 'pomodoro', label: 'Pomodoro Timer', desc: 'Countdown ring & quick play/pause' },
+  { key: 'todo', label: 'Daily Quests / To-Do', desc: 'Actionable tasks & quick capture' },
+  { key: 'sticky_notes', label: 'Pinned Sticky Notes', desc: 'Washi-tape Markdown notes' },
+  { key: 'habits', label: 'Habit Tracker', desc: 'Streaks & check-ins' },
+  { key: 'habit_plants', label: 'Living Habit Garden Plants', desc: 'Potted plants growing with streaks' },
+  { key: 'sound_mixer', label: 'Ambience Sound Mixer', desc: 'Rain/cafe/noise sliders' },
+  { key: 'wellness', label: 'Wellness & Hydration', desc: 'Water tracker & breathing button' },
+  { key: 'clock', label: 'Clock & Coin Counter', desc: 'Current time & Focus Coins' },
+  { key: 'system_monitor', label: 'Cute CPU / RAM / Battery', desc: 'Live system health' },
+  { key: 'countdown', label: 'Milestone Countdown', desc: 'Days left to deadline' },
+  { key: 'daily_intention', label: 'Morning Intention Banner', desc: 'Your #1 goal for today' },
+  { key: 'media_controls', label: 'Local Music Vinyl Player', desc: 'Play local MP3/FLAC/OGG/WAV' },
+  { key: 'quote', label: 'Cozy Quote / Affirmation', desc: 'Gentle daily encouragement' },
+  { key: 'fokus_fm', label: 'Retro Fokus FM Pomodoro', desc: 'Tactile radio timer card' },
+  { key: 'daily_progress', label: 'Daily Progress + Journal', desc: 'Tasks, focus & quick jurnal ✎' },
+  { key: 'calendar_agenda', label: 'Tear-Off Monthly Calendar', desc: 'Local + iCal/Google agenda' },
+  { key: 'poster_quote', label: 'Personal Poster Quote Card', desc: 'Custom quote & local photo' },
+  { key: 'sticky_spawner', label: 'One-Tap + Sticky Button', desc: 'Quick pastel sticky spawner' },
+  { key: 'photo_wall', label: 'Multi-Frame Photo Wall', desc: 'Polaroids, Twine Clothespins & Strip' },
+  { key: 'stickers', label: 'Craft Decorative Stickers', desc: 'Plush bear, cupcake, wax seal' },
+  { key: 'greeting_pill', label: 'Dynamic Time Greeting Pill', desc: 'selamat pagi / siang / sore' },
+];
+
+export const CompleteSettingsSection: React.FC = () => {
+  const { settings, distractionRules, monitors, profile, updateSettings, refreshBootstrap } =
+    useMochiStore();
+  const [newRulePattern, setNewRulePattern] = useState('');
+  const [newRuleType, setNewRuleType] = useState('window_title_contains');
+  const [newRuleMode, setNewRuleMode] = useState('gentle');
+  const [vaultPass, setVaultPass] = useState('');
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+
+  if (!settings) return null;
+
+  const toggleVis = (layer: 'wallpaper' | 'overlay', mod: keyof LayerVisibility) => {
+    updateSettings({
+      ...settings,
+      visibility: {
+        ...settings.visibility,
+        [layer]: {
+          ...settings.visibility[layer],
+          [mod]: !settings.visibility[layer][mod],
+        },
+      },
+    });
+  };
+
+  const applyMinimalistPreset = () => {
+    updateSettings({
+      ...settings,
+      visibility: {
+        ...settings.visibility,
+        overlay: {
+          ...settings.visibility.overlay,
+          companion: true,
+          pomodoro: true,
+          wellness: false,
+          todo: false,
+          clock: false,
+          habits: false,
+          system_monitor: false,
+          countdown: false,
+          daily_intention: false,
+          sticky_notes: false,
+          sound_mixer: false,
+          media_controls: false,
+          habit_plants: false,
+          quote: false,
+          fokus_fm: false,
+          daily_progress: false,
+          calendar_agenda: false,
+          poster_quote: false,
+          sticky_spawner: false,
+          photo_wall: false,
+          stickers: false,
+          greeting_pill: false,
+        },
+      },
+    });
+  };
+
+  const handleExportVault = async () => {
+    if (vaultPass.length < 4) {
+      setBackupMsg('Please enter a passphrase of at least 4 characters.');
+      return;
+    }
+    const path = await saveDialog({
+      defaultPath: 'mochidesk-backup.mochi-vault',
+      filters: [{ name: 'MochiDesk Encrypted Vault', extensions: ['mochi-vault'] }],
+    });
+    if (path) {
+      const res = await commands.exportVaultFile(path, vaultPass);
+      setBackupMsg(res.status === 'ok' ? `Encrypted vault saved: ${res.data}` : res.error.message);
+    }
+  };
+
+  const handleImportVault = async () => {
+    if (vaultPass.length < 4) {
+      setBackupMsg('Enter the vault passphrase before restoring.');
+      return;
+    }
+    const path = await openDialog({
+      multiple: false,
+      filters: [{ name: 'MochiDesk Encrypted Vault', extensions: ['mochi-vault'] }],
+    });
+    if (typeof path === 'string') {
+      const res = await commands.importVaultFile(path, vaultPass);
+      setBackupMsg(
+        res.status === 'ok'
+          ? `Decrypted verified SQLite snapshot to ${res.data}`
+          : res.error.message,
+      );
+    }
+  };
+
+  const handleExportJson = async () => {
+    const path = await saveDialog({
+      defaultPath: 'mochidesk-export.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (path) {
+      await commands.exportJsonBundle(path);
+      setBackupMsg(`Exported JSON bundle to ${path}`);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* 1. Always-On-Top Non-Blocking Overlay Controls */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <div className="text-sm font-bold flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" /> Always-On-Top Non-Blocking Overlay
+            </div>
+            <div className="text-xs text-[var(--text-secondary)]">
+              Animals &amp; mini HUD float above active apps without stealing focus or blocking mouse clicks.
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.overlay.enabled}
+              onChange={(e) =>
+                updateSettings({
+                  ...settings,
+                  overlay: { ...settings.overlay, enabled: e.target.checked },
+                })
+              }
+            />
+            Overlay Enabled (Ctrl+Shift+O)
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label className="text-[11px] font-bold text-[var(--text-secondary)]">Click-Through Behavior</label>
+            <select
+              value={settings.overlay.click_mode}
+              onChange={(e) =>
+                updateSettings({
+                  ...settings,
+                  overlay: { ...settings.overlay, click_mode: e.target.value },
+                })
+              }
+              className="w-full mt-1 px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+            >
+              <option value="smart_hover">Smart Hover (Click pets/pills, pass-through elsewhere)</option>
+              <option value="full_ghost">Full Ghost (100% click-through; hold Alt to interact)</option>
+              <option value="auto_dodge">Auto-Dodge &amp; Fade (HUD fades on hover, clicks pass through)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-bold text-[var(--text-secondary)]">Companion Placement Zone</label>
+            <select
+              value={settings.overlay.placement}
+              onChange={(e) =>
+                updateSettings({
+                  ...settings,
+                  overlay: { ...settings.overlay, placement: e.target.value },
+                })
+              }
+              className="w-full mt-1 px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+            >
+              <option value="taskbar_ledge">Bottom Taskbar Ledge (Recommended)</option>
+              <option value="corners">Bottom-Right Corner</option>
+              <option value="edges">Right Screen Edge</option>
+              <option value="free_roam">Bottom-Left Ledge</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+              Overlay Opacity ({Math.round(settings.overlay.opacity * 100)}%) &amp; Scale ({settings.overlay.scale.toFixed(2)}x)
+            </label>
+            <div className="flex gap-2 mt-2">
+              <input
+                type="range"
+                min={0.25}
+                max={1.0}
+                step={0.05}
+                value={settings.overlay.opacity}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    overlay: { ...settings.overlay, opacity: parseFloat(e.target.value) },
+                  })
+                }
+                className="flex-1 accent-[var(--accent-primary)]"
+              />
+              <input
+                type="range"
+                min={0.7}
+                max={1.4}
+                step={0.05}
+                value={settings.overlay.scale}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    overlay: { ...settings.overlay, scale: parseFloat(e.target.value) },
+                  })
+                }
+                className="flex-1 accent-[var(--accent-secondary)]"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-4 text-xs pt-1">
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.overlay.hide_on_fullscreen}
+              onChange={(e) =>
+                updateSettings({
+                  ...settings,
+                  overlay: { ...settings.overlay, hide_on_fullscreen: e.target.checked },
+                })
+              }
+            />
+            Auto-hide during fullscreen games &amp; videos
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.overlay.auto_fade_on_hover}
+              onChange={(e) =>
+                updateSettings({
+                  ...settings,
+                  overlay: { ...settings.overlay, auto_fade_on_hover: e.target.checked },
+                })
+              }
+            />
+            Auto-fade HUD pills in Auto-Dodge mode
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.overlay.show_speech_bubbles}
+              onChange={(e) =>
+                updateSettings({
+                  ...settings,
+                  overlay: { ...settings.overlay, show_speech_bubbles: e.target.checked },
+                })
+              }
+            />
+            Show companion speech bubbles
+          </label>
+        </div>
+      </div>
+
+      {/* 2. GRANULAR VISIBILITY MATRIX: WHAT APPEARS ON WALLPAPER VS OVERLAY */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <div className="text-sm font-bold flex items-center gap-1.5">
+              <Eye className="w-4 h-4 text-[var(--accent-secondary)]" /> Module Display Matrix (Choose What Appears Where)
+            </div>
+            <div className="text-xs text-[var(--text-secondary)]">
+              Independently control every widget on your Desktop Wallpaper vs. your Always-On-Top Overlay.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={applyMinimalistPreset}
+            className="px-3 py-1 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold cursor-pointer"
+          >
+            Minimal Overlay Preset (Pet + Timer Only)
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-[var(--border-subtle)] text-left text-[var(--text-secondary)]">
+                <th className="py-2 pr-3">Module</th>
+                <th className="py-2 px-4 text-center">Desktop Wallpaper</th>
+                <th className="py-2 px-4 text-center">Always-On-Top Overlay</th>
+              </tr>
+            </thead>
+            <tbody>
+              {VISIBILITY_MODULES.map((m) => (
+                <tr key={m.key} className="border-b border-[var(--border-subtle)]/40">
+                  <td className="py-2 pr-3">
+                    <div className="font-semibold">{m.label}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{m.desc}</div>
+                  </td>
+                  <td className="py-2 px-4 text-center">
+                    <input
+                      type="checkbox"
+                      checked={settings.visibility.wallpaper[m.key]}
+                      onChange={() => toggleVis('wallpaper', m.key)}
+                      className="w-4 h-4 accent-[var(--accent-primary)] cursor-pointer"
+                    />
+                  </td>
+                  <td className="py-2 px-4 text-center">
+                    <input
+                      type="checkbox"
+                      checked={settings.visibility.overlay[m.key]}
+                      onChange={() => toggleVis('overlay', m.key)}
+                      className="w-4 h-4 accent-[var(--accent-secondary)] cursor-pointer"
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 3. Wallpaper Layer, Multi-Monitor, Parallax & Performance */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+          <div className="text-sm font-bold flex items-center gap-1.5">
+            <Palette className="w-4 h-4 text-[var(--accent-primary)]" /> Desktop Wallpaper Layer &amp; Display
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label className="text-[11px] text-[var(--text-secondary)]">Attachment Mode</label>
+              <select
+                value={settings.wallpaper.layer_mode}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    wallpaper: { ...settings.wallpaper, layer_mode: e.target.value },
+                  })
+                }
+                className="w-full mt-1 px-2 py-1.5 rounded-xl bg-[var(--surface-interactive)] outline-none"
+              >
+                <option value="desktop_layer">Behind Desktop Icons (WorkerW)</option>
+                <option value="bottom_window">Bottom-Most Window Fallback</option>
+                <option value="paused">Paused / Hidden</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] text-[var(--text-secondary)]">Target Monitor ({monitors.length})</label>
+              <select
+                value={settings.wallpaper.selected_monitor_id}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    wallpaper: { ...settings.wallpaper, selected_monitor_id: e.target.value },
+                  })
+                }
+                className="w-full mt-1 px-2 py-1.5 rounded-xl bg-[var(--surface-interactive)] outline-none"
+              >
+                {monitors.map((mon) => (
+                  <option key={mon.id} value={mon.id}>
+                    {mon.id} ({mon.width}x{mon.height})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3 text-xs">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.wallpaper.parallax_enabled}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    wallpaper: { ...settings.wallpaper, parallax_enabled: e.target.checked },
+                  })
+                }
+              />
+              Cursor Parallax
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.wallpaper.widget_blur}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    wallpaper: { ...settings.wallpaper, widget_blur: e.target.checked },
+                  })
+                }
+              />
+              Frosted Blur
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.wallpaper.dim_during_focus}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    wallpaper: { ...settings.wallpaper, dim_during_focus: e.target.checked },
+                  })
+                }
+              />
+              Dim Secondary Widgets During Focus
+            </label>
+          </div>
+
+          <div className="pt-2 border-t border-[var(--border-subtle)] grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label className="text-[11px] text-[var(--text-secondary)]">UI Skin Pack</label>
+              <select
+                value={settings.wallpaper.ui_skin_pack}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    wallpaper: { ...settings.wallpaper, ui_skin_pack: e.target.value },
+                  })
+                }
+                className="w-full mt-1 px-2 py-1.5 rounded-xl bg-[var(--surface-interactive)] outline-none"
+              >
+                <option value="auto">Auto by Theme</option>
+                <option value="corkboard-denim-craft">Corkboard &amp; Denim Craft</option>
+                <option value="festive-christmas-cork">Festive Christmas Cork</option>
+                <option value="minimal-hitam-crt">Minimal Hitam CRT Dark</option>
+                <option value="retro-pop-stationery">Retro Pop Stationery</option>
+                <option value="coquette-scrapbook">Coquette Scrapbook</option>
+                <option value="bauhaus-grid">Bauhaus Bold Grid</option>
+                <option value="dark-forest-study">Dark Forest Study</option>
+                <option value="mochi-glass">Mochi Glass Classic</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] text-[var(--text-secondary)]">
+                Desktop Icon Safe-Zone ({profile?.icon_safe_margin_px ?? 116}px)
+              </label>
+              <select
+                value={profile?.icon_safe_zone ?? 'left'}
+                onChange={async (e) => {
+                  await commands.updateV2Personalization({
+                    display_name: null,
+                    poster_quote: null,
+                    poster_quote_line_2: null,
+                    poster_image_path: null,
+                    icon_safe_zone: e.target.value,
+                    icon_safe_margin_px: null,
+                    animations_enabled: null,
+                    onboarding_completed: null,
+                    show_greeting_pill: null,
+                  });
+                  await refreshBootstrap();
+                }}
+                className="w-full mt-1 px-2 py-1.5 rounded-xl bg-[var(--surface-interactive)] outline-none"
+              >
+                <option value="left">Rata Kiri (Icons on Left)</option>
+                <option value="right">Rata Kanan (Icons on Right)</option>
+                <option value="none">Bebas (Full Screen)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+          <div className="text-sm font-bold">Performance Guardian, Timer &amp; Accessibility</div>
+          <div className="grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <label className="text-[11px] text-[var(--text-secondary)]">FPS Cap</label>
+              <select
+                value={settings.performance.fps_cap}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    performance: { ...settings.performance, fps_cap: Number(e.target.value) },
+                  })
+                }
+                className="w-full mt-1 px-2 py-1.5 rounded-xl bg-[var(--surface-interactive)] outline-none"
+              >
+                <option value={60}>60 FPS (High)</option>
+                <option value={30}>30 FPS (Balanced)</option>
+                <option value={15}>15 FPS (Eco)</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] text-[var(--text-secondary)]">Focus (min)</label>
+              <input
+                type="number"
+                min={1}
+                max={120}
+                value={settings.pomodoro.work_minutes}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    pomodoro: { ...settings.pomodoro, work_minutes: Number(e.target.value) },
+                  })
+                }
+                className="w-full mt-1 px-2 py-1.5 rounded-xl bg-[var(--surface-interactive)] tabular-nums outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] text-[var(--text-secondary)]">Break (min)</label>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={settings.pomodoro.short_break_minutes}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    pomodoro: { ...settings.pomodoro, short_break_minutes: Number(e.target.value) },
+                  })
+                }
+                className="w-full mt-1 px-2 py-1.5 rounded-xl bg-[var(--surface-interactive)] tabular-nums outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3 text-xs">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.performance.pause_on_fullscreen}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    performance: { ...settings.performance, pause_on_fullscreen: e.target.checked },
+                  })
+                }
+              />
+              Auto-Pause on Fullscreen
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.accessibility.calm_mode}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    accessibility: { ...settings.accessibility, calm_mode: e.target.checked },
+                  })
+                }
+              />
+              Calm Mode (Reduced Motion)
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.accessibility.high_contrast_scrim}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    accessibility: { ...settings.accessibility, high_contrast_scrim: e.target.checked },
+                  })
+                }
+              />
+              High-Contrast Scrim
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.accessibility.autostart_with_os}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    accessibility: { ...settings.accessibility, autostart_with_os: e.target.checked },
+                  })
+                }
+              />
+              Launch at Login
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Gentle Distraction Shield & Watchlist */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="text-sm font-bold flex items-center gap-1.5">
+            <Shield className="w-4 h-4 text-[var(--accent-primary)]" /> Gentle Distraction Shield &amp; Local Watchlist
+          </div>
+          <div className="flex gap-4 text-xs">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.focus_guard.distraction_shield_enabled}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    focus_guard: { ...settings.focus_guard, distraction_shield_enabled: e.target.checked },
+                  })
+                }
+              />
+              Enable Shield During Pomodoro
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.focus_guard.activity_tracker_opt_in}
+                onChange={(e) =>
+                  updateSettings({
+                    ...settings,
+                    focus_guard: { ...settings.focus_guard, activity_tracker_opt_in: e.target.checked },
+                  })
+                }
+              />
+              Opt-In Local Activity Tracker
+            </label>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <select
+            value={newRuleType}
+            onChange={(e) => setNewRuleType(e.target.value)}
+            className="px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+          >
+            <option value="window_title_contains">Window Title Contains</option>
+            <option value="process_name">Process Name</option>
+          </select>
+          <input
+            value={newRulePattern}
+            onChange={(e) => setNewRulePattern(e.target.value)}
+            placeholder="e.g. YouTube, discord.exe, steam.exe"
+            className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+          />
+          <select
+            value={newRuleMode}
+            onChange={(e) => setNewRuleMode(e.target.value)}
+            className="px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+          >
+            <option value="gentle">Gentle Mascot Nudge</option>
+            <option value="strict">Strict Hold-to-Bypass</option>
+          </select>
+          <button
+            type="button"
+            onClick={async () => {
+              if (!newRulePattern.trim()) return;
+              await commands.saveDistractionRule({
+                id: '',
+                match_type: newRuleType,
+                pattern: newRulePattern.trim(),
+                category: 'distracting',
+                nudge_mode: newRuleMode,
+                grace_period_sec: 15,
+                is_enabled: true,
+              });
+              setNewRulePattern('');
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Rule
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {distractionRules.map((r) => (
+            <div
+              key={r.id}
+              className="px-3 py-1 rounded-full bg-[var(--surface-interactive)] text-xs flex items-center gap-2"
+            >
+              <span className="font-semibold">{r.pattern}</span>
+              <span className="text-[10px] text-[var(--text-muted)]">({r.nudge_mode})</span>
+              <button
+                type="button"
+                onClick={() => commands.deleteDistractionRule(r.id)}
+                className="text-[var(--status-danger)] cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 5. Encrypted .mochi-vault Backup & Global Shortcuts */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+        <div className="text-sm font-bold flex items-center gap-1.5">
+          <Lock className="w-4 h-4 text-[var(--accent-secondary)]" /> Offline Data Ownership &amp; Encrypted .mochi-vault
+        </div>
+        <div className="flex flex-wrap gap-2 items-center">
+          <input
+            type="password"
+            value={vaultPass}
+            onChange={(e) => setVaultPass(e.target.value)}
+            placeholder="Vault encryption passphrase (min 4 chars)..."
+            className="flex-1 min-w-[220px] px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs outline-none"
+          />
+          <button type="button" onClick={handleExportVault} className="px-3.5 py-1.5 rounded-xl bg-[var(--accent-secondary)] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer">
+            <Download className="w-3.5 h-3.5" /> Export .mochi-vault
+          </button>
+          <button type="button" onClick={handleImportVault} className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1 cursor-pointer">
+            <Upload className="w-3.5 h-3.5" /> Decrypt / Restore Vault
+          </button>
+          <button type="button" onClick={handleExportJson} className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold cursor-pointer">
+            Export JSON
+          </button>
+        </div>
+        {backupMsg && <div className="text-xs font-semibold text-[var(--accent-primary)]">{backupMsg}</div>}
+        <div className="text-[11px] text-[var(--text-secondary)] pt-1">
+          <strong>Global Shortcuts:</strong> <code>Ctrl+Shift+K</code> Command Palette · <code>Ctrl+Shift+O</code> Toggle Always-On-Top Overlay · <code>Ctrl+Shift+W</code> Interactive Wallpaper Mode · <code>Ctrl+Shift+P</code> Pause/Resume Pomodoro
+        </div>
+      </div>
+    </div>
+  );
+};
