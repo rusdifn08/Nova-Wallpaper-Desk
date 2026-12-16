@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EyeOff, GripVertical, Layers, Lock, Unlock } from 'lucide-react';
 import type { WidgetInstance } from '../bindings';
 import { RedBinderClipSvg, StarPushPinSvg } from '../components/craft/CraftHardware';
+import { findFirstCollision, resolveNonOverlappingRect } from '../layout/NovaBentoLayoutEngine';
 import { ThemeWidgetIcon, type ThemeDesignKit } from '../themes/themeDesignKits';
 
 type ResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -20,6 +21,7 @@ interface MochiWidgetContainerProps {
   editing: boolean;
   dimmed: boolean;
   globalOpacity: number;
+  siblingWidgets?: WidgetInstance[];
   onUpdateWidget: (updated: WidgetInstance) => void;
   onBringToFront?: (id: string) => void;
   children: React.ReactNode;
@@ -32,13 +34,17 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
   editing,
   dimmed,
   globalOpacity,
+  siblingWidgets = [],
   onUpdateWidget,
   onBringToFront,
   children,
 }) => {
   const [liveRect, setLiveRect] = useState<Rect | null>(null);
   const [activeOp, setActiveOp] = useState<'drag' | 'resize' | null>(null);
+  const [isColliding, setIsColliding] = useState(false);
   const liveRectRef = useRef<Rect | null>(null);
+  const siblingsRef = useRef<WidgetInstance[]>(siblingWidgets);
+  siblingsRef.current = siblingWidgets;
   const dragState = useRef<{
     mode: 'drag' | 'resize';
     dir?: ResizeDir;
@@ -99,22 +105,43 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
 
       liveRectRef.current = next;
       setLiveRect(next);
+      const otherRects = siblingsRef.current
+        .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
+        .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height }));
+      setIsColliding(Boolean(findFirstCollision(next, otherRects, 12)));
     };
 
     const onUp = () => {
       if (!dragState.current) return;
+      const opMode = dragState.current.mode;
       const finalRect = liveRectRef.current;
       dragState.current = null;
       liveRectRef.current = null;
       setActiveOp(null);
       setLiveRect(null);
+      setIsColliding(false);
       if (finalRect) {
+        let committed = finalRect;
+        if (opMode === 'drag') {
+          const otherRects = siblingsRef.current
+            .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
+            .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height }));
+          committed = resolveNonOverlappingRect(
+            finalRect,
+            otherRects,
+            {
+              width: Math.max(640, window.innerWidth),
+              height: Math.max(480, window.innerHeight),
+            },
+            14,
+          );
+        }
         onUpdateRef.current({
           ...widgetRef.current,
-          pos_x: Math.round(finalRect.x),
-          pos_y: Math.round(finalRect.y),
-          width: Math.round(finalRect.w),
-          height: Math.round(finalRect.h),
+          pos_x: Math.round(committed.x),
+          pos_y: Math.round(committed.y),
+          width: Math.round(committed.w),
+          height: Math.round(committed.h),
           updated_at: Math.floor(Date.now() / 1000),
         });
       }
@@ -181,7 +208,11 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       data-editing={editing ? 'true' : 'false'}
       onPointerDown={() => onBringToFront?.(widget.id)}
       className={`mochi-widget-container mochi-widget-surface absolute flex flex-col overflow-visible transition-opacity duration-150 ${
-        editing ? 'ring-2 ring-[var(--accent-primary)] shadow-2xl' : ''
+        isColliding
+          ? 'ring-2 ring-rose-500 shadow-2xl'
+          : editing
+          ? 'ring-2 ring-[var(--accent-primary)] shadow-2xl'
+          : ''
       }`}
       style={{
         left: `${r.x}px`,

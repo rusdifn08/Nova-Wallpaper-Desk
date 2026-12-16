@@ -146,6 +146,24 @@ pub trait WallpaperHost: Send + Sync {
         hitboxes: Arc<HitboxRegistry>,
     ) -> Result<(), DomainError>;
     fn toggle_desktop_icons(&self) -> Result<bool, DomainError>;
+    fn is_desktop_icons_visible(&self) -> Result<bool, DomainError>;
+    fn set_desktop_icons_visible(&self, visible: bool) -> Result<bool, DomainError>;
+}
+
+pub fn restore_desktop_icons_emergency() {
+    #[cfg(target_os = "windows")]
+    windows::restore_desktop_icons_emergency();
+}
+
+pub fn acquire_single_instance_or_focus() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        windows::acquire_single_instance_or_focus()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        true
+    }
 }
 
 pub fn create_wallpaper_host() -> Arc<dyn WallpaperHost> {

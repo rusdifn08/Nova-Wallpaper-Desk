@@ -189,6 +189,15 @@ const THEME_ID_TO_KIT: Record<string, ThemeDesignKitId> = {
   // Festive & Seasonal
   natal_gabus: 'festive_seasonal',
   tahun_baru: 'festive_seasonal',
+  natal_jendela_salju: 'festive_seasonal',
+  // v4.0 Flagship Architectural Desk Themes
+  dark_study_lamp: 'minimal_obsidian_crt',
+  studio_speaker_desk: 'retro_bauhaus',
+  sakura_round_window: 'coquette_pastel',
+  jendela_pantai_cerah: 'cafe_storybook',
+  kafe_lampu_gantung: 'cafe_storybook',
+  perpustakaan_vintage: 'cork_scrapbook',
+  studio_gitar_gelap: 'minimal_obsidian_crt',
 };
 
 export function resolveThemeDesignKit(theme: ThemeDef): ThemeDesignKit {

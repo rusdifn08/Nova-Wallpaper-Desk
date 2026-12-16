@@ -1,20 +1,19 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { AppWindow, BookOpen, Check, EyeOff, LayoutGrid, Plus, Settings, Sparkles, StickyNote, Wand2 } from 'lucide-react';
+import { BookOpen, Check, EyeOff, LayoutGrid, Plus, Sparkles, StickyNote, Wand2 } from 'lucide-react';
 import { commands, type HitboxRect, type Note, type WidgetInstance } from '../../bindings';
-import { CompanionAvatar, type CompanionMoodState } from '../../companions/CompanionAvatar';
 import { RoamingAnimalsLayer } from '../../companions/RoamingAnimalsLayer';
-import { RoamingTaskbarPet } from '../../companions/RoamingTaskbarPet';
-import { GreetingBubblePill, SeasonalNudgeBadge } from '../../components/craft/CraftHardware';
+import { GreetingBubblePill } from '../../components/craft/CraftHardware';
 import { DecorativeStickerLayer } from '../../components/craft/DecorativeStickerLayer';
 import {
-  applyCleanBentoLayout,
   applyGenreFencesLayout,
   applySkinToDocument,
   computeSafeBoundsJs,
-  detectOverlappingWidgets,
 } from '../../design-system/applySkin';
+import { autoHealLayoutV4, detectLegacyOverlaps } from '../../layout/NovaBentoLayoutEngine';
 import { useMochiStore } from '../../store/useMochiStore';
 import { CraftMaterialOverlays } from '../../themes/materials/CraftMaterialOverlays';
+import { RoomBackdropLayer } from '../../themes/RoomBackdropLayer';
+import { resolveEffectiveThemeId } from '../../themes/seasonalResolver';
 import { getThemeDef } from '../../themes/themeCatalog';
 import { resolveThemeDesignKit } from '../../themes/themeDesignKits';
 import { WallpaperCanvas } from '../../themes/WallpaperCanvas';
@@ -23,29 +22,23 @@ import { PhotoWallBoardLayer } from '../../widgets/photo-wall/PhotoWallBoardLaye
 import { renderWidgetContent, StickyNoteCard } from '../../widgets/WallpaperWidgets';
 
 const ALL_WIDGET_TYPES = [
-  'app_folders',
-  'pomodoro',
-  'fokus_fm',
-  'daily_progress',
   'calendar_agenda',
-  'poster_quote',
+  'daily_progress',
+  'fokus_fm',
   'todo',
+  'poster_quote',
+  'app_folders',
   'habits',
-  'sound_mixer',
   'wellness',
-  'clock',
+  'sound_mixer',
   'system_monitor',
   'countdown',
-  'daily_intention',
-  'media_controls',
-  'quote',
 ];
 
 export const WallpaperWindow: React.FC = () => {
   const {
     ready,
     profile,
-    inventory,
     settings,
     habits,
     notes,
@@ -53,45 +46,32 @@ export const WallpaperWindow: React.FC = () => {
     pomodoro,
     performanceMode,
     pointerNorm,
-    companionMood,
-    companionSpeech,
     editLayoutMode,
     interactiveWallpaperMode,
-    roamingPet,
     workArea,
     appFolders,
-    lastCompletedTaskStamp,
     setEditLayoutMode,
-    toggleInteractiveWallpaper,
     setCompanionBubble,
-    updateSettings,
     refreshBootstrap,
   } = useMochiStore();
 
   const overlayRootRef = useRef<HTMLDivElement>(null);
   const autoTidiedRef = useRef(false);
 
-  const equippedItems = useMemo(
-    () => inventory.filter((i) => i.is_equipped).map((i) => i.item_key),
-    [inventory],
-  );
-
-  // Determine effective UI theme palette + skin pack + full design kit
-  const themeDef = getThemeDef(settings?.wallpaper.theme_id ?? 'mochi_cat_cafe');
+  // Determine effective UI theme palette + skin pack + full design kit (honoring Mode Ikut Musim!)
+  const { effectiveThemeId } = resolveEffectiveThemeId(settings);
+  const themeDef = getThemeDef(effectiveThemeId);
   const designKit = useMemo(() => resolveThemeDesignKit(themeDef), [themeDef]);
   useEffect(() => {
     applySkinToDocument(themeDef, settings, profile?.animations_enabled !== false);
   }, [themeDef, settings, profile?.animations_enabled]);
 
-  // Auto-heal overlapping cards from legacy presets once on startup (zero overlap!)
+  // Auto-heal overlapping cards & duplicate Pomodoro timers cleanly into Zero-Overlap v4 Bento
   useEffect(() => {
     if (!ready || !settings || autoTidiedRef.current || widgets.length === 0) return;
-    const visWidgets = widgets.filter((w) => w.is_visible);
-    if (detectOverlappingWidgets(visWidgets)) {
+    if (detectLegacyOverlaps(widgets)) {
       autoTidiedRef.current = true;
-      void applyCleanBentoLayout(themeDef, widgets, workArea, false, true).then(() =>
-        refreshBootstrap(),
-      );
+      void autoHealLayoutV4(themeDef, widgets, workArea).then(() => refreshBootstrap());
     } else {
       autoTidiedRef.current = true;
     }
@@ -226,17 +206,8 @@ export const WallpaperWindow: React.FC = () => {
       pos_x: Math.max(8, Math.min(w.pos_x, Math.max(8, vpW - 64))),
       pos_y: Math.max(8, Math.min(w.pos_y, Math.max(8, vpH - 48))),
     }));
-  const pinnedNotes = vis.sticky_notes ? notes.filter((n) => n.is_pinned_to_wallpaper) : [];
+  const pinnedNotes = vis.sticky_notes ? notes.filter((n) => n.is_pinned_to_wallpaper).slice(0, 2) : [];
   const dimmedForFocus = settings.wallpaper.dim_during_focus && Boolean(pomodoro?.is_running && !pomodoro.is_paused);
-
-  const effectiveCompanionMood: CompanionMoodState =
-    companionSpeech || companionMood === 'petted' || companionMood === 'celebrate' || companionMood === 'nudging'
-      ? companionMood
-      : pomodoro?.is_running
-      ? pomodoro.mode === 'short_break' || pomodoro.mode === 'long_break'
-        ? 'break'
-        : 'focusing'
-      : 'idle';
 
   const handleUpdateWidget = (updated: WidgetInstance) => {
     void commands.upsertWidgetInstance(updated);
@@ -326,7 +297,7 @@ export const WallpaperWindow: React.FC = () => {
     >
       {/* PixiJS Multi-Layer Interactive Scene */}
       <WallpaperCanvas
-        themeId={settings.wallpaper.theme_id}
+        themeId={effectiveThemeId}
         timeOverride={settings.wallpaper.time_override}
         weatherOverride={settings.wallpaper.weather_override}
         particleDensity={settings.wallpaper.particle_density}
@@ -342,6 +313,13 @@ export const WallpaperWindow: React.FC = () => {
         }}
       />
 
+      {/* v4.0 3-Plane Architectural Room Backdrop + 48px Grounding Desk Ledge */}
+      <RoomBackdropLayer
+        theme={themeDef}
+        animationsEnabled={profile?.animations_enabled !== false}
+        paused={performanceMode === 'paused_0'}
+      />
+
       {/* Safe Area Guides during Edit Layout Mode */}
       {editLayoutMode && (
         <div
@@ -355,26 +333,28 @@ export const WallpaperWindow: React.FC = () => {
         />
       )}
 
-      {/* Roaming Animated Animals Layer (Wallpaper Surface) */}
-      <RoamingAnimalsLayer
-        animals={settings.animals}
-        surface="wallpaper"
-        paused={performanceMode === 'paused_0'}
-        calmMode={settings.accessibility.calm_mode}
-        onAnimalClick={(kind) => {
-          commands.playUiSfx('mascot_purr');
-          setCompanionBubble('petted', `The ${kind.replace('_', ' ')} waves back happily!`, 2800);
-        }}
-      />
+      {/* Optional Ambient Animals Layer (only when explicitly enabled by user) */}
+      {settings.animals.extra_companions.length > 0 && (
+        <RoamingAnimalsLayer
+          animals={settings.animals}
+          surface="wallpaper"
+          paused={performanceMode === 'paused_0'}
+          calmMode={settings.accessibility.calm_mode}
+          onAnimalClick={(kind) => {
+            commands.playUiSfx('mascot_purr');
+            setCompanionBubble('petted', `${kind.replace('_', ' ')} melambai ramah!`, 2800);
+          }}
+        />
+      )}
 
-      {/* Tactile Craft Material Props (Denim Pocket, Festive Christmas Tree, CRT Frame) */}
+      {/* Tactile Craft Material Props */}
       <CraftMaterialOverlays
         themeId={themeDef.id}
         animationsEnabled={profile?.animations_enabled !== false}
         paused={performanceMode === 'paused_0'}
       />
 
-      {/* Multi-Frame Personal Photo Wall Engine (Polaroids, Twine Clothespins, Photobooth Strip) */}
+      {/* Multi-Frame Personal Photo Wall Engine (strictly only on photo themes) */}
       <PhotoWallBoardLayer theme={themeDef} safeBounds={safeBounds} />
 
       {/* Decorative Craft Stickers Layer (Draggable/Rotatable in Edit Layout Mode) */}
@@ -385,25 +365,7 @@ export const WallpaperWindow: React.FC = () => {
         <GreetingBubblePill />
       </div>
 
-      {/* Primary Companion Perched on Desk */}
-      {vis.companion && settings.animals.show_on_wallpaper && (
-        <div
-          data-hitbox-id="wallpaper_companion"
-          className="absolute bottom-[10%] left-1/2 -translate-x-1/2 z-20"
-        >
-          <CompanionAvatar
-            species={settings.animals.primary_companion || profile?.active_companion_id || 'mochi_cat'}
-            moodState={effectiveCompanionMood}
-            equippedItems={equippedItems}
-            pointerNorm={pointerNorm}
-            speechBubble={companionSpeech}
-            calmMode={settings.accessibility.calm_mode}
-            onPet={() => commands.petCompanion()}
-          />
-        </div>
-      )}
-
-      {/* Modular Wallpaper Widgets */}
+      {/* Modular Zero-Overlap Wallpaper Widgets */}
       {activeWidgets.map((w) => {
         const { title, body } = renderWidgetContent(w);
         const keepFull =
@@ -417,6 +379,7 @@ export const WallpaperWindow: React.FC = () => {
             editing={editLayoutMode}
             dimmed={dimmedForFocus && !keepFull}
             globalOpacity={settings.wallpaper.widget_opacity}
+            siblingWidgets={activeWidgets}
             onUpdateWidget={handleUpdateWidget}
             onBringToFront={handleBringToFront}
           >
@@ -425,7 +388,7 @@ export const WallpaperWindow: React.FC = () => {
         );
       })}
 
-      {/* Pinned Sticky Notes */}
+      {/* Pinned Sticky Notes (capped at 2 clean notes on canvas) */}
       {pinnedNotes.map((note) => (
         <StickyNoteCard
           key={note.id}
@@ -435,58 +398,8 @@ export const WallpaperWindow: React.FC = () => {
         />
       ))}
 
-      {/* Subtle Bottom-Left Interactive / Edit Controls */}
-      <div className="absolute bottom-3 left-3 z-40 flex items-center gap-2">
-        <button
-          type="button"
-          data-hitbox-id="wallpaper_edit_layout_btn"
-          onClick={() => setEditLayoutMode(!editLayoutMode)}
-          className="px-3 py-1.5 rounded-full mochi-widget-surface text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition-transform cursor-pointer"
-          title="Edit Wallpaper Widget Layout"
-        >
-          {editLayoutMode ? <Check className="w-3.5 h-3.5 text-[var(--status-success)]" /> : <LayoutGrid className="w-3.5 h-3.5" />}
-          {editLayoutMode ? 'Done Editing' : 'Edit Layout'}
-        </button>
-
-        <button
-          type="button"
-          data-hitbox-id="wallpaper_studio_btn"
-          onClick={() => void commands.openDashboardWithView('overview')}
-          className="px-3 py-1.5 rounded-full mochi-widget-surface text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition-transform cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Studio
-        </button>
-
-        {interactiveWallpaperMode && (
-          <button
-            type="button"
-            onClick={() => toggleInteractiveWallpaper()}
-            className="px-3 py-1.5 rounded-full bg-[var(--accent-primary)] text-white text-xs font-semibold shadow-md cursor-pointer"
-          >
-            Selesai Edit Desktop (Esc / Ctrl+Shift+W)
-          </button>
-        )}
-      </div>
-
-      {/* Subtle Top-Right Quick Gear, Apps, Seasonal Nudge & Journal Trigger (opens in foreground Dashboard) */}
-      <div className="absolute top-3 right-3 z-40 flex items-center gap-2">
-        <SeasonalNudgeBadge
-          onSelectTheme={async (tid) => {
-            await updateSettings({
-              ...settings,
-              wallpaper: { ...settings.wallpaper, theme_id: tid },
-            });
-          }}
-        />
-        <button
-          type="button"
-          data-hitbox-id="wallpaper_apps_btn"
-          onClick={() => void commands.openDashboardWithView('apps')}
-          className="px-3 py-1.5 rounded-full mochi-widget-surface text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition-transform cursor-pointer"
-          title="Kelola Folder Genre & Aplikasi Desktop"
-        >
-          <AppWindow className="w-3.5 h-3.5 text-[var(--accent-secondary)]" /> Apps
-        </button>
+      {/* Subtle Bottom-Right Grounding Ledge Actions: Jurnal + Sticky + Edit Layout + Studio */}
+      <div className="fixed bottom-1.5 right-4 z-30 flex items-center gap-1.5">
         <button
           type="button"
           data-hitbox-id="wallpaper_journal_btn"
@@ -494,48 +407,44 @@ export const WallpaperWindow: React.FC = () => {
             void commands.playUiSfx('page_flip');
             void commands.openDashboardWithView('journal');
           }}
-          className="px-3 py-1.5 rounded-full mochi-widget-surface text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition-transform cursor-pointer"
+          className="px-3 py-1 rounded-full mochi-widget-surface text-[11px] font-bold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
           title="Buka Jurnal 2 Halaman (Ctrl+J)"
         >
-          <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Jurnal ✎
+          <BookOpen className="w-3 h-3 text-[var(--accent-primary)]" /> Jurnal ✎
         </button>
-        <button
-          type="button"
-          data-hitbox-id="wallpaper_settings_gear"
-          onClick={() => void commands.openDashboardWithView('settings_studio')}
-          className="p-2 rounded-full mochi-widget-surface hover:scale-105 transition-transform cursor-pointer"
-          title="Pengaturan NovaWalldesk Studio"
-        >
-          <Settings className="w-4 h-4 text-[var(--text-primary)]" />
-        </button>
-      </div>
 
-      {/* Bottom-Right One-Tap Sticky Spawner */}
-      {vis.sticky_spawner && (
-        <div className="absolute bottom-3 right-3 z-40">
+        {vis.sticky_spawner && (
           <button
             type="button"
             data-hitbox-id="wallpaper_sticky_spawner"
             onClick={() => void handleSpawnSticky()}
-            className="mochi-tactile-btn px-3.5 py-1.5 rounded-full bg-[var(--accent-primary)] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            title="Tambah Sticky Note Baru ke Papan"
+            className="mochi-tactile-btn px-3 py-1 rounded-full bg-[var(--accent-primary)] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            title="Tambah Sticky Note Baru"
           >
-            <StickyNote className="w-3.5 h-3.5" /> + sticky
+            <StickyNote className="w-3 h-3" /> + sticky
           </button>
-        </div>
-      )}
+        )}
 
-      {/* Roaming Taskbar Pet (Wallpaper Fallback / Preview Layer) */}
-      {roamingPet?.is_enabled && (
-        <RoamingTaskbarPet
-          config={roamingPet}
-          isFocusing={Boolean(pomodoro?.is_running && !pomodoro.is_paused)}
-          performanceMode={performanceMode}
-          animationsEnabled={profile?.animations_enabled !== false}
-          celebrateStamp={lastCompletedTaskStamp}
-          language={settings.accessibility.language}
-        />
-      )}
+        <button
+          type="button"
+          data-hitbox-id="wallpaper_edit_layout_btn"
+          onClick={() => setEditLayoutMode(!editLayoutMode)}
+          className="px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-semibold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+          title="Edit Tata Letak & Ukuran Kartu"
+        >
+          {editLayoutMode ? <Check className="w-3 h-3 text-[var(--status-success)]" /> : <LayoutGrid className="w-3 h-3" />}
+          {editLayoutMode ? 'Selesai' : 'Edit'}
+        </button>
+
+        <button
+          type="button"
+          data-hitbox-id="wallpaper_studio_btn"
+          onClick={() => void commands.openDashboardWithView('overview')}
+          className="px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-semibold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+        >
+          <Sparkles className="w-3 h-3 text-[var(--accent-primary)]" /> Studio
+        </button>
+      </div>
 
       {/* Floating Canvas Studio Toolbar when Editing Layout / Resizing */}
       {editLayoutMode && (
@@ -543,13 +452,13 @@ export const WallpaperWindow: React.FC = () => {
           <button
             type="button"
             onClick={async () => {
-              await applyCleanBentoLayout(themeDef, widgets, workArea, false, true);
+              await autoHealLayoutV4(themeDef, widgets, workArea);
               await refreshBootstrap();
             }}
             className="px-2.5 py-1 rounded-xl bg-[var(--accent-secondary)] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-            title="Susun otomatis semua kartu menjadi grid Bento rapi tanpa tumpang tindih"
+            title="Susun otomatis 4-5 slot Bento rapi tanpa tumpang tindih dengan ruang tengah lega"
           >
-            <Wand2 className="w-3 h-3" /> Rapikan Bento
+            <Wand2 className="w-3 h-3" /> Rapikan Bento v4
           </button>
 
           <button

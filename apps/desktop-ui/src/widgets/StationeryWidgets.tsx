@@ -24,7 +24,7 @@ export const FokusFmWidgetBody: React.FC = () => {
 // 2. DAILY PROGRESS SUMMARY CARD + "jurnal ✎" CTA
 // ============================================================================
 export const DailyProgressCardBody: React.FC = () => {
-  const { dailyProgress, setJournalOpen } = useMochiStore();
+  const { dailyProgress } = useMochiStore();
 
   return (
     <div className="flex flex-col justify-between gap-2.5 h-full">
@@ -53,7 +53,7 @@ export const DailyProgressCardBody: React.FC = () => {
         type="button"
         onClick={async () => {
           await commands.playUiSfx('page_flip');
-          setJournalOpen(true);
+          await commands.openDashboardWithView('journal');
         }}
         className="mochi-tactile-btn w-full py-2 px-3 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
       >

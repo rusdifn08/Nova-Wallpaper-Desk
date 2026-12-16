@@ -359,8 +359,123 @@ pub async fn launch_app_shortcut(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn launch_app_shortcut_with_mode(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    shortcut_id: String,
+    as_admin: bool,
+) -> Result<(), DomainError> {
+    let shortcut = repos_apps::get_app_shortcut(&state.db.pool, &shortcut_id).await?;
+    let target = shortcut.target_path.clone();
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        if as_admin {
+            let escaped = target.replace('\'', "''");
+            Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    &format!("Start-Process -FilePath '{escaped}' -Verb RunAs"),
+                ])
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn()
+                .map_err(|e| DomainError::Io(e.to_string()))?;
+        } else {
+            Command::new("cmd")
+                .args(["/C", "start", "", &target])
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn()
+                .map_err(|e| DomainError::Io(e.to_string()))?;
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (as_admin, &target);
+        return launch_app_shortcut(app, state, shortcut_id).await;
+    }
+
+    if state.settings.read().audio.sfx_enabled {
+        state.audio.play_sfx("key_click");
+    }
+    repos_apps::record_app_launch(&state.db.pool, &shortcut_id).await?;
+    let _ = WorkspaceDataChangedEvent {
+        scope: "apps".into(),
+    }
+    .emit(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn open_app_shortcut_location(
+    state: State<'_, AppState>,
+    shortcut_id: String,
+) -> Result<(), DomainError> {
+    let shortcut = repos_apps::get_app_shortcut(&state.db.pool, &shortcut_id).await?;
+    let target = shortcut.target_path;
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        Command::new("explorer")
+            .args([format!("/select,{target}")])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| DomainError::Io(e.to_string()))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open").args(["-R", &target]).spawn().map_err(|e| DomainError::Io(e.to_string()))?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(parent) = std::path::Path::new(&target).parent() {
+            Command::new("xdg-open").arg(parent).spawn().map_err(|e| DomainError::Io(e.to_string()))?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn toggle_windows_desktop_icons(state: State<'_, AppState>) -> Result<bool, DomainError> {
     state.wallpaper_host.toggle_desktop_icons()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn get_windows_desktop_icons_visible(state: State<'_, AppState>) -> Result<bool, DomainError> {
+    state.wallpaper_host.is_desktop_icons_visible()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_windows_desktop_icons_visible(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    visible: bool,
+) -> Result<bool, DomainError> {
+    let next = state.wallpaper_host.set_desktop_icons_visible(visible)?;
+    let mut cfg = state.settings.read().clone();
+    cfg.wallpaper.desktop_vault_hide_os_icons = !next;
+    *state.settings.write() = cfg.clone();
+    let _ = mochi_db::repos::save_settings(&state.db.pool, &cfg).await;
+    let _ = mochi_core::SettingsUpdatedEvent { settings: cfg }.emit(&app);
+    Ok(next)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn resolve_today_seasonal_theme(base_theme_id: String) -> String {
+    use chrono::Datelike;
+    let now = chrono::Local::now();
+    mochi_core::seasonal::resolve_seasonal_theme(now.month(), now.day(), &base_theme_id)
 }
 
 #[tauri::command]

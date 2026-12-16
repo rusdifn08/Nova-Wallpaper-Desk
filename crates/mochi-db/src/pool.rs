@@ -27,6 +27,7 @@ impl MochiDb {
         std::fs::create_dir_all(&dir).map_err(|e| DomainError::Io(e.to_string()))?;
         std::fs::create_dir_all(dir.join("user_photos")).map_err(|e| DomainError::Io(e.to_string()))?;
         std::fs::create_dir_all(dir.join("app_icons")).map_err(|e| DomainError::Io(e.to_string()))?;
+        std::fs::create_dir_all(dir.join("pets")).map_err(|e| DomainError::Io(e.to_string()))?;
         std::fs::create_dir_all(dir.join("backups")).map_err(|e| DomainError::Io(e.to_string()))?;
 
         let db_path = dir.join("novawalldesk.db");

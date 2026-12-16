@@ -141,7 +141,12 @@ pub fn build_specta_builder() -> Builder<tauri::Wry> {
             commands_apps::toggle_pin_app,
             commands_apps::delete_app_shortcut,
             commands_apps::launch_app_shortcut,
+            commands_apps::launch_app_shortcut_with_mode,
+            commands_apps::open_app_shortcut_location,
             commands_apps::toggle_windows_desktop_icons,
+            commands_apps::get_windows_desktop_icons_visible,
+            commands_apps::set_windows_desktop_icons_visible,
+            commands_apps::resolve_today_seasonal_theme,
             commands_apps::open_dashboard_with_view,
         ])
         .events(collect_events![
@@ -167,6 +172,19 @@ pub fn run() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter("info,mochidesk=debug")
         .try_init();
+
+    // Prevent dual-process / WorkerW races (e.g., clicking shortcut twice or setup restarts)
+    if !mochi_wallpaper::acquire_single_instance_or_focus() {
+        info!("Another NovaWalldesk instance is already active; focused existing window.");
+        return;
+    }
+
+    // Panic safety hook: never leave Windows desktop icons hidden on unexpected crash
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        mochi_wallpaper::restore_desktop_icons_emergency();
+        prev_hook(info);
+    }));
 
     let specta_builder = build_specta_builder();
 
@@ -437,8 +455,13 @@ pub fn run() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running NovaWalldesk");
+        .build(tauri::generate_context!())
+        .expect("error while building NovaWalldesk")
+        .run(|_app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                mochi_wallpaper::restore_desktop_icons_emergency();
+            }
+        });
 }
 
 #[cfg(test)]

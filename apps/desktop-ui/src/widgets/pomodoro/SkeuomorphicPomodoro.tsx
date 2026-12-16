@@ -22,6 +22,8 @@ function fmtMinSec(sec: number): string {
 
 export const POMODORO_GADGET_SKINS: { id: PomodoroGadgetSkinId | 'auto'; label: string }[] = [
   { id: 'auto', label: 'Otomatis sesuai Tema' },
+  { id: 'slow_focus_wood', label: 'Slow Focus (Kotak Kayu Retro)' },
+  { id: 'studio_monitor', label: 'Monitor Studio Meja' },
   { id: 'fokus_fm', label: 'Fokus FM (Radio Retro)' },
   { id: 'kamera_kenangan', label: 'Kamera Kenangan (Film)' },
   { id: 'lagi_diputar', label: 'Lagi Diputar (Walkman MP3)' },
@@ -255,6 +257,97 @@ export const PomodoroGadgetRenderer: React.FC = () => {
             </button>
           ))}
         </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // 2B. SLOW FOCUS WOOD (WARM WALNUT TABLETOP TIMER - REFERENSI #2)
+  // ============================================================================
+  if (skin === 'slow_focus_wood') {
+    return (
+      <div className="rounded-2xl p-3 bg-gradient-to-b from-[#6F4E37] to-[#523624] text-[#FFFDF7] border-2 border-[#3E2718] shadow-inner flex flex-col justify-between gap-2 h-full">
+        <div className="flex items-center justify-between text-[10px] tracking-[0.2em] uppercase text-[#F2D3A8] font-extrabold">
+          <span>slow focus</span>
+          <span>{isActivelyTicking ? '● ON' : '○ IDLE'}</span>
+        </div>
+
+        <div className="rounded-xl bg-[#FDFBF7] text-[#2B1E1A] px-3 py-2 border-2 border-[#3E2718] flex items-center justify-between shadow-inner">
+          <span
+            className="text-3xl font-extrabold tabular-nums tracking-tight"
+            style={{ fontFamily: 'var(--font-mono)' }}
+          >
+            {fmtMinSec(displaySec)}
+          </span>
+          <div className="flex flex-col text-[9px] font-bold text-[#6E5649] text-right">
+            <span>{activeMode === 'pomodoro' ? 'FOKUS' : 'REHAT'}</span>
+            <span>{sessionsToday} sesi</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <button
+            type="button"
+            onClick={() => void togglePlayPause('radio_click')}
+            className="flex-1 py-1.5 rounded-full bg-[#E9A825] text-[#2B1E1A] text-xs font-extrabold flex items-center justify-center gap-1 shadow cursor-pointer hover:brightness-105"
+          >
+            {isActivelyTicking ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+            <span>{isActivelyTicking ? 'Jeda' : 'Mulai'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await commands.playUiSfx('radio_click');
+              await commands.stopPomodoro();
+            }}
+            className="p-1.5 rounded-full bg-[#3E2718] text-[#F2D3A8] cursor-pointer hover:brightness-125"
+            title="Reset Timer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // 2C. STUDIO MONITOR DESK (SLEEK WIDESCREEN DISPLAY - REFERENSI #1/#3)
+  // ============================================================================
+  if (skin === 'studio_monitor') {
+    return (
+      <div className="flex flex-col items-center justify-between h-full gap-1.5">
+        <div className="w-full flex-1 rounded-xl p-3 bg-[#171C26] text-[#F8FAFC] border-4 border-[#2C3340] shadow-lg flex flex-col justify-between">
+          <div className="flex items-center justify-between text-[10px] text-[#94A3B8] font-mono">
+            <span>STUDIO MON // 25:00</span>
+            <span className={isActivelyTicking ? 'text-[#4ADE80]' : 'text-[#64748B]'}>
+              {isActivelyTicking ? 'ACTIVE' : 'READY'}
+            </span>
+          </div>
+          <div
+            className="text-center text-3xl font-extrabold tabular-nums tracking-wider my-1"
+            style={{ fontFamily: 'var(--font-mono)' }}
+          >
+            {fmtMinSec(displaySec)}
+          </div>
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void togglePlayPause('key_click')}
+              className="px-3 py-1 rounded-lg bg-[var(--accent-primary)] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              {isActivelyTicking ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3 fill-current" />}
+              {isActivelyTicking ? 'Jeda' : 'Fokus'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void selectMode(activeMode === 'pomodoro' ? 'short_break' : 'pomodoro', 'key_click')}
+              className="px-2.5 py-1 rounded-lg bg-white/10 text-white text-[10px] font-bold cursor-pointer"
+            >
+              {activeMode === 'pomodoro' ? 'Rehat' : 'Fokus'}
+            </button>
+          </div>
+        </div>
+        <div className="w-10 h-2 bg-[#475569] rounded-b-sm" />
       </div>
     );
   }

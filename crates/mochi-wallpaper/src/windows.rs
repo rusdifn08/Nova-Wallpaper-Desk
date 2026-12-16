@@ -8,21 +8,97 @@ use tauri::Manager;
 use tauri_specta::Event;
 use tracing::{info, warn};
 use windows::core::{w, PCWSTR};
-use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{
+    GetLastError, BOOL, ERROR_ALREADY_EXISTS, HWND, LPARAM, POINT, RECT, WPARAM,
+};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
 };
+use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetParent,
     GetSystemMetrics, GetWindowLongW, IsWindowVisible, SendMessageTimeoutW, SendMessageW,
-    SetParent, SetWindowLongW, SetWindowPos, ShowWindow, WindowFromPoint, GWL_EXSTYLE, GWL_STYLE,
-    HWND_BOTTOM, SMTO_NORMAL, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE, WM_COMMAND,
-    WS_BORDER, WS_CAPTION, WS_CHILD, WS_DLGFRAME, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
-    WS_VISIBLE,
+    SetForegroundWindow, SetParent, SetWindowLongW, SetWindowPos, ShowWindow, WindowFromPoint,
+    GWL_EXSTYLE, GWL_STYLE, HWND_BOTTOM, SMTO_NORMAL, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE,
+    SW_SHOWNOACTIVATE, WM_COMMAND, WS_BORDER, WS_CAPTION, WS_CHILD, WS_DLGFRAME, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU,
+    WS_THICKFRAME, WS_VISIBLE,
 };
+
+static OS_ICONS_HIDDEN_BY_APP: AtomicBool = AtomicBool::new(false);
+
+unsafe fn find_shell_view_and_listview() -> Option<(HWND, Option<HWND>)> {
+    unsafe {
+        let mut shell_view_hwnd: Option<HWND> = None;
+        if let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) {
+            if !progman.0.is_null() {
+                if let Ok(sv) = FindWindowExW(progman, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
+                    if !sv.0.is_null() {
+                        shell_view_hwnd = Some(sv);
+                    }
+                }
+            }
+        }
+        if shell_view_hwnd.is_none() {
+            let mut ctx = WorkerSearchCtx {
+                shelldll_parent: None,
+                sibling_workerw: None,
+            };
+            let _ = EnumWindows(
+                Some(enum_windows_for_workerw),
+                LPARAM(&mut ctx as *mut _ as isize),
+            );
+            if let Some(parent) = ctx.shelldll_parent {
+                if let Ok(sv) = FindWindowExW(parent, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
+                    if !sv.0.is_null() {
+                        shell_view_hwnd = Some(sv);
+                    }
+                }
+            }
+        }
+        let sv = shell_view_hwnd?;
+        let lv = FindWindowExW(sv, None, w!("SysListView32"), PCWSTR::null())
+            .ok()
+            .filter(|h| !h.0.is_null());
+        Some((sv, lv))
+    }
+}
+
+pub fn restore_desktop_icons_emergency() {
+    if !OS_ICONS_HIDDEN_BY_APP.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    unsafe {
+        if let Some((sv, lv)) = find_shell_view_and_listview() {
+            let visible_now = lv.map(|h| IsWindowVisible(h).as_bool()).unwrap_or(true);
+            if !visible_now {
+                let _ = SendMessageW(sv, WM_COMMAND, WPARAM(0x7402), LPARAM(0));
+            }
+        }
+    }
+}
+
+pub fn acquire_single_instance_or_focus() -> bool {
+    unsafe {
+        let Ok(_handle) = CreateMutexW(None, false, w!("Local\\SupernovaLabs_NovaWalldesk_SingleInstance")) else {
+            return true;
+        };
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            if let Ok(existing) = FindWindowW(PCWSTR::null(), w!("NovaWalldesk Studio & Settings")) {
+                if !existing.0.is_null() {
+                    let _ = ShowWindow(existing, SW_RESTORE);
+                    let _ = SetForegroundWindow(existing);
+                }
+            }
+            return false;
+        }
+        // Keep the mutex handle valid for the lifetime of the process
+        let _ = _handle;
+        true
+    }
+}
 
 use crate::{HitboxRegistry, OverlayClickMode, WallpaperAttachMode, WallpaperHost};
 
@@ -672,47 +748,28 @@ impl WallpaperHost for WindowsWallpaperHost {
     }
 
     fn toggle_desktop_icons(&self) -> Result<bool, DomainError> {
+        let cur = self.is_desktop_icons_visible()?;
+        self.set_desktop_icons_visible(!cur)
+    }
+
+    fn is_desktop_icons_visible(&self) -> Result<bool, DomainError> {
         unsafe {
-            let mut shell_view_hwnd: Option<HWND> = None;
-            if let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) {
-                if !progman.0.is_null() {
-                    if let Ok(sv) = FindWindowExW(progman, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
-                        if !sv.0.is_null() {
-                            shell_view_hwnd = Some(sv);
-                        }
-                    }
-                }
-            }
-            if shell_view_hwnd.is_none() {
-                let mut ctx = WorkerSearchCtx {
-                    shelldll_parent: None,
-                    sibling_workerw: None,
-                };
-                let _ = EnumWindows(
-                    Some(enum_windows_for_workerw),
-                    LPARAM(&mut ctx as *mut _ as isize),
-                );
-                if let Some(parent) = ctx.shelldll_parent {
-                    if let Ok(sv) = FindWindowExW(parent, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
-                        if !sv.0.is_null() {
-                            shell_view_hwnd = Some(sv);
-                        }
-                    }
-                }
-            }
-
-            let sv = shell_view_hwnd
+            let (_sv, lv) = find_shell_view_and_listview()
                 .ok_or_else(|| DomainError::Wallpaper("Desktop icon host tidak ditemukan".into()))?;
-            let list_view = FindWindowExW(sv, None, w!("SysListView32"), PCWSTR::null())
-                .ok()
-                .filter(|h| !h.0.is_null());
-            let was_visible = list_view
-                .map(|lv| IsWindowVisible(lv).as_bool())
-                .unwrap_or(true);
+            Ok(lv.map(|h| IsWindowVisible(h).as_bool()).unwrap_or(true))
+        }
+    }
 
-            // Official Explorer Desktop -> View -> Show desktop icons toggle (non-destructive)
-            let _ = SendMessageW(sv, WM_COMMAND, WPARAM(0x7402), LPARAM(0));
-            Ok(!was_visible)
+    fn set_desktop_icons_visible(&self, visible: bool) -> Result<bool, DomainError> {
+        unsafe {
+            let (sv, lv) = find_shell_view_and_listview()
+                .ok_or_else(|| DomainError::Wallpaper("Desktop icon host tidak ditemukan".into()))?;
+            let current = lv.map(|h| IsWindowVisible(h).as_bool()).unwrap_or(true);
+            if current != visible {
+                let _ = SendMessageW(sv, WM_COMMAND, WPARAM(0x7402), LPARAM(0));
+            }
+            OS_ICONS_HIDDEN_BY_APP.store(!visible, Ordering::SeqCst);
+            Ok(visible)
         }
     }
 }

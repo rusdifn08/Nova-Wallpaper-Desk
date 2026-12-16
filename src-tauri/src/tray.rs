@@ -11,6 +11,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle_interactive = MenuItem::with_id(app, "toggle_interactive", "Toggle Interactive Wallpaper Mode", true, Some("Ctrl+Shift+W"))?;
     let toggle_palette = MenuItem::with_id(app, "toggle_palette", "Command Palette", true, Some("Ctrl+Shift+K"))?;
     let pause_wallpaper = MenuItem::with_id(app, "pause_wallpaper", "Pause / Resume Wallpaper", true, None::<&str>)?;
+    let restore_desktop_icons = MenuItem::with_id(app, "restore_desktop_icons", "Pulihkan Ikon Desktop Windows", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit NovaWalldesk", true, None::<&str>)?;
 
@@ -22,6 +23,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &toggle_overlay,
             &toggle_interactive,
             &pause_wallpaper,
+            &restore_desktop_icons,
             &sep,
             &quit,
         ],
@@ -85,7 +87,11 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                         }
                     }
                 }
+                "restore_desktop_icons" => {
+                    let _ = state.wallpaper_host.set_desktop_icons_visible(true);
+                }
                 "quit" => {
+                    let _ = state.wallpaper_host.set_desktop_icons_visible(true);
                     app.exit(0);
                 }
                 _ => {}

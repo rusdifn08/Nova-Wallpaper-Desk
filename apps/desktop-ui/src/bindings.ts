@@ -829,6 +829,22 @@ async launchAppShortcut(shortcutId: string) : Promise<Result<null, DomainError>>
     else return { status: "error", error: e  as any };
 }
 },
+async launchAppShortcutWithMode(shortcutId: string, asAdmin: boolean) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("launch_app_shortcut_with_mode", { shortcutId, asAdmin }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async openAppShortcutLocation(shortcutId: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_app_shortcut_location", { shortcutId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async toggleWindowsDesktopIcons() : Promise<Result<boolean, DomainError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("toggle_windows_desktop_icons") };
@@ -836,6 +852,25 @@ async toggleWindowsDesktopIcons() : Promise<Result<boolean, DomainError>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async getWindowsDesktopIconsVisible() : Promise<Result<boolean, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_windows_desktop_icons_visible") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setWindowsDesktopIconsVisible(visible: boolean) : Promise<Result<boolean, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_windows_desktop_icons_visible", { visible }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async resolveTodaySeasonalTheme(baseThemeId: string) : Promise<string> {
+    return await TAURI_INVOKE("resolve_today_seasonal_theme", { baseThemeId });
 },
 async openDashboardWithView(view: string) : Promise<Result<null, DomainError>> {
     try {
@@ -969,7 +1004,7 @@ export type UpsertStickerInput = { id: string | null; theme_id: string; sticker_
 export type UserPhoto = { id: string; content_sha256: string; original_filename: string; display_rel_path: string; thumb_rel_path: string; display_url: string; thumb_url: string; width_px: number; height_px: number; file_size_bytes: number; caption: string; created_at: number }
 export type UserProfile = { id: string; display_name: string; active_companion_id: string; focus_coins: number; total_xp: number; level: number; daily_focus_goal_minutes: number; daily_water_goal_ml: number; workday_start_hour: number; workday_end_hour: number; poster_quote?: string; poster_image_path?: string | null; icon_safe_zone?: string; icon_safe_margin_px?: number; animations_enabled?: boolean; onboarding_completed?: boolean; poster_quote_line_2?: string; show_greeting_pill?: boolean; last_auto_backup_at?: number | null; last_auto_backup_size_bytes?: number; created_at: number; updated_at: number }
 export type VisibilityMatrix = { wallpaper: LayerVisibility; overlay: LayerVisibility }
-export type WallpaperSettings = { layer_mode: string; monitor_mode: string; selected_monitor_id: string; theme_id: string; ui_palette: string; ui_skin_pack: string; pomodoro_gadget_skin?: string; accent_override_hex: string | null; preserve_layout_on_switch: boolean; time_override: string; weather_override: string; particle_density: number; parallax_enabled: boolean; parallax_intensity: number; widget_opacity: number; widget_blur: boolean; dim_during_focus: boolean }
+export type WallpaperSettings = { layer_mode: string; monitor_mode: string; selected_monitor_id: string; theme_id: string; ui_palette: string; ui_skin_pack: string; pomodoro_gadget_skin?: string; accent_override_hex: string | null; preserve_layout_on_switch: boolean; time_override: string; weather_override: string; particle_density: number; parallax_enabled: boolean; parallax_intensity: number; widget_opacity: number; widget_blur: boolean; dim_during_focus: boolean; auto_seasonal_enabled?: boolean; base_theme_id?: string; desktop_vault_hide_os_icons?: boolean; desktop_vault_dock_position?: string; desktop_vault_single_click?: boolean }
 export type WellnessReminderEvent = { reminder_type: string; title: string; message: string }
 export type WellnessSettings = { water_reminder_enabled: boolean; water_interval_minutes: number; eye_care_20_20_20: boolean; stretch_reminder_enabled: boolean; stretch_interval_minutes: number; bedtime_reminder_hour: number }
 export type WellnessSummary = { water_today_ml: number; water_goal_ml: number; eye_care_today: number; stretch_today: number; breathing_today_sec: number }

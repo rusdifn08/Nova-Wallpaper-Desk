@@ -6,6 +6,7 @@ pub mod ics;
 pub mod layout;
 pub mod parser;
 pub mod pomodoro;
+pub mod seasonal;
 
 pub use domain::*;
 pub use error::DomainError;

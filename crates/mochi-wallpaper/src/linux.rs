@@ -85,4 +85,12 @@ impl WallpaperHost for LinuxWallpaperHost {
     fn toggle_desktop_icons(&self) -> Result<bool, DomainError> {
         Ok(true)
     }
+
+    fn is_desktop_icons_visible(&self) -> Result<bool, DomainError> {
+        Ok(true)
+    }
+
+    fn set_desktop_icons_visible(&self, visible: bool) -> Result<bool, DomainError> {
+        Ok(visible)
+    }
 }

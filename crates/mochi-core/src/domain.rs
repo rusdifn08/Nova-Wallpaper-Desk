@@ -713,6 +713,24 @@ pub struct WallpaperSettings {
     pub widget_opacity: f64,       // 0.3 .. 1.0
     pub widget_blur: bool,
     pub dim_during_focus: bool,
+    #[serde(default = "default_true")]
+    pub auto_seasonal_enabled: bool,
+    #[serde(default = "default_base_theme")]
+    pub base_theme_id: String,
+    #[serde(default)]
+    pub desktop_vault_hide_os_icons: bool,
+    #[serde(default = "default_dock_pos")]
+    pub desktop_vault_dock_position: String, // 'bottom_left' | 'left_rail' | 'top_pill' | 'drawer_only'
+    #[serde(default = "default_true")]
+    pub desktop_vault_single_click: bool,
+}
+
+fn default_base_theme() -> String {
+    "dark_study_lamp".into()
+}
+
+fn default_dock_pos() -> String {
+    "bottom_left".into()
 }
 
 impl Default for WallpaperSettings {
@@ -721,7 +739,7 @@ impl Default for WallpaperSettings {
             layer_mode: "desktop_layer".into(),
             monitor_mode: "primary".into(),
             selected_monitor_id: "primary".into(),
-            theme_id: "mochi_cat_cafe".into(),
+            theme_id: "dark_study_lamp".into(),
             ui_palette: "auto".into(),
             ui_skin_pack: "auto".into(),
             pomodoro_gadget_skin: "auto".into(),
@@ -735,6 +753,11 @@ impl Default for WallpaperSettings {
             widget_opacity: 0.92,
             widget_blur: true,
             dim_during_focus: true,
+            auto_seasonal_enabled: true,
+            base_theme_id: "dark_study_lamp".into(),
+            desktop_vault_hide_os_icons: false,
+            desktop_vault_dock_position: "bottom_left".into(),
+            desktop_vault_single_click: true,
         }
     }
 }
@@ -904,18 +927,18 @@ impl Default for AnimalSettings {
     fn default() -> Self {
         Self {
             primary_companion: "mochi_cat".into(),
-            extra_companions: vec!["shiba_inu".into()],
-            roaming_cat: true,
-            waddling_ducklings: true,
-            hopping_shiba: true,
-            butterflies: true,
-            koi_fish: true,
-            blinking_owl: true,
-            fireflies: true,
+            extra_companions: Vec::new(),
+            roaming_cat: false,
+            waddling_ducklings: false,
+            hopping_shiba: false,
+            butterflies: false,
+            koi_fish: false,
+            blinking_owl: false,
+            fireflies: false,
             movement_speed: 1.0,
-            animal_density: 6,
+            animal_density: 1,
             react_to_cursor: true,
-            show_on_wallpaper: true,
+            show_on_wallpaper: false,
             show_on_overlay: true,
         }
     }
