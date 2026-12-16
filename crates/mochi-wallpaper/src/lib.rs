@@ -148,6 +148,7 @@ pub trait WallpaperHost: Send + Sync {
     fn toggle_desktop_icons(&self) -> Result<bool, DomainError>;
     fn is_desktop_icons_visible(&self) -> Result<bool, DomainError>;
     fn set_desktop_icons_visible(&self, visible: bool) -> Result<bool, DomainError>;
+    fn pin_wallpaper_to_bottom(&self, window: &tauri::WebviewWindow);
 }
 
 pub fn restore_desktop_icons_emergency() {

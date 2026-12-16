@@ -131,11 +131,19 @@ export const TearOffCalendarWidgetBody: React.FC = () => {
           <RedBinderClipSvg />
         </div>
       )}
-      {/* Month Header */}
-      <div className="flex items-center justify-between">
-        <span className="font-extrabold text-xs" style={{ fontFamily: 'var(--font-display)' }}>
-          {MONTHS_ID[month]} {year}
-        </span>
+      {/* Month Header — Editorial RetroDesk typography */}
+      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]/70">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            className="font-extrabold text-sm tracking-tight text-[var(--text-primary)] truncate"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            {MONTHS_ID[month]}
+          </span>
+          <span className="px-1.5 py-0.5 rounded-md bg-[var(--accent-primary)]/12 text-[var(--accent-primary)] text-[10px] font-extrabold tabular-nums">
+            {year}
+          </span>
+        </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -263,26 +271,27 @@ export const PosterQuoteCardBody: React.FC = () => {
         <img
           src={img}
           alt="Poster"
-          className="w-16 h-16 rounded-xl object-cover border border-[var(--border-subtle)] shrink-0"
+          className="w-16 h-16 rounded-xl object-cover border-2 border-white shadow-sm shrink-0"
         />
       ) : (
-        <div className="w-14 h-14 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] flex items-center justify-center text-2xl shrink-0">
+        <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[var(--accent-primary)]/15 to-[var(--surface-interactive)] border border-[var(--border-subtle)] flex items-center justify-center text-2xl shadow-inner shrink-0">
           🌼
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] uppercase tracking-wider font-bold text-[var(--accent-primary)] flex items-center gap-1">
-          <Sparkles className="w-3 h-3" /> {profile?.display_name || 'Nova Friend'}
+        <div className="text-[10px] uppercase tracking-widest font-bold text-[var(--accent-primary)] flex items-center gap-1">
+          <Sparkles className="w-3 h-3 shrink-0" />
+          <span className="truncate">{profile?.display_name || 'Nova Friend'}</span>
         </div>
         <div
-          className="text-sm font-extrabold italic leading-snug mt-0.5 line-clamp-1"
+          className="text-sm font-extrabold italic leading-snug mt-0.5 line-clamp-1 text-[var(--text-primary)]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {line1}
         </div>
         {line2 && (
           <div
-            className="text-xs font-medium text-[var(--text-secondary)] leading-tight line-clamp-1"
+            className="text-xs font-medium text-[var(--text-secondary)] leading-tight line-clamp-1 mt-0.5"
             style={{ fontFamily: 'var(--font-handwriting, var(--font-sans))' }}
           >
             {line2}

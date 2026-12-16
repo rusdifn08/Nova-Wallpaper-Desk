@@ -717,8 +717,10 @@ pub struct WallpaperSettings {
     pub auto_seasonal_enabled: bool,
     #[serde(default = "default_base_theme")]
     pub base_theme_id: String,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub desktop_vault_hide_os_icons: bool,
+    #[serde(default)]
+    pub desktop_icons_preference_set: bool,
     #[serde(default = "default_dock_pos")]
     pub desktop_vault_dock_position: String, // 'bottom_left' | 'left_rail' | 'top_pill' | 'drawer_only'
     #[serde(default = "default_true")]
@@ -755,7 +757,8 @@ impl Default for WallpaperSettings {
             dim_during_focus: true,
             auto_seasonal_enabled: true,
             base_theme_id: "dark_study_lamp".into(),
-            desktop_vault_hide_os_icons: false,
+            desktop_vault_hide_os_icons: true,
+            desktop_icons_preference_set: false,
             desktop_vault_dock_position: "bottom_left".into(),
             desktop_vault_single_click: true,
         }
@@ -921,6 +924,8 @@ pub struct AnimalSettings {
     pub react_to_cursor: bool,
     pub show_on_wallpaper: bool,
     pub show_on_overlay: bool,
+    #[serde(default)]
+    pub show_extra_ambient_animals: bool,
 }
 
 impl Default for AnimalSettings {
@@ -940,6 +945,7 @@ impl Default for AnimalSettings {
             react_to_cursor: true,
             show_on_wallpaper: false,
             show_on_overlay: true,
+            show_extra_ambient_animals: false,
         }
     }
 }

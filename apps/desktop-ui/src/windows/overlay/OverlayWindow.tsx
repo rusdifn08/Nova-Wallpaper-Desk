@@ -142,7 +142,7 @@ export const OverlayWindow: React.FC = () => {
   return (
     <div ref={rootRef} className="relative w-full h-full bg-transparent overflow-hidden pointer-events-none">
       {/* Extra ambient animals rendered ONLY if user explicitly enabled optional critters */}
-      {settings.animals.extra_companions.length > 0 && (
+      {settings.animals.show_extra_ambient_animals && (
         <RoamingAnimalsLayer
           animals={settings.animals}
           surface="overlay"

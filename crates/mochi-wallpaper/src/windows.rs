@@ -6,7 +6,7 @@ use mochi_core::{DesktopPointerEvent, DomainError, MonitorInfo, WorkAreaBounds, 
 use parking_lot::Mutex;
 use tauri::Manager;
 use tauri_specta::Event;
-use tracing::{info, warn};
+use tracing::info;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
     GetLastError, BOOL, ERROR_ALREADY_EXISTS, HWND, LPARAM, POINT, RECT, WPARAM,
@@ -18,13 +18,12 @@ use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetParent,
-    GetSystemMetrics, GetWindowLongW, IsWindowVisible, SendMessageTimeoutW, SendMessageW,
-    SetForegroundWindow, SetParent, SetWindowLongW, SetWindowPos, ShowWindow, WindowFromPoint,
-    GWL_EXSTYLE, GWL_STYLE, HWND_BOTTOM, SMTO_NORMAL, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE,
-    SW_SHOWNOACTIVATE, WM_COMMAND, WS_BORDER, WS_CAPTION, WS_CHILD, WS_DLGFRAME, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU,
-    WS_THICKFRAME, WS_VISIBLE,
+    GetWindowLongW, IsWindowVisible, SendMessageW, SetForegroundWindow, SetParent,
+    SetWindowLongW, SetWindowPos, ShowWindow, WindowFromPoint, GWL_EXSTYLE, GWL_STYLE,
+    HWND_BOTTOM, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SW_RESTORE, SW_SHOWNOACTIVATE, WM_COMMAND, WS_BORDER, WS_CAPTION, WS_CHILD, WS_DLGFRAME,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
+    WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE,
 };
 
 static OS_ICONS_HIDDEN_BY_APP: AtomicBool = AtomicBool::new(false);
@@ -192,60 +191,6 @@ unsafe extern "system" fn enum_windows_for_workerw(hwnd: HWND, lparam: LPARAM) -
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-enum AttachmentTarget {
-    WorkerW(HWND),
-    ProgmanChild(HWND, Option<HWND>), // (progman, shelldll_def_view)
-}
-
-/// Multi-probe discovery supporting Windows 10, Windows 11 22H2/23H2, and Windows 11 24H2/25H2/26H2 Raised Desktop.
-unsafe fn find_desktop_target() -> Option<AttachmentTarget> {
-    unsafe {
-        let progman = FindWindowW(w!("Progman"), PCWSTR::null()).ok()?;
-        if progman.0.is_null() {
-            return None;
-        }
-
-        let mut result: usize = 0;
-        let _ = SendMessageTimeoutW(
-            progman,
-            0x052C,
-            WPARAM(0x0D),
-            LPARAM(0x1),
-            SMTO_NORMAL,
-            1000,
-            Some(&mut result),
-        );
-
-        let mut ctx = WorkerSearchCtx {
-            shelldll_parent: None,
-            sibling_workerw: None,
-        };
-        let _ = EnumWindows(
-            Some(enum_windows_for_workerw),
-            LPARAM(&mut ctx as *mut _ as isize),
-        );
-
-        // Probe 1: Classic sibling WorkerW behind SHELLDLL_DEF_VIEW parent
-        if let Some(workerw) = ctx.sibling_workerw {
-            return Some(AttachmentTarget::WorkerW(workerw));
-        }
-
-        // Probe 2: Windows 11 24H2/25H2/26H2 Raised Desktop — child WorkerW inside Progman
-        if let Ok(child_worker) = FindWindowExW(progman, None, w!("WorkerW"), PCWSTR::null()) {
-            if !child_worker.0.is_null() {
-                return Some(AttachmentTarget::WorkerW(child_worker));
-            }
-        }
-
-        // Probe 3: Direct child of Progman positioned below SHELLDLL_DEF_VIEW
-        let shell_child = FindWindowExW(progman, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null())
-            .ok()
-            .filter(|h| !h.0.is_null());
-        Some(AttachmentTarget::ProgmanChild(progman, shell_child))
-    }
-}
-
 unsafe fn is_cursor_over_desktop(pt: POINT) -> bool {
     unsafe {
         let hwnd = WindowFromPoint(pt);
@@ -408,92 +353,45 @@ impl WallpaperHost for WindowsWallpaperHost {
                 | (WS_MINIMIZEBOX.0 as i32)
                 | (WS_MAXIMIZEBOX.0 as i32);
 
-            if mode == WallpaperAttachMode::BottomWindow {
-                let _ = SetParent(hwnd, None);
-                let clean_style = (current_style & !strip_chrome & !(WS_CHILD.0 as i32))
-                    | (WS_POPUP.0 as i32)
-                    | (WS_VISIBLE.0 as i32);
-                SetWindowLongW(hwnd, GWL_STYLE, clean_style);
-                let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-                SetWindowLongW(
-                    hwnd,
-                    GWL_EXSTYLE,
-                    (ex | (WS_EX_TOOLWINDOW.0 as i32) | (WS_EX_NOACTIVATE.0 as i32))
-                        & !(WS_EX_TRANSPARENT.0 as i32),
-                );
-                let _ = SetWindowPos(
-                    hwnd,
-                    HWND_BOTTOM,
-                    monitor.x,
-                    monitor.y,
-                    monitor.width as i32,
-                    monitor.height as i32,
-                    SWP_NOACTIVATE | SWP_FRAMECHANGED,
-                );
-                return Ok("bottom_window".into());
-            }
-
-            // DesktopLayer mode (Multi-probe WorkerW / Progman with graceful BottomWindow fallback)
-            if let Some(target) = find_desktop_target() {
-                let virt_x = GetSystemMetrics(SM_XVIRTUALSCREEN);
-                let virt_y = GetSystemMetrics(SM_YVIRTUALSCREEN);
-
-                let child_style = (current_style & !(WS_POPUP.0 as i32) & !strip_chrome)
-                    | (WS_CHILD.0 as i32)
-                    | (WS_VISIBLE.0 as i32);
-                SetWindowLongW(hwnd, GWL_STYLE, child_style);
-
-                let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-                SetWindowLongW(
-                    hwnd,
-                    GWL_EXSTYLE,
-                    ex | (WS_EX_TOOLWINDOW.0 as i32) | (WS_EX_NOACTIVATE.0 as i32),
-                );
-
-                let (parent_hwnd, label) = match target {
-                    AttachmentTarget::WorkerW(w) => (w, "workerw"),
-                    AttachmentTarget::ProgmanChild(p, _) => (p, "progman_raised"),
-                };
-
-                let prev_parent = SetParent(hwnd, parent_hwnd);
-                if prev_parent.is_ok() {
-                    let local_x = monitor.x - virt_x;
-                    let local_y = monitor.y - virt_y;
-                    let z_after = match target {
-                        AttachmentTarget::ProgmanChild(_, Some(shell_view)) => shell_view,
-                        _ => HWND_BOTTOM,
-                    };
-                    let _ = SetWindowPos(
-                        hwnd,
-                        z_after,
-                        local_x,
-                        local_y,
-                        monitor.width as i32,
-                        monitor.height as i32,
-                        SWP_NOACTIVATE | SWP_FRAMECHANGED,
-                    );
-                    let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-                    info!(mode = label, x = local_x, y = local_y, "Wallpaper attached to desktop layer");
-                    return Ok(label.into());
-                } else {
-                    warn!("SetParent failed; falling back to BottomMost window mode");
-                }
-            }
-
-            // Graceful fallback to BottomMost
+            let (wx, wy, ww, wh) = get_work_area_for_monitor(monitor);
             let _ = SetParent(hwnd, None);
+            let clean_style = (current_style & !strip_chrome & !(WS_CHILD.0 as i32))
+                | (WS_POPUP.0 as i32)
+                | (WS_VISIBLE.0 as i32);
+            SetWindowLongW(hwnd, GWL_STYLE, clean_style);
+
+            // Interactive bottom-most desktop canvas:
+            // Remove WS_EX_NOACTIVATE and WS_EX_TRANSPARENT so clicks, drag/resize,
+            // checkboxes, and keyboard <input> typing work natively on desktop cards!
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            SetWindowLongW(
+                hwnd,
+                GWL_EXSTYLE,
+                (ex | (WS_EX_TOOLWINDOW.0 as i32))
+                    & !(WS_EX_NOACTIVATE.0 as i32)
+                    & !(WS_EX_TRANSPARENT.0 as i32),
+            );
+            let _ = window.set_skip_taskbar(true);
+            let _ = window.set_ignore_cursor_events(false);
             let _ = SetWindowPos(
                 hwnd,
                 HWND_BOTTOM,
-                monitor.x,
-                monitor.y,
-                monitor.width as i32,
-                monitor.height as i32,
+                wx,
+                wy,
+                ww.max(320),
+                wh.max(240),
                 SWP_NOACTIVATE | SWP_FRAMECHANGED,
             );
-        }
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
 
-        Ok("bottom_fallback".into())
+            let label = if mode == WallpaperAttachMode::BottomWindow {
+                "bottom_window"
+            } else {
+                "interactive_bottom_desktop"
+            };
+            info!(mode = label, x = wx, y = wy, w = ww, h = wh, "Wallpaper attached in interactive bottom-most desktop mode");
+            return Ok(label.into());
+        }
     }
 
     fn detach_wallpaper(&self, window: &tauri::WebviewWindow) -> Result<(), DomainError> {
@@ -770,6 +668,23 @@ impl WallpaperHost for WindowsWallpaperHost {
             }
             OS_ICONS_HIDDEN_BY_APP.store(!visible, Ordering::SeqCst);
             Ok(visible)
+        }
+    }
+
+    fn pin_wallpaper_to_bottom(&self, window: &tauri::WebviewWindow) {
+        if let Ok(raw_hwnd) = window.hwnd() {
+            let hwnd = HWND(raw_hwnd.0);
+            unsafe {
+                let _ = SetWindowPos(
+                    hwnd,
+                    HWND_BOTTOM,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
         }
     }
 }

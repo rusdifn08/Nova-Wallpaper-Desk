@@ -9,7 +9,7 @@ import {
   applySkinToDocument,
   computeSafeBoundsJs,
 } from '../../design-system/applySkin';
-import { autoHealLayoutV4, detectLegacyOverlaps } from '../../layout/NovaBentoLayoutEngine';
+import { autoHealLayoutV4, autoHealNotesV4, detectLegacyOverlaps } from '../../layout/NovaBentoLayoutEngine';
 import { useMochiStore } from '../../store/useMochiStore';
 import { CraftMaterialOverlays } from '../../themes/materials/CraftMaterialOverlays';
 import { RoomBackdropLayer } from '../../themes/RoomBackdropLayer';
@@ -66,15 +66,35 @@ export const WallpaperWindow: React.FC = () => {
     applySkinToDocument(themeDef, settings, profile?.animations_enabled !== false);
   }, [themeDef, settings, profile?.animations_enabled]);
 
-  // Auto-heal overlapping cards & duplicate Pomodoro timers cleanly into Zero-Overlap v4 Bento
+  // Auto-heal overlapping cards, out-of-bounds DPI widgets & legacy overlapping notes cleanly
   useEffect(() => {
     if (!ready || !settings || autoTidiedRef.current || widgets.length === 0) return;
-    if (detectLegacyOverlaps(widgets)) {
-      autoTidiedRef.current = true;
-      void autoHealLayoutV4(themeDef, widgets, workArea).then(() => refreshBootstrap());
-    } else {
-      autoTidiedRef.current = true;
-    }
+    autoTidiedRef.current = true;
+    void (async () => {
+      let changed = false;
+      if (detectLegacyOverlaps(widgets)) {
+        await autoHealLayoutV4(themeDef, widgets, workArea);
+        changed = true;
+      }
+      if (await autoHealNotesV4(notes)) {
+        changed = true;
+      }
+      if (changed) {
+        await refreshBootstrap();
+      }
+    })();
+  }, [ready, settings, widgets, notes, themeDef, workArea, refreshBootstrap]);
+
+  // Keep layout cleanly fitted if OS DPI or window size updates
+  useEffect(() => {
+    const onResize = () => {
+      if (!ready || !settings || widgets.length === 0) return;
+      if (detectLegacyOverlaps(widgets)) {
+        void autoHealLayoutV4(themeDef, widgets, workArea).then(() => refreshBootstrap());
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
   }, [ready, settings, widgets, themeDef, workArea, refreshBootstrap]);
 
   // Keyboard shortcuts: Ctrl+J opens Journal in foreground Dashboard, Esc exits Edit Layout / Interactive Mode
@@ -197,16 +217,16 @@ export const WallpaperWindow: React.FC = () => {
     profile?.icon_safe_zone ?? 'left',
     profile?.icon_safe_margin_px ?? 116,
   );
-  const vpW = Math.max(640, window.innerWidth || workArea?.width || 1280);
-  const vpH = Math.max(480, window.innerHeight || workArea?.height || 720);
+  const vpW = Math.max(640, window.innerWidth || 1280);
+  const vpH = Math.max(480, window.innerHeight || 720);
   const activeWidgets = widgets
     .filter((w) => w.is_visible && isWidgetVisibleByMatrix(w.widget_type))
     .map((w) => ({
       ...w,
-      pos_x: Math.max(8, Math.min(w.pos_x, Math.max(8, vpW - 64))),
-      pos_y: Math.max(8, Math.min(w.pos_y, Math.max(8, vpH - 48))),
+      pos_x: Math.max(8, Math.min(w.pos_x, Math.max(8, vpW - w.width - 8))),
+      pos_y: Math.max(8, Math.min(w.pos_y, Math.max(8, vpH - w.height - 54))),
     }));
-  const pinnedNotes = vis.sticky_notes ? notes.filter((n) => n.is_pinned_to_wallpaper).slice(0, 2) : [];
+  const pinnedNotes = vis.sticky_notes ? notes.filter((n) => n.is_pinned_to_wallpaper).slice(0, 1) : [];
   const dimmedForFocus = settings.wallpaper.dim_during_focus && Boolean(pomodoro?.is_running && !pomodoro.is_paused);
 
   const handleUpdateWidget = (updated: WidgetInstance) => {
@@ -333,8 +353,8 @@ export const WallpaperWindow: React.FC = () => {
         />
       )}
 
-      {/* Optional Ambient Animals Layer (only when explicitly enabled by user) */}
-      {settings.animals.extra_companions.length > 0 && (
+      {/* Optional Ambient Animals Layer (strictly off by default for Pro Studio cleanliness) */}
+      {settings.animals.show_extra_ambient_animals && (
         <RoamingAnimalsLayer
           animals={settings.animals}
           surface="wallpaper"

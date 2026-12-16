@@ -1,4 +1,4 @@
-import { commands, type WidgetInstance, type WorkAreaBounds } from '../bindings';
+import { commands, type Note, type WidgetInstance, type WorkAreaBounds } from '../bindings';
 import type { ThemeDef } from '../themes/themeCatalog';
 
 export interface GridRect {
@@ -110,9 +110,12 @@ export function resolveNonOverlappingRect(
 }
 
 /**
- * Returns true if any two visible desktop widgets intersect (violating zero-overlap).
+ * Returns true if any visible desktop widget intersects another OR extends past
+ * the CSS logical viewport bounds (e.g. DPI-scaled screen mismatch).
  */
 export function detectLegacyOverlaps(widgets: WidgetInstance[]): boolean {
+  const vpW = Math.max(640, window.innerWidth || 1280);
+  const vpH = Math.max(480, window.innerHeight || 720);
   const visible = widgets.filter((w) => w.is_visible);
   // Dual Pomodoro violation
   const hasDualPomo =
@@ -127,6 +130,9 @@ export function detectLegacyOverlaps(widgets: WidgetInstance[]): boolean {
       w: visible[i].width,
       h: visible[i].height,
     };
+    if (a.x + a.w > vpW - 6 || a.y + a.h > vpH - 48) {
+      return true;
+    }
     for (let j = i + 1; j < visible.length; j++) {
       const b: GridRect = {
         x: visible[j].pos_x,
@@ -150,30 +156,30 @@ export interface CuratedSlotDef {
 }
 
 /**
- * Computes curated zero-overlap slots flanking the Protected Center Architectural Art Zone,
- * leaving >=38% open space in the center and 68px along the bottom for the Desk Ledge,
- * App Folder Portal Dock, and Pro Pixel Pet.
+ * Computes curated zero-overlap slots using CSS logical pixels (`window.innerWidth/Height`)
+ * so DPI-scaled monitors (e.g. 125%/150% scaling on 1920x1080 -> 1280x720) keep
+ * all columns strictly on screen with >=38% clear center art space.
  */
 export function buildCuratedV4Slots(
   themeDef: ThemeDef,
-  workArea: WorkAreaBounds | null,
+  _workArea: WorkAreaBounds | null,
 ): CuratedSlotDef[] {
-  const vpW = Math.max(960, workArea?.width ?? window.innerWidth ?? 1280);
-  const vpH = Math.max(600, workArea?.height ?? window.innerHeight ?? 720);
+  const vpW = Math.max(800, window.innerWidth || 1280);
+  const vpH = Math.max(540, window.innerHeight || 720);
 
-  const leftMargin = 24;
-  const rightMargin = 24;
-  const topY = 56;
-  const deskReserve = 96; // Reserve bottom Desk Ledge + Folder Portal Dock + Pet
-  const availH = Math.max(420, vpH - topY - deskReserve);
-  const sideW = Math.max(244, Math.min(296, Math.round(vpW * 0.22)));
+  const leftMargin = 20;
+  const rightMargin = 20;
+  const topY = 54;
+  const deskReserve = 94; // Reserve bottom Desk Ledge + Folder Portal Dock + Pro Pet
+  const availH = Math.max(380, vpH - topY - deskReserve);
+  const sideW = Math.max(248, Math.min(300, Math.round(vpW * 0.22)));
   const rightX = vpW - rightMargin - sideW;
 
-  const calH = Math.round(availH * 0.62);
-  const progH = Math.max(132, availH - calH - DEFAULT_GUTTER_PX);
+  const calH = Math.round(availH * 0.61);
+  const progH = Math.max(128, availH - calH - DEFAULT_GUTTER_PX);
 
   const todoH = Math.round(availH * 0.50);
-  const pomoH = Math.max(184, availH - todoH - DEFAULT_GUTTER_PX);
+  const pomoH = Math.max(172, availH - todoH - DEFAULT_GUTTER_PX);
 
   const slots: CuratedSlotDef[] = [
     {
@@ -202,17 +208,73 @@ export function buildCuratedV4Slots(
     },
   ];
 
-  // Optional Poster Quote inside left-center upper flank only when screen width >= 1360
-  if (themeDef.hasPoster && vpW >= 1360) {
+  // Optional Poster Quote only on >=1440px logical wide screens
+  if (themeDef.hasPoster && vpW >= 1440) {
     slots.push({
       slotCode: 'SLOT_F',
       widgetType: 'poster_quote',
       label: 'Poster Kutipan',
-      rect: { x: leftMargin + sideW + 24, y: topY, w: 230, h: 168 },
+      rect: { x: leftMargin + sideW + 24, y: topY, w: 230, h: 160 },
     });
   }
 
   return slots;
+}
+
+/**
+ * Unpins legacy overlapping tutorial sticky notes ("Welcome to MochiDesk") and moves
+ * remaining pinned notes cleanly into bottom-center SLOT_C clear of all Bento columns.
+ */
+export async function autoHealNotesV4(notes: Note[]): Promise<boolean> {
+  const pinned = notes.filter((n) => n.is_pinned_to_wallpaper);
+  if (pinned.length === 0) return false;
+
+  const vpW = Math.max(800, window.innerWidth || 1280);
+  const vpH = Math.max(540, window.innerHeight || 720);
+  const slotCX = Math.max(300, Math.round(vpW * 0.37));
+  const slotCY = Math.max(220, Math.round(vpH - 94 - 156));
+
+  let changed = false;
+  let kept = 0;
+  for (const n of pinned) {
+    const isLegacyWelcome = n.title.toLowerCase().includes('welcome to mochidesk');
+    const isLegacyOverlapping = n.pos_x < 290 || n.pos_x + n.width > vpW - 290;
+    if (isLegacyWelcome || kept >= 1) {
+      await commands.upsertNote({
+        id: n.id,
+        title: n.title,
+        content_md: n.content_md,
+        note_type: n.note_type,
+        paper_style: n.paper_style,
+        is_pinned: false,
+        pos_x: n.pos_x,
+        pos_y: n.pos_y,
+        width: n.width,
+        height: n.height,
+        rotation_deg: n.rotation_deg,
+      });
+      changed = true;
+    } else {
+      kept += 1;
+      if (isLegacyOverlapping || n.pos_y + n.height > vpH - 80) {
+        await commands.upsertNote({
+          id: n.id,
+          title: n.title,
+          content_md: n.content_md,
+          note_type: n.note_type,
+          paper_style: n.paper_style,
+          is_pinned: true,
+          pos_x: slotCX,
+          pos_y: slotCY,
+          width: 244,
+          height: 148,
+          rotation_deg: -1.0,
+        });
+        changed = true;
+      }
+    }
+  }
+  return changed;
 }
 
 /**

@@ -464,6 +464,7 @@ pub async fn set_windows_desktop_icons_visible(
     let next = state.wallpaper_host.set_desktop_icons_visible(visible)?;
     let mut cfg = state.settings.read().clone();
     cfg.wallpaper.desktop_vault_hide_os_icons = !next;
+    cfg.wallpaper.desktop_icons_preference_set = true;
     *state.settings.write() = cfg.clone();
     let _ = mochi_db::repos::save_settings(&state.db.pool, &cfg).await;
     let _ = mochi_core::SettingsUpdatedEvent { settings: cfg }.emit(&app);

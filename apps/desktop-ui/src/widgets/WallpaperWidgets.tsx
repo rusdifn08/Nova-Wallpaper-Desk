@@ -197,8 +197,10 @@ export const QuickTodoWidgetBody: React.FC = () => {
   const themeDef = getThemeDef(settings?.wallpaper.theme_id ?? 'mochi_cat_cafe');
   const [quickInput, setQuickInput] = useState('');
   const [popId, setPopId] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
 
-  const visibleTasks = tasks.filter((t) => t.status !== 'done').slice(0, 5);
+  const activeTasks = tasks.filter((t) => t.status !== 'done').slice(0, 5);
+  const doneTasks = tasks.filter((t) => t.status === 'done').slice(0, 3);
   const doneCount = tasks.filter((t) => t.status === 'done').length;
 
   const submitQuick = async (e: React.FormEvent) => {
@@ -214,58 +216,75 @@ export const QuickTodoWidgetBody: React.FC = () => {
     setTimeout(() => setPopId(null), 500);
   };
 
+  const handleDelete = async (id: string) => {
+    await commands.deleteTask(id);
+  };
+
   return (
     <div
       className={`relative flex flex-col gap-2 h-full ${
-        themeDef.hasBinderClip ? 'nova-lined-paper rounded-lg px-1' : ''
+        themeDef.hasBinderClip ? 'nova-lined-paper rounded-lg px-1.5 pt-1' : ''
       }`}
     >
       {themeDef.hasBinderClip && (
-        <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-20">
+        <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
           <RedBinderClipSvg />
         </div>
       )}
-      {tasks.length > 0 && (
-        <div className="text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums">
-          {doneCount} dari {tasks.length} selesai
-        </div>
-      )}
+
+      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]/70">
+        <span className="text-[11px] font-bold tracking-tight text-[var(--text-secondary)] tabular-nums">
+          {doneCount}/{tasks.length} selesai
+        </span>
+        {doneTasks.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowDone((v) => !v)}
+            className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--surface-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+          >
+            {showDone ? 'Tutup riwayat' : `Selesai (${doneCount})`}
+          </button>
+        )}
+      </div>
+
       <form onSubmit={submitQuick} className="flex items-center gap-1.5">
         <input
           value={quickInput}
           onChange={(e) => setQuickInput(e.target.value)}
-          placeholder="Add task (!high tomorrow ~2p)..."
-          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-xs outline-none placeholder:text-[var(--text-muted)]"
+          placeholder="+ Tambah tugas..."
+          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)] placeholder:text-[var(--text-muted)] transition-colors"
         />
         <button
           type="submit"
-          className="p-1.5 rounded-xl bg-[var(--accent-primary)] text-white active:scale-95 cursor-pointer"
+          aria-label="Tambah tugas"
+          className="p-1.5 rounded-lg bg-[var(--accent-primary)] text-white hover:opacity-90 active:scale-95 transition-all cursor-pointer shadow-sm"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
       </form>
 
-      <div className="flex-1 overflow-y-auto mochi-scroll flex flex-col gap-1.5">
-        {visibleTasks.length === 0 ? (
-          <div className="text-xs text-[var(--text-muted)] py-4 text-center">All quests clear! ✨</div>
+      <div className="flex-1 overflow-y-auto mochi-scroll flex flex-col gap-1">
+        {activeTasks.length === 0 ? (
+          <div className="text-xs text-[var(--text-muted)] py-4 text-center">Semua tugas beres! ✨</div>
         ) : (
-          visibleTasks.map((t) => (
+          activeTasks.map((t) => (
             <div
               key={t.id}
-              className={`flex items-center gap-2 px-2 py-1.5 rounded-xl bg-[var(--surface-interactive)]/60 hover:bg-[var(--surface-interactive)] transition-all ${
+              className={`group flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[var(--surface-interactive)]/55 hover:bg-[var(--surface-interactive)] transition-all ${
                 popId === t.id ? 'scale-95 opacity-60 line-through' : ''
               }`}
             >
               <button
                 type="button"
                 onClick={() => handleComplete(t.id)}
-                className="w-6 h-6 shrink-0 flex items-center justify-center text-[var(--accent-primary)] hover:scale-110 active:scale-90 transition-transform cursor-pointer"
+                title="Selesaikan tugas"
+                className="w-5 h-5 shrink-0 flex items-center justify-center text-[var(--accent-primary)] hover:scale-110 active:scale-90 transition-transform cursor-pointer"
               >
-                <Circle className="w-4 h-4" />
+                {popId === t.id ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
               </button>
-              <span className="text-xs flex-1 truncate">{t.title}</span>
+              <span className="text-xs font-medium flex-1 truncate text-[var(--text-primary)]">{t.title}</span>
               <span
-                className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                className="text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums"
                 style={{
                   background: t.priority <= 2 ? 'var(--accent-primary)' : 'var(--surface-widget)',
                   color: t.priority <= 2 ? '#fff' : 'var(--text-secondary)',
@@ -273,8 +292,35 @@ export const QuickTodoWidgetBody: React.FC = () => {
               >
                 P{t.priority}
               </span>
+              <button
+                type="button"
+                onClick={() => handleDelete(t.id)}
+                title="Hapus tugas"
+                className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--status-danger)] transition-all cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
             </div>
           ))
+        )}
+
+        {showDone && doneTasks.length > 0 && (
+          <div className="mt-1 pt-1.5 border-t border-dashed border-[var(--border-subtle)] flex flex-col gap-1">
+            {doneTasks.map((t) => (
+              <div key={t.id} className="group flex items-center gap-2 px-2 py-1 rounded-lg opacity-65">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[var(--status-success)]" />
+                <span className="text-[11px] flex-1 truncate line-through text-[var(--text-muted)]">{t.title}</span>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(t.id)}
+                  title="Hapus tugas"
+                  className="opacity-0 group-hover:opacity-100 p-0.5 text-[var(--text-muted)] hover:text-[var(--status-danger)] cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

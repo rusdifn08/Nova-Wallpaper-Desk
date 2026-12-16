@@ -93,4 +93,6 @@ impl WallpaperHost for LinuxWallpaperHost {
     fn set_desktop_icons_visible(&self, visible: bool) -> Result<bool, DomainError> {
         Ok(visible)
     }
+
+    fn pin_wallpaper_to_bottom(&self, _window: &tauri::WebviewWindow) {}
 }

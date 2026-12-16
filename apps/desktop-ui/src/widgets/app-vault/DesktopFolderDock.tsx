@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { commands } from '../../bindings';
 import { useMochiStore } from '../../store/useMochiStore';
@@ -8,9 +8,13 @@ import { FolderPopoverPanel } from './FolderPopoverPanel';
 export const DesktopFolderDock: React.FC = () => {
   const { appFolders, appShortcuts, settings, refreshBootstrap } = useMochiStore();
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
-  const [osIconsHidden, setOsIconsHidden] = useState<boolean>(
-    Boolean(settings?.wallpaper.desktop_vault_hide_os_icons),
-  );
+  const [osIconsHidden, setOsIconsHidden] = useState<boolean>(true);
+
+  useEffect(() => {
+    void commands.getWindowsDesktopIconsVisible().then((res) => {
+      if (res.status === 'ok') setOsIconsHidden(!res.data);
+    });
+  }, [settings?.wallpaper.desktop_vault_hide_os_icons]);
 
   const dockPos = settings?.wallpaper.desktop_vault_dock_position ?? 'bottom_left';
   const singleClick = settings?.wallpaper.desktop_vault_single_click ?? true;

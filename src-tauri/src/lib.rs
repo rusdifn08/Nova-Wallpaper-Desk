@@ -285,11 +285,20 @@ pub fn run() {
         .manage(app_state)
         .invoke_handler(invoke_handler)
         .on_window_event(|window, event| {
+            let label = window.label();
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let label = window.label();
                 if label == "dashboard" || label == "command-palette" {
                     api.prevent_close();
                     let _ = window.hide();
+                }
+            } else if let WindowEvent::Focused(true) = event {
+                if label == "wallpaper-primary" {
+                    let state = window.app_handle().state::<AppState>();
+                    if !state.hitboxes.is_wallpaper_interactive() {
+                        if let Some(wp) = window.app_handle().get_webview_window("wallpaper-primary") {
+                            state.wallpaper_host.pin_wallpaper_to_bottom(&wp);
+                        }
+                    }
                 }
             }
         })
@@ -335,6 +344,18 @@ pub fn run() {
 
             if let Err(e) = wallpaper_host.start_input_router(handle.clone(), Arc::clone(&hitboxes)) {
                 warn!("Input router error: {e}");
+            }
+
+            // Apply Clean Desktop Mode automatically (safely restored on Exit/Panic/Tray)
+            let should_hide_os_icons = {
+                let mut cfg = settings_lock.write();
+                if !cfg.wallpaper.desktop_icons_preference_set {
+                    cfg.wallpaper.desktop_vault_hide_os_icons = true;
+                }
+                cfg.wallpaper.desktop_vault_hide_os_icons
+            };
+            if should_hide_os_icons {
+                let _ = wallpaper_host.set_desktop_icons_visible(false);
             }
 
             // Start desktop app shortcut scan & native icon extraction immediately at process startup
