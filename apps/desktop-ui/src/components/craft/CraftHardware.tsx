@@ -66,15 +66,18 @@ export const StarPushPinSvg: React.FC<{ color?: string; className?: string }> = 
 
 export const TranslucentTapeHandle: React.FC<{
   onMouseDown?: (e: React.MouseEvent) => void;
+  onPointerDown?: (e: React.PointerEvent) => void;
   title?: string;
   className?: string;
 }> = ({
   onMouseDown,
+  onPointerDown,
   title = 'halo! geser aku dari selotipnya',
   className = '',
 }) => (
   <div
     onMouseDown={onMouseDown}
+    onPointerDown={onPointerDown}
     title={title}
     className={`nova-tape-handle w-24 h-4 mx-auto rounded-xs cursor-grab active:cursor-grabbing flex items-center justify-center ${className}`}
   >

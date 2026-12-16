@@ -499,6 +499,8 @@ export const NotesScratchpadSection: React.FC = () => {
       is_pinned: true,
       pos_x: 120 + (notes.length % 4) * 40,
       pos_y: 180 + (notes.length % 3) * 40,
+      width: null,
+      height: null,
       rotation_deg: notes.length % 2 === 0 ? -1.4 : 1.4,
     });
     setTitle('');
@@ -577,6 +579,8 @@ export const NotesScratchpadSection: React.FC = () => {
                       is_pinned: !n.is_pinned_to_wallpaper,
                       pos_x: n.pos_x,
                       pos_y: n.pos_y,
+                      width: n.width,
+                      height: n.height,
                       rotation_deg: n.rotation_deg,
                     })
                   }

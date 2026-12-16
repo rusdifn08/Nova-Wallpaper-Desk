@@ -12,7 +12,7 @@ use mochi_core::{
     ThemeManifest, UpdateTaskInput, UserProfile, WellnessSummary, WidgetInstance,
     WorkspaceDataChangedEvent, WorkspaceProfile,
 };
-use mochi_db::{repos, repos_v2, repos_v3, vault, MochiDb};
+use mochi_db::{repos, repos_apps, repos_v2, repos_v3, vault, MochiDb};
 use mochi_wallpaper::{OverlayClickMode, WallpaperAttachMode};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
@@ -27,7 +27,10 @@ use crate::tray::{show_dashboard, toggle_command_palette};
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_bootstrap_state(state: State<'_, AppState>) -> Result<BootstrapPayload, DomainError> {
+pub async fn get_bootstrap_state(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<BootstrapPayload, DomainError> {
     let profile = repos::get_profile(&state.db.pool).await?;
     let inventory = repos::list_inventory(&state.db.pool).await?;
     let achievements = repos::list_achievements(&state.db.pool).await?;
@@ -66,6 +69,21 @@ pub async fn get_bootstrap_state(state: State<'_, AppState>) -> Result<Bootstrap
     let auto_backup_status =
         repos_v3::get_auto_backup_status(&MochiDb::default_data_dir(), &state.db.pool).await?;
 
+    // v4.0 App Manager & Genre Folders (populate cached icon URLs + extract missing icons non-blocking)
+    let data_dir = MochiDb::default_data_dir();
+    let app_folders = repos_apps::list_app_folders(&state.db.pool).await?;
+    let mut app_shortcuts = repos_apps::list_app_shortcuts(&state.db.pool).await?;
+    if app_shortcuts.is_empty() {
+        app_shortcuts = crate::commands_apps::scan_desktop_into_pool(&state.db)
+            .await
+            .unwrap_or_default();
+    } else {
+        crate::commands_apps::populate_shortcut_icon_urls(&data_dir, &mut app_shortcuts);
+        if app_shortcuts.iter().any(|s| s.icon_url.is_none() && !s.target_path.to_ascii_lowercase().ends_with(".url")) {
+            crate::commands_apps::spawn_background_icon_extraction(app.clone(), app_shortcuts.clone());
+        }
+    }
+
     Ok(BootstrapPayload {
         profile,
         inventory,
@@ -103,6 +121,8 @@ pub async fn get_bootstrap_state(state: State<'_, AppState>) -> Result<Bootstrap
         favorite_theme_ids,
         dismissed_seasons,
         auto_backup_status,
+        app_folders,
+        app_shortcuts,
     })
 }
 
@@ -610,6 +630,8 @@ pub struct UpsertNoteInput {
     pub is_pinned: bool,
     pub pos_x: Option<f64>,
     pub pos_y: Option<f64>,
+    pub width: Option<f64>,
+    pub height: Option<f64>,
     pub rotation_deg: Option<f64>,
 }
 
@@ -630,6 +652,8 @@ pub async fn upsert_note(
         input.is_pinned,
         input.pos_x,
         input.pos_y,
+        input.width,
+        input.height,
         input.rotation_deg,
     )
     .await?;
@@ -1008,6 +1032,8 @@ pub async fn execute_command_palette(
                 true,
                 Some(120.0),
                 Some(140.0),
+                None,
+                None,
                 Some(-1.0),
             )
             .await?;

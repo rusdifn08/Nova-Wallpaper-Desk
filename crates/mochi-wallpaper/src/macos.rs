@@ -81,4 +81,8 @@ impl WallpaperHost for MacOsWallpaperHost {
     ) -> Result<(), DomainError> {
         Ok(())
     }
+
+    fn toggle_desktop_icons(&self) -> Result<bool, DomainError> {
+        Ok(true)
+    }
 }

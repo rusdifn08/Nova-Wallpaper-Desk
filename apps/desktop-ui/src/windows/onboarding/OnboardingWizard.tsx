@@ -164,7 +164,7 @@ export const OnboardingWizard: React.FC = () => {
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" />
             <span className="text-sm font-bold">
-              Selamat Datang di MochiDesk v2.0 • Langkah {step} dari 5
+              Selamat Datang di NovaWalldesk v3.0 • Langkah {step} dari 5
             </span>
           </div>
           <button

@@ -36,6 +36,7 @@ pub fn resolve_safe_asset_path(
     let (sandbox_subdir, rel_parts): (&str, Vec<&str>) = match root_seg {
         "photos" => ("user_photos", segments.collect()),
         "themes" => ("themes", segments.collect()),
+        "app_icons" => ("app_icons", segments.collect()),
         _ => {
             return Err(DomainError::Validation(format!(
                 "Unrecognized asset namespace: {root_seg}"

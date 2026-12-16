@@ -1,24 +1,29 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { BookOpen, Check, LayoutGrid, Plus, Settings, Sparkles, StickyNote } from 'lucide-react';
+import { AppWindow, BookOpen, Check, EyeOff, LayoutGrid, Plus, Settings, Sparkles, StickyNote, Wand2 } from 'lucide-react';
 import { commands, type HitboxRect, type Note, type WidgetInstance } from '../../bindings';
 import { CompanionAvatar, type CompanionMoodState } from '../../companions/CompanionAvatar';
 import { RoamingAnimalsLayer } from '../../companions/RoamingAnimalsLayer';
 import { RoamingTaskbarPet } from '../../companions/RoamingTaskbarPet';
 import { GreetingBubblePill, SeasonalNudgeBadge } from '../../components/craft/CraftHardware';
 import { DecorativeStickerLayer } from '../../components/craft/DecorativeStickerLayer';
-import { applySkinToDocument, computeSafeBoundsJs } from '../../design-system/applySkin';
+import {
+  applyCleanBentoLayout,
+  applyGenreFencesLayout,
+  applySkinToDocument,
+  computeSafeBoundsJs,
+  detectOverlappingWidgets,
+} from '../../design-system/applySkin';
 import { useMochiStore } from '../../store/useMochiStore';
 import { CraftMaterialOverlays } from '../../themes/materials/CraftMaterialOverlays';
 import { getThemeDef } from '../../themes/themeCatalog';
+import { resolveThemeDesignKit } from '../../themes/themeDesignKits';
 import { WallpaperCanvas } from '../../themes/WallpaperCanvas';
 import { MochiWidgetContainer } from '../../widgets/MochiWidgetContainer';
 import { PhotoWallBoardLayer } from '../../widgets/photo-wall/PhotoWallBoardLayer';
 import { renderWidgetContent, StickyNoteCard } from '../../widgets/WallpaperWidgets';
-import { OpenBookJournalModal } from '../journal/OpenBookJournalModal';
-import { OnboardingWizard } from '../onboarding/OnboardingWizard';
-import { CozySettingsStudioModal } from '../settings-studio/CozySettingsStudioModal';
 
 const ALL_WIDGET_TYPES = [
+  'app_folders',
   'pomodoro',
   'fokus_fm',
   'daily_progress',
@@ -54,12 +59,9 @@ export const WallpaperWindow: React.FC = () => {
     interactiveWallpaperMode,
     roamingPet,
     workArea,
+    appFolders,
     lastCompletedTaskStamp,
-    journalOpen,
     setEditLayoutMode,
-    setJournalOpen,
-    setSettingsStudioOpen,
-    setOnboardingOpen,
     toggleInteractiveWallpaper,
     setCompanionBubble,
     updateSettings,
@@ -67,38 +69,47 @@ export const WallpaperWindow: React.FC = () => {
   } = useMochiStore();
 
   const overlayRootRef = useRef<HTMLDivElement>(null);
-  const onboardPromptedRef = useRef(false);
+  const autoTidiedRef = useRef(false);
 
   const equippedItems = useMemo(
     () => inventory.filter((i) => i.is_equipped).map((i) => i.item_key),
     [inventory],
   );
 
-  // Determine effective UI theme palette + skin pack tokens
+  // Determine effective UI theme palette + skin pack + full design kit
   const themeDef = getThemeDef(settings?.wallpaper.theme_id ?? 'mochi_cat_cafe');
+  const designKit = useMemo(() => resolveThemeDesignKit(themeDef), [themeDef]);
   useEffect(() => {
     applySkinToDocument(themeDef, settings, profile?.animations_enabled !== false);
   }, [themeDef, settings, profile?.animations_enabled]);
 
-  // Trigger onboarding wizard once for brand-new users
+  // Auto-heal overlapping cards from legacy presets once on startup (zero overlap!)
   useEffect(() => {
-    if (ready && profile && profile.onboarding_completed === false && !onboardPromptedRef.current) {
-      onboardPromptedRef.current = true;
-      setOnboardingOpen(true);
+    if (!ready || !settings || autoTidiedRef.current || widgets.length === 0) return;
+    const visWidgets = widgets.filter((w) => w.is_visible);
+    if (detectOverlappingWidgets(visWidgets)) {
+      autoTidiedRef.current = true;
+      void applyCleanBentoLayout(themeDef, widgets, workArea, false, true).then(() =>
+        refreshBootstrap(),
+      );
+    } else {
+      autoTidiedRef.current = true;
     }
-  }, [ready, profile, setOnboardingOpen]);
+  }, [ready, settings, widgets, themeDef, workArea, refreshBootstrap]);
 
-  // Ctrl+J shortcut for Open-Book Journal
+  // Keyboard shortcuts: Ctrl+J opens Journal in foreground Dashboard, Esc exits Edit Layout / Interactive Mode
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault();
-        setJournalOpen(!journalOpen);
+        void commands.openDashboardWithView('journal');
+      } else if (e.key === 'Escape' && (editLayoutMode || interactiveWallpaperMode)) {
+        void setEditLayoutMode(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [journalOpen, setJournalOpen]);
+  }, [editLayoutMode, interactiveWallpaperMode, setEditLayoutMode]);
 
   // Sync wallpaper hitboxes whenever layout, notes, or visibility changes
   useEffect(() => {
@@ -141,6 +152,8 @@ export const WallpaperWindow: React.FC = () => {
       is_pinned: true,
       pos_x: posX,
       pos_y: posY,
+      width: null,
+      height: null,
       rotation_deg: ((offsetCount % 3) - 1) * 1.5,
     });
     await refreshBootstrap();
@@ -158,6 +171,9 @@ export const WallpaperWindow: React.FC = () => {
 
   const vis = settings.visibility.wallpaper;
   const isWidgetVisibleByMatrix = (wtype: string) => {
+    if (wtype.startsWith('app_fence:')) {
+      return vis.app_folders;
+    }
     switch (wtype) {
       case 'pomodoro':
         return vis.pomodoro;
@@ -169,6 +185,8 @@ export const WallpaperWindow: React.FC = () => {
         return vis.calendar_agenda;
       case 'poster_quote':
         return vis.poster_quote;
+      case 'app_folders':
+        return vis.app_folders;
       case 'todo':
         return vis.todo;
       case 'habits':
@@ -199,12 +217,14 @@ export const WallpaperWindow: React.FC = () => {
     profile?.icon_safe_zone ?? 'left',
     profile?.icon_safe_margin_px ?? 116,
   );
+  const vpW = Math.max(640, window.innerWidth || workArea?.width || 1280);
+  const vpH = Math.max(480, window.innerHeight || workArea?.height || 720);
   const activeWidgets = widgets
     .filter((w) => w.is_visible && isWidgetVisibleByMatrix(w.widget_type))
     .map((w) => ({
       ...w,
-      pos_x: Math.max(safeBounds.x, Math.min(w.pos_x, safeBounds.x + Math.max(0, safeBounds.width - w.width))),
-      pos_y: Math.max(safeBounds.y, Math.min(w.pos_y, safeBounds.y + Math.max(0, safeBounds.height - w.height))),
+      pos_x: Math.max(8, Math.min(w.pos_x, Math.max(8, vpW - 64))),
+      pos_y: Math.max(8, Math.min(w.pos_y, Math.max(8, vpH - 48))),
     }));
   const pinnedNotes = vis.sticky_notes ? notes.filter((n) => n.is_pinned_to_wallpaper) : [];
   const dimmedForFocus = settings.wallpaper.dim_during_focus && Boolean(pomodoro?.is_running && !pomodoro.is_paused);
@@ -219,11 +239,24 @@ export const WallpaperWindow: React.FC = () => {
       : 'idle';
 
   const handleUpdateWidget = (updated: WidgetInstance) => {
-    commands.upsertWidgetInstance(updated);
+    void commands.upsertWidgetInstance(updated);
+  };
+
+  const handleBringToFront = (id: string) => {
+    const target = widgets.find((w) => w.id === id);
+    if (!target) return;
+    const maxZ = widgets.reduce((m, w) => Math.max(m, w.z_index), 10);
+    if (target.z_index <= maxZ) {
+      void commands.upsertWidgetInstance({
+        ...target,
+        z_index: Math.min(45, maxZ + 1),
+        updated_at: Math.floor(Date.now() / 1000),
+      });
+    }
   };
 
   const handleSaveNote = (updated: Note) => {
-    commands.upsertNote({
+    void commands.upsertNote({
       id: updated.id,
       title: updated.title,
       content_md: updated.content_md,
@@ -232,6 +265,8 @@ export const WallpaperWindow: React.FC = () => {
       is_pinned: updated.is_pinned_to_wallpaper,
       pos_x: updated.pos_x,
       pos_y: updated.pos_y,
+      width: updated.width,
+      height: updated.height,
       rotation_deg: updated.rotation_deg,
     });
   };
@@ -277,6 +312,8 @@ export const WallpaperWindow: React.FC = () => {
       is_pinned: true,
       pos_x: posX,
       pos_y: posY,
+      width: null,
+      height: null,
       rotation_deg: ((offsetCount % 3) - 1) * 1.5,
     });
     await refreshBootstrap();
@@ -308,12 +345,12 @@ export const WallpaperWindow: React.FC = () => {
       {/* Safe Area Guides during Edit Layout Mode */}
       {editLayoutMode && (
         <div
-          className="pointer-events-none absolute border-2 border-dashed border-[var(--accent-primary)]/55 rounded-2xl z-30"
+          className="pointer-events-none absolute border-2 border-dashed border-[var(--accent-primary)]/40 rounded-2xl z-30"
           style={{
-            left: `${safeBounds.x}px`,
-            top: `${safeBounds.y}px`,
-            width: `${safeBounds.width}px`,
-            height: `${safeBounds.height}px`,
+            left: '16px',
+            top: '52px',
+            right: '16px',
+            bottom: '54px',
           }}
         />
       )}
@@ -376,10 +413,12 @@ export const WallpaperWindow: React.FC = () => {
             key={w.id}
             widget={w}
             title={title}
+            designKit={designKit}
             editing={editLayoutMode}
             dimmed={dimmedForFocus && !keepFull}
             globalOpacity={settings.wallpaper.widget_opacity}
             onUpdateWidget={handleUpdateWidget}
+            onBringToFront={handleBringToFront}
           >
             {body}
           </MochiWidgetContainer>
@@ -400,6 +439,7 @@ export const WallpaperWindow: React.FC = () => {
       <div className="absolute bottom-3 left-3 z-40 flex items-center gap-2">
         <button
           type="button"
+          data-hitbox-id="wallpaper_edit_layout_btn"
           onClick={() => setEditLayoutMode(!editLayoutMode)}
           className="px-3 py-1.5 rounded-full mochi-widget-surface text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition-transform cursor-pointer"
           title="Edit Wallpaper Widget Layout"
@@ -410,7 +450,8 @@ export const WallpaperWindow: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => commands.openDashboardWindow()}
+          data-hitbox-id="wallpaper_studio_btn"
+          onClick={() => void commands.openDashboardWithView('overview')}
           className="px-3 py-1.5 rounded-full mochi-widget-surface text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition-transform cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Studio
@@ -422,12 +463,12 @@ export const WallpaperWindow: React.FC = () => {
             onClick={() => toggleInteractiveWallpaper()}
             className="px-3 py-1.5 rounded-full bg-[var(--accent-primary)] text-white text-xs font-semibold shadow-md cursor-pointer"
           >
-            Exit Focus Layer (Ctrl+Shift+W)
+            Selesai Edit Desktop (Esc / Ctrl+Shift+W)
           </button>
         )}
       </div>
 
-      {/* Subtle Top-Right Quick Gear, Seasonal Nudge & Journal Trigger */}
+      {/* Subtle Top-Right Quick Gear, Apps, Seasonal Nudge & Journal Trigger (opens in foreground Dashboard) */}
       <div className="absolute top-3 right-3 z-40 flex items-center gap-2">
         <SeasonalNudgeBadge
           onSelectTheme={async (tid) => {
@@ -439,10 +480,19 @@ export const WallpaperWindow: React.FC = () => {
         />
         <button
           type="button"
+          data-hitbox-id="wallpaper_apps_btn"
+          onClick={() => void commands.openDashboardWithView('apps')}
+          className="px-3 py-1.5 rounded-full mochi-widget-surface text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition-transform cursor-pointer"
+          title="Kelola Folder Genre & Aplikasi Desktop"
+        >
+          <AppWindow className="w-3.5 h-3.5 text-[var(--accent-secondary)]" /> Apps
+        </button>
+        <button
+          type="button"
           data-hitbox-id="wallpaper_journal_btn"
           onClick={() => {
-            commands.playUiSfx('page_flip');
-            setJournalOpen(true);
+            void commands.playUiSfx('page_flip');
+            void commands.openDashboardWithView('journal');
           }}
           className="px-3 py-1.5 rounded-full mochi-widget-surface text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition-transform cursor-pointer"
           title="Buka Jurnal 2 Halaman (Ctrl+J)"
@@ -452,7 +502,7 @@ export const WallpaperWindow: React.FC = () => {
         <button
           type="button"
           data-hitbox-id="wallpaper_settings_gear"
-          onClick={() => setSettingsStudioOpen(true)}
+          onClick={() => void commands.openDashboardWithView('settings_studio')}
           className="p-2 rounded-full mochi-widget-surface hover:scale-105 transition-transform cursor-pointer"
           title="Pengaturan NovaWalldesk Studio"
         >
@@ -487,24 +537,62 @@ export const WallpaperWindow: React.FC = () => {
         />
       )}
 
-      <OpenBookJournalModal />
-      <CozySettingsStudioModal />
-      <OnboardingWizard />
-
-      {/* Add Widget Bar when Editing */}
+      {/* Floating Canvas Studio Toolbar when Editing Layout / Resizing */}
       {editLayoutMode && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full mochi-widget-surface flex items-center gap-2 flex-wrap max-w-[90vw]">
-          <span className="text-xs font-bold text-[var(--accent-primary)]">Add Widget:</span>
-          {ALL_WIDGET_TYPES.map((wt) => (
-            <button
-              key={wt}
-              type="button"
-              onClick={() => addMissingWidget(wt)}
-              className="px-2.5 py-1 rounded-full bg-[var(--surface-interactive)] hover:bg-[var(--accent-primary)] hover:text-white text-[11px] font-medium flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3 h-3" /> {wt.replace('_', ' ')}
-            </button>
-          ))}
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl mochi-widget-surface border border-[var(--accent-primary)]/40 shadow-2xl flex items-center gap-2 flex-wrap max-w-[92vw]">
+          <button
+            type="button"
+            onClick={async () => {
+              await applyCleanBentoLayout(themeDef, widgets, workArea, false, true);
+              await refreshBootstrap();
+            }}
+            className="px-2.5 py-1 rounded-xl bg-[var(--accent-secondary)] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            title="Susun otomatis semua kartu menjadi grid Bento rapi tanpa tumpang tindih"
+          >
+            <Wand2 className="w-3 h-3" /> Rapikan Bento
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              await applyGenreFencesLayout(appFolders, widgets, workArea);
+              await refreshBootstrap();
+            }}
+            className="px-2.5 py-1 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-primary)] hover:text-white"
+            title="Kemas aplikasi desktop menjadi kartu Genre Fence (Games, Developer, Multimedia, Tools)"
+          >
+            <LayoutGrid className="w-3 h-3" /> Kemasan Genre
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void commands.toggleWindowsDesktopIcons()}
+            className="px-2.5 py-1 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            title="Sembunyikan/Tampilkan ikon Desktop Windows (aman & non-destruktif)"
+          >
+            <EyeOff className="w-3 h-3" /> Ikon OS
+          </button>
+
+          <div className="flex items-center gap-1 flex-wrap max-w-[42vw]">
+            {ALL_WIDGET_TYPES.map((wt) => (
+              <button
+                key={wt}
+                type="button"
+                onClick={() => void addMissingWidget(wt)}
+                className="px-2 py-0.5 rounded-full bg-[var(--surface-interactive)] hover:bg-[var(--accent-primary)] hover:text-white text-[10px] font-semibold flex items-center gap-0.5 cursor-pointer"
+              >
+                <Plus className="w-2.5 h-2.5" /> {wt.replace('_', ' ')}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setEditLayoutMode(false)}
+            className="px-3 py-1 rounded-xl bg-[var(--accent-primary)] text-white text-[11px] font-bold cursor-pointer shadow-sm"
+          >
+            Selesai &amp; Simpan (Esc)
+          </button>
         </div>
       )}
     </div>

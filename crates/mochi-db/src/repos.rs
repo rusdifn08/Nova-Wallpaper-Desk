@@ -1016,11 +1016,13 @@ pub async fn upsert_note(
     is_pinned: bool,
     pos_x: Option<f64>,
     pos_y: Option<f64>,
+    width: Option<f64>,
+    height: Option<f64>,
     rotation_deg: Option<f64>,
 ) -> Result<Note, DomainError> {
     let now = Utc::now().timestamp_millis();
     let note_id = id.unwrap_or_else(|| Uuid::now_v7().to_string());
-    let existing = sqlx::query("SELECT pos_x, pos_y, rotation_deg FROM notes WHERE id = ?1")
+    let existing = sqlx::query("SELECT pos_x, pos_y, width, height, rotation_deg FROM notes WHERE id = ?1")
         .bind(&note_id)
         .fetch_optional(pool)
         .await
@@ -1029,9 +1031,11 @@ pub async fn upsert_note(
     if let Some(row) = existing {
         let px = pos_x.unwrap_or_else(|| row.get("pos_x"));
         let py = pos_y.unwrap_or_else(|| row.get("pos_y"));
+        let w = width.unwrap_or_else(|| row.get("width")).clamp(160.0, 720.0);
+        let h = height.unwrap_or_else(|| row.get("height")).clamp(120.0, 640.0);
         let rot = rotation_deg.unwrap_or_else(|| row.get("rotation_deg"));
         sqlx::query(
-            "UPDATE notes SET title = ?1, content_md = ?2, note_type = ?3, paper_style = ?4, is_pinned_to_wallpaper = ?5, pos_x = ?6, pos_y = ?7, rotation_deg = ?8, updated_at = ?9 WHERE id = ?10"
+            "UPDATE notes SET title = ?1, content_md = ?2, note_type = ?3, paper_style = ?4, is_pinned_to_wallpaper = ?5, pos_x = ?6, pos_y = ?7, width = ?8, height = ?9, rotation_deg = ?10, updated_at = ?11 WHERE id = ?12"
         )
         .bind(&title)
         .bind(&content_md)
@@ -1040,6 +1044,8 @@ pub async fn upsert_note(
         .bind(if is_pinned { 1 } else { 0 })
         .bind(px)
         .bind(py)
+        .bind(w)
+        .bind(h)
         .bind(rot)
         .bind(now)
         .bind(&note_id)
@@ -1047,9 +1053,11 @@ pub async fn upsert_note(
         .await
         .map_err(db_err)?;
     } else {
+        let w = width.unwrap_or(250.0).clamp(160.0, 720.0);
+        let h = height.unwrap_or(195.0).clamp(120.0, 640.0);
         sqlx::query(
             "INSERT INTO notes (id, title, content_md, note_type, paper_style, tape_style, is_pinned_to_wallpaper, pos_x, pos_y, width, height, rotation_deg, monitor_id, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 'washi_dots', ?6, ?7, ?8, 250.0, 200.0, ?9, 'primary', ?10, ?10)"
+             VALUES (?1, ?2, ?3, ?4, ?5, 'washi_dots', ?6, ?7, ?8, ?9, ?10, ?11, 'primary', ?12, ?12)"
         )
         .bind(&note_id)
         .bind(&title)
@@ -1059,6 +1067,8 @@ pub async fn upsert_note(
         .bind(if is_pinned { 1 } else { 0 })
         .bind(pos_x.unwrap_or(140.0))
         .bind(pos_y.unwrap_or(160.0))
+        .bind(w)
+        .bind(h)
         .bind(rotation_deg.unwrap_or(-1.0))
         .bind(now)
         .execute(pool)

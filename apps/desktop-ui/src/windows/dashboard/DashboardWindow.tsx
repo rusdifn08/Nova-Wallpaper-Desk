@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AppWindow,
   BarChart3,
   BookOpen,
   CalendarClock,
@@ -23,6 +24,7 @@ import { getThemeDef } from '../../themes/themeCatalog';
 import { OpenBookJournalModal } from '../journal/OpenBookJournalModal';
 import { OnboardingWizard } from '../onboarding/OnboardingWizard';
 import { CozySettingsStudioModal } from '../settings-studio/CozySettingsStudioModal';
+import { AppManagerDashboardSection } from '../../widgets/apps/AppGenreFoldersWidget';
 import { PomodoroWidgetBody, QuickTodoWidgetBody, WellnessWidgetBody } from '../../widgets/WallpaperWidgets';
 import {
   AnalyticsSection,
@@ -41,6 +43,7 @@ import {
 
 type NavTab =
   | 'overview'
+  | 'apps'
   | 'tasks'
   | 'planner'
   | 'habits'
@@ -64,14 +67,47 @@ export const DashboardWindow: React.FC = () => {
     setJournalOpen,
     setSettingsStudioOpen,
     setOnboardingOpen,
+    dashboardTargetView,
+    clearDashboardTargetView,
   } = useMochiStore();
   const [tab, setTab] = useState<NavTab>('overview');
+  const onboardPromptedRef = useRef(false);
 
   const themeDef = getThemeDef(settings?.wallpaper.theme_id ?? 'mochi_cat_cafe');
 
   useEffect(() => {
     applySkinToDocument(themeDef, settings, profile?.animations_enabled !== false);
   }, [themeDef, settings, profile?.animations_enabled]);
+
+  // Safe Foreground Onboarding: runs ONLY inside clickable DashboardWindow
+  useEffect(() => {
+    if (ready && profile && profile.onboarding_completed === false && !onboardPromptedRef.current) {
+      onboardPromptedRef.current = true;
+      setOnboardingOpen(true);
+    }
+  }, [ready, profile, setOnboardingOpen]);
+
+  // Deep-link navigation triggered from Wallpaper / Overlay buttons
+  useEffect(() => {
+    if (!dashboardTargetView) return;
+    if (dashboardTargetView === 'settings_studio') {
+      setSettingsStudioOpen(true);
+    } else if (dashboardTargetView === 'journal') {
+      setJournalOpen(true);
+    } else if (dashboardTargetView === 'apps') {
+      setTab('apps');
+    } else if (dashboardTargetView === 'themes') {
+      setTab('themes');
+    } else {
+      setTab('overview');
+    }
+    clearDashboardTargetView();
+  }, [
+    dashboardTargetView,
+    clearDashboardTargetView,
+    setJournalOpen,
+    setSettingsStudioOpen,
+  ]);
 
   if (!ready || !settings) {
     return (
@@ -83,6 +119,7 @@ export const DashboardWindow: React.FC = () => {
 
   const navItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: 'Overview', icon: <Home className="w-4 h-4" /> },
+    { id: 'apps', label: 'App Folders & Launcher', icon: <AppWindow className="w-4 h-4" /> },
     { id: 'themes', label: '38 Themes & Profiles', icon: <Palette className="w-4 h-4" /> },
     { id: 'companions', label: 'Pets, Animals & Shop', icon: <Heart className="w-4 h-4" /> },
     { id: 'settings', label: 'Display & Settings', icon: <Settings className="w-4 h-4" /> },
@@ -323,6 +360,7 @@ export const DashboardWindow: React.FC = () => {
             </div>
           )}
 
+          {tab === 'apps' && <AppManagerDashboardSection />}
           {tab === 'tasks' && <TasksKanbanSection />}
           {tab === 'planner' && <TimeBlockingSection />}
           {tab === 'habits' && <HabitsSection />}

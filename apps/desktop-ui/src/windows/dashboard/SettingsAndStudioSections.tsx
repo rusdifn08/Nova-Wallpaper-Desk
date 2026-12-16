@@ -50,13 +50,15 @@ export const ThemesAndProfilesSection: React.FC = () => {
     const def = LAUNCH_THEMES.find((t) => t.id === themeId);
     await updateSettings({
       ...settings,
+      animals: def
+        ? { ...settings.animals, primary_companion: def.defaultCompanion }
+        : settings.animals,
       wallpaper: {
         ...settings.wallpaper,
         theme_id: themeId,
-        ui_skin_pack:
-          settings.wallpaper.ui_skin_pack === 'auto'
-            ? def?.skinPack ?? 'mochi-glass'
-            : settings.wallpaper.ui_skin_pack,
+        ui_palette: 'auto',
+        ui_skin_pack: 'auto',
+        weather_override: 'theme_default',
       },
     });
     if (def) {
@@ -631,6 +633,7 @@ const VISIBILITY_MODULES: { key: keyof LayerVisibility; label: string; desc: str
   { key: 'photo_wall', label: 'Multi-Frame Photo Wall', desc: 'Polaroids, Twine Clothespins & Strip' },
   { key: 'stickers', label: 'Craft Decorative Stickers', desc: 'Plush bear, cupcake, wax seal' },
   { key: 'greeting_pill', label: 'Dynamic Time Greeting Pill', desc: 'selamat pagi / siang / sore' },
+  { key: 'app_folders', label: 'App Genre Folders Launcher', desc: 'Games, Dev, Multimedia, Tools compact' },
 ];
 
 export const CompleteSettingsSection: React.FC = () => {
@@ -686,6 +689,7 @@ export const CompleteSettingsSection: React.FC = () => {
           photo_wall: false,
           stickers: false,
           greeting_pill: false,
+          app_folders: false,
         },
       },
     });

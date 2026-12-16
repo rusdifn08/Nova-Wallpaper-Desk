@@ -15,11 +15,13 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetParent,
-    GetSystemMetrics, GetWindowLongW, SendMessageTimeoutW, SetParent, SetWindowLongW,
-    SetWindowPos, ShowWindow, WindowFromPoint, GWL_EXSTYLE, GWL_STYLE, HWND_BOTTOM, HWND_TOPMOST,
-    SMTO_NORMAL, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE, WS_CAPTION, WS_CHILD, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP, WS_THICKFRAME, WS_VISIBLE,
+    GetSystemMetrics, GetWindowLongW, IsWindowVisible, SendMessageTimeoutW, SendMessageW,
+    SetParent, SetWindowLongW, SetWindowPos, ShowWindow, WindowFromPoint, GWL_EXSTYLE, GWL_STYLE,
+    HWND_BOTTOM, SMTO_NORMAL, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE, WM_COMMAND,
+    WS_BORDER, WS_CAPTION, WS_CHILD, WS_DLGFRAME, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+    WS_VISIBLE,
 };
 
 use crate::{HitboxRegistry, OverlayClickMode, WallpaperAttachMode, WallpaperHost};
@@ -318,11 +320,21 @@ impl WallpaperHost for WindowsWallpaperHost {
                 return Ok("paused".into());
             }
 
+            let _ = window.set_decorations(false);
+            let _ = window.set_shadow(false);
             let _ = window.show();
+
+            let strip_chrome = (WS_CAPTION.0 as i32)
+                | (WS_THICKFRAME.0 as i32)
+                | (WS_BORDER.0 as i32)
+                | (WS_DLGFRAME.0 as i32)
+                | (WS_SYSMENU.0 as i32)
+                | (WS_MINIMIZEBOX.0 as i32)
+                | (WS_MAXIMIZEBOX.0 as i32);
 
             if mode == WallpaperAttachMode::BottomWindow {
                 let _ = SetParent(hwnd, None);
-                let clean_style = (current_style & !(WS_CAPTION.0 as i32) & !(WS_THICKFRAME.0 as i32))
+                let clean_style = (current_style & !strip_chrome & !(WS_CHILD.0 as i32))
                     | (WS_POPUP.0 as i32)
                     | (WS_VISIBLE.0 as i32);
                 SetWindowLongW(hwnd, GWL_STYLE, clean_style);
@@ -350,10 +362,7 @@ impl WallpaperHost for WindowsWallpaperHost {
                 let virt_x = GetSystemMetrics(SM_XVIRTUALSCREEN);
                 let virt_y = GetSystemMetrics(SM_YVIRTUALSCREEN);
 
-                let child_style = (current_style
-                    & !(WS_POPUP.0 as i32)
-                    & !(WS_CAPTION.0 as i32)
-                    & !(WS_THICKFRAME.0 as i32))
+                let child_style = (current_style & !(WS_POPUP.0 as i32) & !strip_chrome)
                     | (WS_CHILD.0 as i32)
                     | (WS_VISIBLE.0 as i32);
                 SetWindowLongW(hwnd, GWL_STYLE, child_style);
@@ -418,14 +427,24 @@ impl WallpaperHost for WindowsWallpaperHost {
         let hwnd = HWND(raw_hwnd.0);
         unsafe {
             let _ = SetParent(hwnd, None);
+            let _ = window.set_decorations(false);
+            let _ = window.set_shadow(false);
             if let Some(orig) = *self.original_style.lock() {
-                SetWindowLongW(hwnd, GWL_STYLE, orig);
+                let clean = (orig
+                    & !(WS_CAPTION.0 as i32)
+                    & !(WS_THICKFRAME.0 as i32)
+                    & !(WS_CHILD.0 as i32))
+                    | (WS_POPUP.0 as i32)
+                    | (WS_VISIBLE.0 as i32);
+                SetWindowLongW(hwnd, GWL_STYLE, clean);
             } else {
                 let st = GetWindowLongW(hwnd, GWL_STYLE);
                 SetWindowLongW(
                     hwnd,
                     GWL_STYLE,
-                    (st & !(WS_CHILD.0 as i32)) | (WS_POPUP.0 as i32) | (WS_VISIBLE.0 as i32),
+                    (st & !(WS_CHILD.0 as i32) & !(WS_CAPTION.0 as i32) & !(WS_THICKFRAME.0 as i32))
+                        | (WS_POPUP.0 as i32)
+                        | (WS_VISIBLE.0 as i32),
                 );
             }
             let _ = SetWindowPos(
@@ -452,33 +471,24 @@ impl WallpaperHost for WindowsWallpaperHost {
         let hwnd = HWND(raw_hwnd.0);
         unsafe {
             let (wx, wy, ww, wh) = get_work_area_for_monitor(monitor);
-            let st = GetWindowLongW(hwnd, GWL_STYLE);
-            SetWindowLongW(
-                hwnd,
-                GWL_STYLE,
-                (st & !(WS_CAPTION.0 as i32) & !(WS_THICKFRAME.0 as i32))
-                    | (WS_POPUP.0 as i32)
-                    | (WS_VISIBLE.0 as i32),
-            );
+            // Keep Tauri/Tao's frameless transparent WebView2 composition intact:
+            // DO NOT alter GWL_STYLE, add WS_EX_LAYERED, or send SWP_FRAMECHANGED.
+            let _ = window.set_decorations(false);
+            let _ = window.set_shadow(false);
+            let _ = window.set_always_on_top(true);
+            let _ = window.set_skip_taskbar(true);
+            let _ = window.set_position(tauri::PhysicalPosition::new(wx, wy));
+            let _ = window.set_size(tauri::PhysicalSize::new(
+                ww.max(320) as u32,
+                wh.max(240) as u32,
+            ));
             let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
             SetWindowLongW(
                 hwnd,
                 GWL_EXSTYLE,
-                ex | (WS_EX_LAYERED.0 as i32)
-                    | (WS_EX_TRANSPARENT.0 as i32)
-                    | (WS_EX_TOOLWINDOW.0 as i32)
-                    | (WS_EX_NOACTIVATE.0 as i32),
+                ex | (WS_EX_TOOLWINDOW.0 as i32) | (WS_EX_NOACTIVATE.0 as i32),
             );
-            let _ = SetWindowPos(
-                hwnd,
-                HWND_TOPMOST,
-                wx,
-                wy,
-                ww,
-                wh,
-                SWP_NOACTIVATE | SWP_FRAMECHANGED,
-            );
-            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = window.set_ignore_cursor_events(true);
             self.overlay_is_click_through.store(true, Ordering::Relaxed);
         }
         Ok(())
@@ -495,19 +505,7 @@ impl WallpaperHost for WindowsWallpaperHost {
         if prev == click_through {
             return Ok(());
         }
-        let raw_hwnd = window
-            .hwnd()
-            .map_err(|e| DomainError::Wallpaper(e.to_string()))?;
-        let hwnd = HWND(raw_hwnd.0);
-        unsafe {
-            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-            let next_ex = if click_through {
-                ex | (WS_EX_TRANSPARENT.0 as i32) | (WS_EX_NOACTIVATE.0 as i32)
-            } else {
-                (ex & !(WS_EX_TRANSPARENT.0 as i32)) | (WS_EX_NOACTIVATE.0 as i32)
-            };
-            SetWindowLongW(hwnd, GWL_EXSTYLE, next_ex);
-        }
+        let _ = window.set_ignore_cursor_events(click_through);
         Ok(())
     }
 
@@ -633,18 +631,7 @@ impl WallpaperHost for WindowsWallpaperHost {
 
                         let prev_ct = overlay_ct_flag.swap(should_be_click_through, Ordering::Relaxed);
                         if prev_ct != should_be_click_through {
-                            if let Ok(raw) = overlay_win.hwnd() {
-                                unsafe {
-                                    let hwnd = HWND(raw.0);
-                                    let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-                                    let next_ex = if should_be_click_through {
-                                        ex | (WS_EX_TRANSPARENT.0 as i32) | (WS_EX_NOACTIVATE.0 as i32)
-                                    } else {
-                                        (ex & !(WS_EX_TRANSPARENT.0 as i32)) | (WS_EX_NOACTIVATE.0 as i32)
-                                    };
-                                    SetWindowLongW(hwnd, GWL_EXSTYLE, next_ex);
-                                }
-                            }
+                            let _ = overlay_win.set_ignore_cursor_events(should_be_click_through);
                         }
                     }
 
@@ -682,5 +669,50 @@ impl WallpaperHost for WindowsWallpaperHost {
             .map_err(|e| DomainError::Wallpaper(format!("Failed to start input router: {e}")))?;
 
         Ok(())
+    }
+
+    fn toggle_desktop_icons(&self) -> Result<bool, DomainError> {
+        unsafe {
+            let mut shell_view_hwnd: Option<HWND> = None;
+            if let Ok(progman) = FindWindowW(w!("Progman"), PCWSTR::null()) {
+                if !progman.0.is_null() {
+                    if let Ok(sv) = FindWindowExW(progman, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
+                        if !sv.0.is_null() {
+                            shell_view_hwnd = Some(sv);
+                        }
+                    }
+                }
+            }
+            if shell_view_hwnd.is_none() {
+                let mut ctx = WorkerSearchCtx {
+                    shelldll_parent: None,
+                    sibling_workerw: None,
+                };
+                let _ = EnumWindows(
+                    Some(enum_windows_for_workerw),
+                    LPARAM(&mut ctx as *mut _ as isize),
+                );
+                if let Some(parent) = ctx.shelldll_parent {
+                    if let Ok(sv) = FindWindowExW(parent, None, w!("SHELLDLL_DEF_VIEW"), PCWSTR::null()) {
+                        if !sv.0.is_null() {
+                            shell_view_hwnd = Some(sv);
+                        }
+                    }
+                }
+            }
+
+            let sv = shell_view_hwnd
+                .ok_or_else(|| DomainError::Wallpaper("Desktop icon host tidak ditemukan".into()))?;
+            let list_view = FindWindowExW(sv, None, w!("SysListView32"), PCWSTR::null())
+                .ok()
+                .filter(|h| !h.0.is_null());
+            let was_visible = list_view
+                .map(|lv| IsWindowVisible(lv).as_bool())
+                .unwrap_or(true);
+
+            // Official Explorer Desktop -> View -> Show desktop icons toggle (non-destructive)
+            let _ = SendMessageW(sv, WM_COMMAND, WPARAM(0x7402), LPARAM(0));
+            Ok(!was_visible)
+        }
     }
 }

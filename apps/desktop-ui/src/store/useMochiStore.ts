@@ -3,7 +3,9 @@ import {
   commands,
   events,
   type Achievement,
+  type AppFolder,
   type AppSettings,
+  type AppShortcut,
   type AudioEngineSnapshot,
   type AutoBackupStatus,
   type BootstrapPayload,
@@ -90,6 +92,11 @@ interface MochiStoreState {
   dismissedSeasons: string[];
   autoBackupStatus: AutoBackupStatus | null;
 
+  // v4.0 App Manager & Genre Folders
+  appFolders: AppFolder[];
+  appShortcuts: AppShortcut[];
+  dashboardTargetView: string | null;
+
   // Live ephemeral UI & companion states
   systemMetrics: SystemMetrics | null;
   pointerNorm: { x: number; y: number };
@@ -113,6 +120,7 @@ interface MochiStoreState {
   setJournalOpen: (v: boolean) => void;
   setSettingsStudioOpen: (v: boolean) => void;
   setOnboardingOpen: (v: boolean) => void;
+  clearDashboardTargetView: () => void;
   toggleInteractiveWallpaper: () => Promise<void>;
   clearDistraction: () => void;
   clearWellnessReminder: () => void;
@@ -166,6 +174,9 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
   favoriteThemeIds: [],
   dismissedSeasons: [],
   autoBackupStatus: null,
+  appFolders: [],
+  appShortcuts: [],
+  dashboardTargetView: null,
 
   systemMetrics: null,
   pointerNorm: { x: 0.5, y: 0.5 },
@@ -226,6 +237,8 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
         favoriteThemeIds: d.favorite_theme_ids ?? [],
         dismissedSeasons: d.dismissed_seasons ?? [],
         autoBackupStatus: d.auto_backup_status ?? null,
+        appFolders: d.app_folders ?? [],
+        appShortcuts: d.app_shortcuts ?? [],
       });
     } else {
       set({ loading: false, error: res.error.message });
@@ -307,6 +320,24 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
           pointerNorm: { x: ev.payload.norm_x, y: ev.payload.norm_y },
           overDesktop: ev.payload.over_desktop,
         });
+        const cid = ev.payload.clicked_widget_id;
+        if (cid === 'wallpaper_journal_btn') {
+          void commands.openDashboardWithView('journal');
+        } else if (cid === 'wallpaper_settings_gear') {
+          void commands.openDashboardWithView('settings_studio');
+        } else if (cid === 'wallpaper_studio_btn') {
+          void commands.openDashboardWithView('overview');
+        } else if (cid === 'wallpaper_apps_btn') {
+          void commands.openDashboardWithView('apps');
+        } else if (cid === 'wallpaper_edit_layout_btn') {
+          void get().setEditLayoutMode(!get().editLayoutMode);
+        } else if (cid && cid.startsWith('app_launch_')) {
+          void commands.launchAppShortcut(cid.slice('app_launch_'.length));
+        }
+      });
+
+      events.dashboardNavigateEvent.listen((ev) => {
+        set({ dashboardTargetView: ev.payload.view });
       });
 
       events.workspaceDataChangedEvent.listen(() => {
@@ -323,16 +354,24 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
     }
   },
 
-  setEditLayoutMode: (v: boolean) => set({ editLayoutMode: v }),
+  setEditLayoutMode: (v: boolean) => {
+    set({ editLayoutMode: v, interactiveWallpaperMode: v });
+    void commands.setWallpaperInteractiveMode(v).then((res) => {
+      if (res.status === 'ok') {
+        set({ interactiveWallpaperMode: res.data, editLayoutMode: res.data });
+      }
+    });
+  },
   setJournalOpen: (v: boolean) => set({ journalOpen: v }),
   setSettingsStudioOpen: (v: boolean) => set({ settingsStudioOpen: v }),
   setOnboardingOpen: (v: boolean) => set({ onboardingOpen: v }),
+  clearDashboardTargetView: () => set({ dashboardTargetView: null }),
 
   toggleInteractiveWallpaper: async () => {
     const next = !get().interactiveWallpaperMode;
     const res = await commands.setWallpaperInteractiveMode(next);
     if (res.status === 'ok') {
-      set({ interactiveWallpaperMode: res.data });
+      set({ interactiveWallpaperMode: res.data, editLayoutMode: res.data });
     }
   },
 

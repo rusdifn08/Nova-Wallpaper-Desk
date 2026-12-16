@@ -145,6 +145,7 @@ pub trait WallpaperHost: Send + Sync {
         app_handle: tauri::AppHandle,
         hitboxes: Arc<HitboxRegistry>,
     ) -> Result<(), DomainError>;
+    fn toggle_desktop_icons(&self) -> Result<bool, DomainError>;
 }
 
 pub fn create_wallpaper_host() -> Arc<dyn WallpaperHost> {

@@ -97,3 +97,8 @@ pub struct CalendarReminderEvent {
 pub struct WorkAreaChangedEvent {
     pub work_area: WorkAreaBounds,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct DashboardNavigateEvent {
+    pub view: String, // 'overview' | 'apps' | 'settings_studio' | 'journal' | 'themes'
+}

@@ -291,13 +291,16 @@ export const CozySettingsStudioModal: React.FC = () => {
     if (!theme) return;
     await updateSettings({
       ...settings,
+      animals: {
+        ...settings.animals,
+        primary_companion: theme.defaultCompanion,
+      },
       wallpaper: {
         ...settings.wallpaper,
         theme_id: themeId,
-        ui_skin_pack:
-          settings.wallpaper.ui_skin_pack === 'auto'
-            ? theme.skinPack ?? 'mochi-glass'
-            : settings.wallpaper.ui_skin_pack,
+        ui_palette: 'auto',
+        ui_skin_pack: 'auto',
+        weather_override: 'theme_default',
       },
     });
     await applyCuratedBoardLayout(

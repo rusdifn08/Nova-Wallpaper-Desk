@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod commands_apps;
 pub mod commands_v2;
 pub mod commands_v3;
 pub mod protocol;
@@ -131,6 +132,17 @@ pub fn build_specta_builder() -> Builder<tauri::Wry> {
             commands_v3::sync_google_subcalendars,
             commands_v3::get_auto_backup_status,
             commands_v3::open_backups_folder,
+            // v4.0 Compact App Manager, Genre Folders & Deep-Link Navigation
+            commands_apps::scan_desktop_apps,
+            commands_apps::create_app_folder,
+            commands_apps::delete_app_folder,
+            commands_apps::add_custom_app_shortcut,
+            commands_apps::move_app_to_folder,
+            commands_apps::toggle_pin_app,
+            commands_apps::delete_app_shortcut,
+            commands_apps::launch_app_shortcut,
+            commands_apps::toggle_windows_desktop_icons,
+            commands_apps::open_dashboard_with_view,
         ])
         .events(collect_events![
             mochi_core::PomodoroTickEvent,
@@ -147,6 +159,7 @@ pub fn build_specta_builder() -> Builder<tauri::Wry> {
             mochi_core::WorkspaceDataChangedEvent,
             mochi_core::CalendarReminderEvent,
             mochi_core::WorkAreaChangedEvent,
+            mochi_core::DashboardNavigateEvent,
         ])
 }
 
@@ -305,6 +318,29 @@ pub fn run() {
             if let Err(e) = wallpaper_host.start_input_router(handle.clone(), Arc::clone(&hitboxes)) {
                 warn!("Input router error: {e}");
             }
+
+            // Start desktop app shortcut scan & native icon extraction immediately at process startup
+            let bg_db = db.clone();
+            let bg_handle = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                let mut list = mochi_db::repos_apps::list_app_shortcuts(&bg_db.pool)
+                    .await
+                    .unwrap_or_default();
+                if list.is_empty() {
+                    if let Ok(scanned) = commands_apps::scan_desktop_into_pool(&bg_db).await {
+                        list = scanned;
+                    }
+                } else {
+                    let data_dir = MochiDb::default_data_dir();
+                    if commands_apps::extract_missing_windows_icons(&data_dir, &list).await {
+                        let _ = mochi_core::WorkspaceDataChangedEvent {
+                            scope: "apps".into(),
+                        }
+                        .emit(&bg_handle);
+                    }
+                }
+                let _ = list.len();
+            });
 
             // Start Rust background daemons using Tauri's async runtime
             tauri::async_runtime::spawn({

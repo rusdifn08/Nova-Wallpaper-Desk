@@ -1,5 +1,6 @@
 pub mod pool;
 pub mod repos;
+pub mod repos_apps;
 pub mod repos_v2;
 pub mod repos_v3;
 pub mod vault;
@@ -10,8 +11,8 @@ pub use pool::MochiDb;
 mod tests {
     use super::*;
     use mochi_core::{
-        CreateLocalEventInput, CreateTaskInput, UpdatePhotoSlotCropInput, UpsertJournalPageInput,
-        UpsertStickerInput,
+        CreateAppFolderInput, CreateLocalEventInput, CreateTaskInput, UpdatePhotoSlotCropInput,
+        UpsertJournalPageInput, UpsertStickerInput,
     };
 
     #[tokio::test]
@@ -189,5 +190,65 @@ mod tests {
             .await
             .expect("toggle subcalendar");
         assert!(!toggled.is_selected);
+    }
+
+    #[tokio::test]
+    async fn test_v4_app_folders_and_shortcut_moves() {
+        let db = MochiDb::connect_in_memory().await.expect("in-memory db");
+
+        let folders = repos_apps::list_app_folders(&db.pool)
+            .await
+            .expect("seeded folders");
+        assert!(folders.len() >= 5);
+        assert!(folders.iter().any(|f| f.genre_key == "games"));
+
+        // Auto-classified scan inserts cleanly & ignores duplicate paths on re-scan
+        repos_apps::upsert_scanned_shortcut(&db.pool, "VALORANT", "C:\\Desktop\\VALORANT.lnk")
+            .await
+            .expect("scan valorant");
+        repos_apps::upsert_scanned_shortcut(
+            &db.pool,
+            "Visual Studio Code",
+            "C:\\Desktop\\Visual Studio Code.lnk",
+        )
+        .await
+        .expect("scan vscode");
+        // Re-scan duplicate should not error or create duplicate rows
+        repos_apps::upsert_scanned_shortcut(&db.pool, "VALORANT", "C:\\Desktop\\VALORANT.lnk")
+            .await
+            .expect("rescan valorant");
+
+        let apps = repos_apps::list_app_shortcuts(&db.pool)
+            .await
+            .expect("list apps");
+        assert_eq!(apps.len(), 2);
+        let vscode = apps.iter().find(|a| a.name == "Visual Studio Code").unwrap();
+        assert_eq!(vscode.genre_key, "dev");
+
+        // Create custom folder & move app into it
+        let custom = repos_apps::create_app_folder(
+            &db.pool,
+            CreateAppFolderInput {
+                name: "Kerja Harian".into(),
+                genre_key: "custom".into(),
+                icon_emoji: "💼".into(),
+                accent_hex: "#2563EB".into(),
+            },
+        )
+        .await
+        .expect("create folder");
+        repos_apps::move_app_to_folder(&db.pool, &vscode.id, &custom.id)
+            .await
+            .expect("move app");
+        let pinned = repos_apps::toggle_pin_app(&db.pool, &vscode.id)
+            .await
+            .expect("toggle pin");
+        assert!(pinned);
+
+        let moved = repos_apps::get_app_shortcut(&db.pool, &vscode.id)
+            .await
+            .expect("get moved");
+        assert_eq!(moved.folder_id, custom.id);
+        assert!(moved.is_pinned);
     }
 }

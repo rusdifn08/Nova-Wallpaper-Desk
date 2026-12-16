@@ -32,6 +32,7 @@ import {
 import { RedBinderClipSvg, TranslucentTapeHandle } from '../components/craft/CraftHardware';
 import { useMochiStore } from '../store/useMochiStore';
 import { getThemeDef } from '../themes/themeCatalog';
+import { AppGenreFenceCardBody, AppGenreFoldersWidget } from './apps/AppGenreFoldersWidget';
 import {
   DailyProgressCardBody,
   FokusFmWidgetBody,
@@ -609,55 +610,117 @@ export const StickyNoteCard: React.FC<{
 }> = ({ note, editing, onSave, onDelete }) => {
   const [text, setText] = useState(note.content_md);
   const [inlineEditing, setInlineEditing] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState({ dx: 0, dy: 0 });
-  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [activeOp, setActiveOp] = useState<'drag' | 'resize' | null>(null);
+  const [liveRect, setLiveRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const liveRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  const noteRef = useRef(note);
+  noteRef.current = note;
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+  const opRef = useRef<{
+    mode: 'drag' | 'resize';
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
   const refreshBootstrap = useMochiStore((s) => s.refreshBootstrap);
 
   useEffect(() => {
     setText(note.content_md);
   }, [note.content_md]);
 
-  const paletteItem =
-    STICKY_PALETTE.find((p) => p.id === note.paper_style) ?? STICKY_PALETTE[0];
-
-  const handleTapeMouseDown = (e: React.MouseEvent) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    e.preventDefault();
-    dragStartRef.current = { x: e.clientX, y: e.clientY };
-    setDragging(true);
-    setDragOffset({ dx: 0, dy: 0 });
-
-    const onMove = (ev: MouseEvent) => {
-      if (!dragStartRef.current) return;
-      setDragOffset({
-        dx: ev.clientX - dragStartRef.current.x,
-        dy: ev.clientY - dragStartRef.current.y,
-      });
+  useEffect(() => {
+    const onMove = (ev: PointerEvent) => {
+      const op = opRef.current;
+      if (!op) return;
+      const dx = ev.clientX - op.startX;
+      const dy = ev.clientY - op.startY;
+      const next =
+        op.mode === 'drag'
+          ? {
+              x: Math.max(8, Math.min(window.innerWidth - 60, Math.round(op.origX + dx))),
+              y: Math.max(8, Math.min(window.innerHeight - 60, Math.round(op.origY + dy))),
+              w: op.origW,
+              h: op.origH,
+            }
+          : {
+              x: op.origX,
+              y: op.origY,
+              w: Math.max(160, Math.min(720, Math.round(op.origW + dx))),
+              h: Math.max(120, Math.min(640, Math.round(op.origH + dy))),
+            };
+      liveRectRef.current = next;
+      setLiveRect(next);
     };
-
-    const onUp = (ev: MouseEvent) => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      const start = dragStartRef.current;
-      dragStartRef.current = null;
-      setDragging(false);
-      if (!start) return;
-      const dx = ev.clientX - start.x;
-      const dy = ev.clientY - start.y;
-      setDragOffset({ dx: 0, dy: 0 });
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-        onSave({
-          ...note,
-          pos_x: Math.max(8, Math.round(note.pos_x + dx)),
-          pos_y: Math.max(8, Math.round(note.pos_y + dy)),
+    const onUp = () => {
+      if (!opRef.current) return;
+      const fin = liveRectRef.current;
+      opRef.current = null;
+      liveRectRef.current = null;
+      setActiveOp(null);
+      setLiveRect(null);
+      if (fin) {
+        onSaveRef.current({
+          ...noteRef.current,
+          pos_x: fin.x,
+          pos_y: fin.y,
+          width: fin.w,
+          height: fin.h,
         });
       }
     };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, []);
 
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+  const paletteItem =
+    STICKY_PALETTE.find((p) => p.id === note.paper_style) ?? STICKY_PALETTE[0];
+
+  const handleTapeMouseDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const orig = { x: note.pos_x, y: note.pos_y, w: note.width, h: note.height };
+    opRef.current = {
+      mode: 'drag',
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: orig.x,
+      origY: orig.y,
+      origW: orig.w,
+      origH: orig.h,
+    };
+    liveRectRef.current = orig;
+    setActiveOp('drag');
+    setLiveRect(orig);
+  };
+
+  const handleResizeDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const orig = { x: note.pos_x, y: note.pos_y, w: note.width, h: note.height };
+    opRef.current = {
+      mode: 'resize',
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: orig.x,
+      origY: orig.y,
+      origW: orig.w,
+      origH: orig.h,
+    };
+    liveRectRef.current = orig;
+    setActiveOp('resize');
+    setLiveRect(orig);
   };
 
   const handleDelete = async (e: React.MouseEvent) => {
@@ -672,28 +735,34 @@ export const StickyNoteCard: React.FC<{
   };
 
   const isEditing = editing || inlineEditing;
+  const r = liveRect ?? { x: note.pos_x, y: note.pos_y, w: note.width, h: note.height };
 
   return (
     <div
       data-hitbox-id={`note_${note.id}`}
       className="group absolute rounded-xl p-3 flex flex-col border border-[#2B1E1A]/15 transition-shadow"
       style={{
-        left: `${note.pos_x}px`,
-        top: `${note.pos_y}px`,
-        width: `${note.width}px`,
-        height: `${note.height}px`,
-        transform: `translate(${dragOffset.dx}px, ${dragOffset.dy}px) rotate(${note.rotation_deg}deg) scale(${dragging ? 1.03 : 1})`,
+        left: `${r.x}px`,
+        top: `${r.y}px`,
+        width: `${r.w}px`,
+        height: `${r.h}px`,
+        transform: `rotate(${note.rotation_deg}deg) scale(${activeOp === 'drag' ? 1.02 : 1})`,
         background: paletteItem.bg,
         color: '#3B2B25',
-        boxShadow: dragging
+        boxShadow: activeOp
           ? '0 14px 28px rgba(43, 30, 26, 0.24)'
           : 'var(--shadow-widget, 0 8px 20px rgba(43, 30, 26, 0.14))',
-        zIndex: dragging ? 45 : undefined,
+        zIndex: activeOp ? 48 : undefined,
       }}
     >
+      {activeOp === 'resize' && (
+        <div className="pointer-events-none absolute -top-6 left-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px] font-mono tabular-nums">
+          {Math.round(r.w)} × {Math.round(r.h)}
+        </div>
+      )}
       {/* Draggable Translucent Matte Scotch/Washi Tape Handle */}
       <TranslucentTapeHandle
-        onMouseDown={handleTapeMouseDown}
+        onPointerDown={handleTapeMouseDown}
         title="halo! geser aku dari selotipnya"
         className="-mt-5 mb-1.5"
       />
@@ -753,11 +822,26 @@ export const StickyNoteCard: React.FC<{
           )}
         </div>
       )}
+      <div
+        title="Tarik untuk perbesar / perkecil sticky note"
+        onPointerDown={handleResizeDown}
+        className="absolute bottom-1 right-1 w-4 h-4 cursor-nwse-resize opacity-35 group-hover:opacity-90 flex items-end justify-end"
+      >
+        <span className="w-2.5 h-2.5 border-r-2 border-b-2 border-[#3B2B25] rounded-br-xs block" />
+      </div>
     </div>
   );
 };
 
 export function renderWidgetContent(widget: WidgetInstance): { title: string; body: React.ReactNode } {
+  if (widget.widget_type.startsWith('app_fence:')) {
+    const folderId = widget.widget_type.slice('app_fence:'.length);
+    const folder = useMochiStore.getState().appFolders.find((f) => f.id === folderId);
+    return {
+      title: folder ? `${folder.icon_emoji} ${folder.name}` : 'Folder Genre',
+      body: <AppGenreFenceCardBody folderId={folderId} />,
+    };
+  }
   switch (widget.widget_type) {
     case 'pomodoro':
       return { title: 'Pomodoro', body: <PomodoroWidgetBody /> };
@@ -769,6 +853,8 @@ export function renderWidgetContent(widget: WidgetInstance): { title: string; bo
       return { title: 'Kalender & Agenda', body: <TearOffCalendarWidgetBody /> };
     case 'poster_quote':
       return { title: 'Poster Kutipan', body: <PosterQuoteCardBody /> };
+    case 'app_folders':
+      return { title: 'Folder Aplikasi', body: <AppGenreFoldersWidget compact={false} /> };
     case 'todo':
       return { title: 'Daily Quests', body: <QuickTodoWidgetBody /> };
     case 'habits':

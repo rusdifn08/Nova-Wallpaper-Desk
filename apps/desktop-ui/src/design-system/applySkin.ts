@@ -1,10 +1,12 @@
 import {
   commands,
+  type AppFolder,
   type AppSettings,
   type WidgetInstance,
   type WorkAreaBounds,
 } from '../bindings';
 import type { ThemeDef } from '../themes/themeCatalog';
+import { resolveThemeDesignKit } from '../themes/themeDesignKits';
 
 export interface SafeBounds {
   x: number;
@@ -14,8 +16,8 @@ export interface SafeBounds {
 }
 
 /**
- * Applies the active theme palette, skin pack, accessibility attributes, and
- * optional custom accent override hex onto `document.documentElement`.
+ * Applies the active theme palette, skin pack, full design kit archetype,
+ * accessibility attributes, and signature accent onto `document.documentElement`.
  */
 export function applySkinToDocument(
   themeDef: ThemeDef,
@@ -23,6 +25,8 @@ export function applySkinToDocument(
   animationsEnabled = true,
 ): void {
   const root = document.documentElement;
+  const kit = resolveThemeDesignKit(themeDef);
+
   const chosenPalette =
     settings?.wallpaper.ui_palette && settings.wallpaper.ui_palette !== 'auto'
       ? settings.wallpaper.ui_palette
@@ -30,10 +34,12 @@ export function applySkinToDocument(
   const chosenSkin =
     settings?.wallpaper.ui_skin_pack && settings.wallpaper.ui_skin_pack !== 'auto'
       ? settings.wallpaper.ui_skin_pack
-      : themeDef.skinPack ?? 'mochi-glass';
+      : themeDef.skinPack ?? kit.defaultSkinPack;
 
   root.setAttribute('data-ui-theme', chosenPalette);
   root.setAttribute('data-skin-pack', chosenSkin);
+  root.setAttribute('data-design-kit', kit.id);
+  root.setAttribute('data-theme-id', themeDef.id);
   root.setAttribute('data-animations', animationsEnabled ? 'true' : 'false');
   root.setAttribute(
     'data-high-contrast',
@@ -44,16 +50,22 @@ export function applySkinToDocument(
     settings?.accessibility.calm_mode ? 'true' : 'false',
   );
 
+  root.style.setProperty('--font-display', kit.fontDisplay);
+  root.style.setProperty('--font-sans', kit.fontBody);
+  root.style.setProperty('--radius-lg', kit.cardRadius);
+
   const accentHex = settings?.wallpaper.accent_override_hex;
   if (accentHex && accentHex.trim().length > 0) {
     root.style.setProperty('--accent-primary', accentHex);
+  } else if (themeDef.accentHex) {
+    root.style.setProperty('--accent-primary', themeDef.accentHex);
   } else {
     root.style.removeProperty('--accent-primary');
   }
 }
 
 /**
- * Mirrors Rust's `compute_safe_canvas` so desktop widgets stay clear of OS icons.
+ * Mirrors Rust's `compute_safe_canvas` for optional safe-area guide overlays.
  */
 export function computeSafeBoundsJs(
   workArea: WorkAreaBounds | null,
@@ -89,57 +101,284 @@ export function computeSafeBoundsJs(
   };
 }
 
-interface CuratedSlot {
+/**
+ * Detects whether visible desktop widgets overlap noticeably (>25% of smaller card area)
+ * so messy pre-existing layouts can be tidied automatically or with one click.
+ */
+export function detectOverlappingWidgets(widgets: WidgetInstance[]): boolean {
+  const visible = widgets.filter((w) => w.is_visible);
+  for (let i = 0; i < visible.length; i++) {
+    for (let j = i + 1; j < visible.length; j++) {
+      const a = visible[i];
+      const b = visible[j];
+      const ix = Math.max(0, Math.min(a.pos_x + a.width, b.pos_x + b.width) - Math.max(a.pos_x, b.pos_x));
+      const iy = Math.max(0, Math.min(a.pos_y + a.height, b.pos_y + b.height) - Math.max(a.pos_y, b.pos_y));
+      const inter = ix * iy;
+      if (inter <= 0) continue;
+      const minArea = Math.max(1, Math.min(a.width * a.height, b.width * b.height));
+      if (inter / minArea > 0.25) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+interface BentoSlot {
   widgetType: string;
-  nx: number;
-  ny: number;
+  x: number;
+  y: number;
   w: number;
   h: number;
 }
 
-const STATIONERY_CURATED_SLOTS: CuratedSlot[] = [
-  { widgetType: 'fokus_fm', nx: 0.02, ny: 0.03, w: 300, h: 170 },
-  { widgetType: 'daily_progress', nx: 0.02, ny: 0.30, w: 300, h: 165 },
-  { widgetType: 'calendar_agenda', nx: 0.02, ny: 0.56, w: 305, h: 270 },
-  { widgetType: 'poster_quote', nx: 0.72, ny: 0.03, w: 280, h: 230 },
-  { widgetType: 'todo', nx: 0.72, ny: 0.38, w: 295, h: 255 },
-  { widgetType: 'habits', nx: 0.36, ny: 0.03, w: 280, h: 195 },
-];
-
-/**
- * When switching onto a Stationery theme (and `preserveLayout` is false), ensures
- * the core stationery widgets are positioned neatly inside the OS icon safe zone.
- */
-export async function applyCuratedBoardLayout(
+function buildResponsiveBentoSlots(
   themeDef: ThemeDef,
-  widgets: WidgetInstance[],
-  workArea: WorkAreaBounds | null,
-  safeZone: string,
-  marginPx: number,
-  preserveLayout: boolean,
-): Promise<void> {
+  totalW: number,
+  totalH: number,
+): { visibleSlots: BentoSlot[]; hideTypes: Set<string> } {
+  const padX = 24;
+  const topY = 54;
+  const bottomPad = 56;
+  const gap = 14;
+  const usableW = Math.max(680, totalW - padX * 2);
+  const usableH = Math.max(460, totalH - topY - bottomPad);
+
+  const leftW = Math.max(248, Math.min(310, Math.round(usableW * 0.23)));
+  const col2X = padX + leftW + gap;
+  const rightW = Math.max(240, Math.min(300, Math.round(usableW * 0.22)));
+  const hasThreeCols = usableW >= 1060;
+  const midW = hasThreeCols
+    ? Math.max(320, usableW - leftW - rightW - gap * 2)
+    : Math.max(340, usableW - leftW - gap);
+  const col3X = col2X + midW + gap;
+
   const isBoardTheme =
     themeDef.category === 'stationery' ||
     themeDef.category === 'cork_photo' ||
     themeDef.category === 'minimal_dark' ||
     themeDef.category === 'seasonal';
-  if (preserveLayout || !isBoardTheme) {
+
+  if (isBoardTheme) {
+    // Stationery / Cork / CRT curated zero-overlap Bento workspace
+    const row1H = Math.round(usableH * 0.30);
+    const row2H = Math.round(usableH * 0.30);
+    const row3H = Math.max(150, usableH - row1H - row2H - gap * 2);
+
+    const visibleSlots: BentoSlot[] = [
+      { widgetType: 'fokus_fm', x: padX, y: topY, w: leftW, h: row1H },
+      { widgetType: 'daily_progress', x: padX, y: topY + row1H + gap, w: leftW, h: row2H },
+      { widgetType: 'calendar_agenda', x: padX, y: topY + row1H + row2H + gap * 2, w: leftW, h: row3H },
+      { widgetType: 'app_folders', x: col2X, y: topY, w: midW, h: Math.round(usableH * 0.62) },
+      { widgetType: 'todo', x: col2X, y: topY + Math.round(usableH * 0.62) + gap, w: midW, h: Math.max(150, usableH - Math.round(usableH * 0.62) - gap) },
+    ];
+    if (hasThreeCols) {
+      const pH = Math.round(usableH * 0.44);
+      visibleSlots.push(
+        { widgetType: 'poster_quote', x: col3X, y: topY, w: rightW, h: pH },
+        { widgetType: 'habits', x: col3X, y: topY + pH + gap, w: rightW, h: Math.max(150, usableH - pH - gap) },
+      );
+    }
+    const hideTypes = new Set([
+      'clock',
+      'pomodoro',
+      'wellness',
+      'sound_mixer',
+      'system_monitor',
+      'countdown',
+      'daily_intention',
+      'media_controls',
+      'quote',
+      ...(hasThreeCols ? [] : ['poster_quote', 'habits']),
+    ]);
+    return { visibleSlots, hideTypes };
+  }
+
+  // Living / Cozy workspace Bento layout
+  const c1H = Math.min(136, Math.round(usableH * 0.22));
+  const c2H = Math.round(usableH * 0.38);
+  const c3H = Math.max(160, usableH - c1H - c2H - gap * 2);
+  const appH = Math.round(usableH * 0.60);
+
+  const visibleSlots: BentoSlot[] = [
+    { widgetType: 'clock', x: padX, y: topY, w: leftW, h: c1H },
+    { widgetType: 'pomodoro', x: padX, y: topY + c1H + gap, w: leftW, h: c2H },
+    { widgetType: 'todo', x: padX, y: topY + c1H + c2H + gap * 2, w: leftW, h: c3H },
+    { widgetType: 'app_folders', x: col2X, y: topY, w: midW, h: appH },
+  ];
+  if (hasThreeCols) {
+    const wH = Math.round(usableH * 0.34);
+    visibleSlots.push(
+      { widgetType: 'wellness', x: col3X, y: topY, w: rightW, h: wH },
+      { widgetType: 'sound_mixer', x: col3X, y: topY + wH + gap, w: rightW, h: Math.max(170, usableH - wH - gap) },
+    );
+  }
+  const hideTypes = new Set([
+    'fokus_fm',
+    'daily_progress',
+    'calendar_agenda',
+    'poster_quote',
+    'habits',
+    'system_monitor',
+    'countdown',
+    'daily_intention',
+    'media_controls',
+    'quote',
+    ...(hasThreeCols ? [] : ['wellness', 'sound_mixer']),
+  ]);
+  return { visibleSlots, hideTypes };
+}
+
+/**
+ * Arranges desktop widgets into a zero-overlap Bento grid sized dynamically to
+ * the active monitor, hiding conflicting widget families unless locked by user.
+ */
+export async function applyCleanBentoLayout(
+  themeDef: ThemeDef,
+  widgets: WidgetInstance[],
+  workArea: WorkAreaBounds | null,
+  preserveLayout: boolean,
+  forceApply = false,
+): Promise<void> {
+  if (preserveLayout && !forceApply) {
     return;
   }
 
-  const safe = computeSafeBoundsJs(workArea, safeZone, marginPx);
+  const totalW = Math.max(800, workArea?.width ?? window.innerWidth ?? 1280);
+  const totalH = Math.max(540, workArea?.height ?? window.innerHeight ?? 720);
+  const { visibleSlots, hideTypes } = buildResponsiveBentoSlots(themeDef, totalW, totalH);
   const now = Math.floor(Date.now() / 1000);
+  const profileId = widgets[0]?.profile_id ?? '';
 
-  for (const slot of STATIONERY_CURATED_SLOTS) {
+  for (const slot of visibleSlots) {
     const existing = widgets.find((w) => w.widget_type === slot.widgetType);
-    const posX = Math.round(safe.x + slot.nx * Math.max(240, safe.width - slot.w));
-    const posY = Math.round(safe.y + slot.ny * Math.max(200, safe.height - slot.h));
-    if (existing && !existing.is_locked) {
+    if (existing) {
+      if (existing.is_locked && !forceApply) continue;
       await commands.upsertWidgetInstance({
         ...existing,
-        pos_x: posX,
-        pos_y: posY,
+        pos_x: slot.x,
+        pos_y: slot.y,
+        width: slot.w,
+        height: slot.h,
         is_visible: true,
+        updated_at: now,
+      });
+    } else if (profileId) {
+      await commands.upsertWidgetInstance({
+        id: crypto.randomUUID(),
+        profile_id: profileId,
+        monitor_id: 'primary',
+        widget_type: slot.widgetType,
+        pos_x: slot.x,
+        pos_y: slot.y,
+        width: slot.w,
+        height: slot.h,
+        z_index: 10,
+        opacity: 0.94,
+        is_locked: false,
+        is_visible: true,
+        config_json: '{}',
+        updated_at: now,
+      });
+    }
+  }
+
+  for (const w of widgets) {
+    if (hideTypes.has(w.widget_type) && w.is_visible && !w.is_locked) {
+      await commands.upsertWidgetInstance({
+        ...w,
+        is_visible: false,
+        updated_at: now,
+      });
+    }
+  }
+}
+
+/**
+ * Backward-compatible alias called by theme switchers.
+ */
+export async function applyCuratedBoardLayout(
+  themeDef: ThemeDef,
+  widgets: WidgetInstance[],
+  workArea: WorkAreaBounds | null,
+  _safeZone: string,
+  _marginPx: number,
+  preserveLayout: boolean,
+): Promise<void> {
+  await applyCleanBentoLayout(themeDef, widgets, workArea, preserveLayout, false);
+}
+
+/**
+ * Packages each App Genre Folder (`Games`, `Developer`, `Multimedia`, `Tools`, `Browsers`, ...)
+ * as a dedicated, compact, draggable & resizable Fence Card neatly arranged on the desktop!
+ */
+export async function applyGenreFencesLayout(
+  appFolders: AppFolder[],
+  widgets: WidgetInstance[],
+  workArea: WorkAreaBounds | null,
+): Promise<void> {
+  if (appFolders.length === 0) return;
+  const totalW = Math.max(800, workArea?.width ?? window.innerWidth ?? 1280);
+  const totalH = Math.max(540, workArea?.height ?? window.innerHeight ?? 720);
+  const now = Math.floor(Date.now() / 1000);
+  const profileId = widgets[0]?.profile_id ?? '';
+  if (!profileId) return;
+
+  // Hide unified app_folders card so individual Genre Fences take center stage cleanly
+  const unified = widgets.find((w) => w.widget_type === 'app_folders');
+  if (unified && unified.is_visible && !unified.is_locked) {
+    await commands.upsertWidgetInstance({
+      ...unified,
+      is_visible: false,
+      updated_at: now,
+    });
+  }
+
+  // Reserve left column (x: 24..310) for compact productivity column; pack Genre Fences cleanly in the rest
+  const startX = 324;
+  const topY = 54;
+  const availW = Math.max(360, totalW - startX - 24);
+  const availH = Math.max(400, totalH - topY - 58);
+  const cols = availW >= 720 ? 3 : 2;
+  const rows = Math.max(1, Math.ceil(appFolders.length / cols));
+  const gap = 14;
+  const cardW = Math.max(220, Math.floor((availW - gap * (cols - 1)) / cols));
+  const cardH = Math.max(176, Math.min(270, Math.floor((availH - gap * (rows - 1)) / rows)));
+
+  for (let i = 0; i < appFolders.length; i++) {
+    const folder = appFolders[i];
+    const wtype = `app_fence:${folder.id}`;
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = startX + col * (cardW + gap);
+    const y = topY + row * (cardH + gap);
+
+    const existing = widgets.find((w) => w.widget_type === wtype);
+    if (existing) {
+      await commands.upsertWidgetInstance({
+        ...existing,
+        pos_x: x,
+        pos_y: y,
+        width: cardW,
+        height: cardH,
+        is_visible: true,
+        updated_at: now,
+      });
+    } else {
+      await commands.upsertWidgetInstance({
+        id: crypto.randomUUID(),
+        profile_id: profileId,
+        monitor_id: 'primary',
+        widget_type: wtype,
+        pos_x: x,
+        pos_y: y,
+        width: cardW,
+        height: cardH,
+        z_index: 15 + i,
+        opacity: 0.95,
+        is_locked: false,
+        is_visible: true,
+        config_json: '{}',
         updated_at: now,
       });
     }

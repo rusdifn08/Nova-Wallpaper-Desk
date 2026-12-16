@@ -764,6 +764,86 @@ async openBackupsFolder() : Promise<Result<null, DomainError>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async scanDesktopApps() : Promise<Result<AppShortcut[], DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("scan_desktop_apps") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createAppFolder(input: CreateAppFolderInput) : Promise<Result<AppFolder, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_app_folder", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteAppFolder(folderId: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_app_folder", { folderId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async addCustomAppShortcut(input: AddAppShortcutInput) : Promise<Result<AppShortcut, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_custom_app_shortcut", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async moveAppToFolder(shortcutId: string, folderId: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("move_app_to_folder", { shortcutId, folderId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async togglePinApp(shortcutId: string) : Promise<Result<boolean, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("toggle_pin_app", { shortcutId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteAppShortcut(shortcutId: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_app_shortcut", { shortcutId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async launchAppShortcut(shortcutId: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("launch_app_shortcut", { shortcutId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async toggleWindowsDesktopIcons() : Promise<Result<boolean, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("toggle_windows_desktop_icons") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async openDashboardWithView(view: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_dashboard_with_view", { view }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -773,6 +853,7 @@ async openBackupsFolder() : Promise<Result<null, DomainError>> {
 export const events = __makeEvents__<{
 calendarReminderEvent: CalendarReminderEvent,
 companionReactionEvent: CompanionReactionEvent,
+dashboardNavigateEvent: DashboardNavigateEvent,
 desktopPointerEvent: DesktopPointerEvent,
 distractionDetectedEvent: DistractionDetectedEvent,
 performanceModeChangedEvent: PerformanceModeChangedEvent,
@@ -788,6 +869,7 @@ workspaceDataChangedEvent: WorkspaceDataChangedEvent
 }>({
 calendarReminderEvent: "calendar-reminder-event",
 companionReactionEvent: "companion-reaction-event",
+dashboardNavigateEvent: "dashboard-navigate-event",
 desktopPointerEvent: "desktop-pointer-event",
 distractionDetectedEvent: "distraction-detected-event",
 performanceModeChangedEvent: "performance-mode-changed-event",
@@ -810,14 +892,17 @@ workspaceDataChangedEvent: "workspace-data-changed-event"
 
 export type AccessibilitySettings = { calm_mode: boolean; high_contrast_scrim: boolean; autostart_with_os: boolean; language: string }
 export type Achievement = { id: string; code: string; progress_current: number; progress_target: number; unlocked_at: number | null }
+export type AddAppShortcutInput = { folder_id: string; name: string; target_path: string }
 export type AnalyticsSummary = { total_focus_minutes_7d: number; total_focus_minutes_30d: number; total_sessions_completed: number; tasks_completed_7d: number; avg_session_minutes: number; current_focus_streak_days: number; heatmap: HeatmapDay[]; by_project: ProjectTimeSlice[]; by_hour: HourSlice[] }
 export type AnimalSettings = { primary_companion: string; extra_companions: string[]; roaming_cat: boolean; waddling_ducklings: boolean; hopping_shiba: boolean; butterflies: boolean; koi_fish: boolean; blinking_owl: boolean; fireflies: boolean; movement_speed: number; animal_density: number; react_to_cursor: boolean; show_on_wallpaper: boolean; show_on_overlay: boolean }
 export type AppActivityHourly = { id: string; hour_bucket_utc: number; app_name: string; category: string; active_seconds: number }
+export type AppFolder = { id: string; name: string; genre_key: string; icon_emoji: string; accent_hex: string; sort_order: number; is_collapsed: boolean; show_on_wallpaper: boolean; created_at: number; updated_at: number }
 export type AppSettings = { wallpaper: WallpaperSettings; overlay: OverlaySettings; visibility: VisibilityMatrix; animals: AnimalSettings; pomodoro: PomodoroSettings; wellness: WellnessSettings; audio: AudioSettings; focus_guard: FocusGuardSettings; performance: PerformanceSettings; accessibility: AccessibilitySettings }
+export type AppShortcut = { id: string; folder_id: string; name: string; target_path: string; genre_key: string; is_pinned: boolean; launch_count: number; last_launched_at: number | null; created_at: number; updated_at: number; icon_url?: string | null }
 export type AudioEngineSnapshot = { master_volume: number; sfx_volume: number; tracks: SoundTrackConfig[]; local_playing: boolean; local_current_track: string | null; local_playlist: LocalAudioTrack[] }
 export type AudioSettings = { master_volume: number; sfx_volume: number; sfx_enabled: boolean; auto_duck_on_break: boolean; auto_play_with_pomodoro: boolean; local_music_folder: string | null }
 export type AutoBackupStatus = { is_active: boolean; backups_dir: string; last_backup_at: number | null; last_backup_size_bytes: number; backup_count: number }
-export type BootstrapPayload = { profile: UserProfile; inventory: CompanionInventoryItem[]; shop_catalog: ShopCatalogItem[]; achievements: Achievement[]; settings: AppSettings; projects: Project[]; tasks: Task[]; habits: Habit[]; notes: Note[]; checkin: DailyCheckin; wellness: WellnessSummary; countdowns: Countdown[]; profiles: WorkspaceProfile[]; widgets: WidgetInstance[]; sound_presets: SoundscapePreset[]; distraction_rules: DistractionRule[]; pomodoro: PomodoroState; performance_mode: PerformanceMode; audio: AudioEngineSnapshot; monitors: MonitorInfo[]; custom_themes: ThemeManifest[]; roaming_pet: RoamingPetConfig; today_journal: JournalPage; monthly_note: JournalMonthlyNote; calendar_sources: CalendarSource[]; calendar_events: CalendarEvent[]; poster_quotes: PosterQuote[]; daily_progress: DailyProgressStats; work_area: WorkAreaBounds; user_photos: UserPhoto[]; photo_slots: PhotoFrameSlot[]; decorative_stickers: DecorativeSticker[]; calendar_subcalendars: CalendarSubcalendar[]; favorite_theme_ids: string[]; dismissed_seasons: string[]; auto_backup_status: AutoBackupStatus }
+export type BootstrapPayload = { profile: UserProfile; inventory: CompanionInventoryItem[]; shop_catalog: ShopCatalogItem[]; achievements: Achievement[]; settings: AppSettings; projects: Project[]; tasks: Task[]; habits: Habit[]; notes: Note[]; checkin: DailyCheckin; wellness: WellnessSummary; countdowns: Countdown[]; profiles: WorkspaceProfile[]; widgets: WidgetInstance[]; sound_presets: SoundscapePreset[]; distraction_rules: DistractionRule[]; pomodoro: PomodoroState; performance_mode: PerformanceMode; audio: AudioEngineSnapshot; monitors: MonitorInfo[]; custom_themes: ThemeManifest[]; roaming_pet: RoamingPetConfig; today_journal: JournalPage; monthly_note: JournalMonthlyNote; calendar_sources: CalendarSource[]; calendar_events: CalendarEvent[]; poster_quotes: PosterQuote[]; daily_progress: DailyProgressStats; work_area: WorkAreaBounds; user_photos: UserPhoto[]; photo_slots: PhotoFrameSlot[]; decorative_stickers: DecorativeSticker[]; calendar_subcalendars: CalendarSubcalendar[]; favorite_theme_ids: string[]; dismissed_seasons: string[]; auto_backup_status: AutoBackupStatus; app_folders: AppFolder[]; app_shortcuts: AppShortcut[] }
 export type CalendarEvent = { id: string; source_id: string; external_uid: string | null; title: string; description: string; location: string; start_at: number; end_at: number; is_all_day: boolean; local_date_key: string; reminder_minutes_before: number | null; status: string; updated_at: number }
 export type CalendarReminderEvent = { event_id: string; title: string; start_at: number; minutes_until: number }
 export type CalendarSource = { id: string; provider: string; display_name: string; source_uri: string | null; color_hex: string; sync_token: string | null; last_synced_at: number | null; is_enabled: boolean; created_at: number; updated_at: number }
@@ -825,10 +910,12 @@ export type CalendarSubcalendar = { id: string; source_id: string; remote_calend
 export type CompanionInventoryItem = { id: string; item_key: string; item_category: string; is_equipped: boolean; equipped_slot: string | null; unlocked_at: number }
 export type CompanionReactionEvent = { reaction: string; message: string | null }
 export type Countdown = { id: string; title: string; target_at: number; start_at: number; color_hex: string; icon_name: string; show_on_wallpaper: boolean; created_at: number; updated_at: number }
+export type CreateAppFolderInput = { name: string; genre_key: string; icon_emoji: string; accent_hex: string }
 export type CreateLocalEventInput = { title: string; description: string | null; location: string | null; start_at: number; end_at: number; is_all_day: boolean; local_date_key: string; reminder_minutes_before: number | null }
 export type CreateTaskInput = { title: string; project_id: string | null; parent_task_id: string | null; description_md: string | null; status: string | null; priority: number | null; quest_type: string | null; estimated_pomodoros: number | null; due_at: number | null; scheduled_start_at: number | null; scheduled_end_at: number | null; recurrence_rule: string | null; tags: string[] }
 export type DailyCheckin = { id: string; checkin_date: string; morning_intention: string; evening_reflection: string; mood_code: string | null; energy_level: number | null; gratitude_json: string; created_at: number; updated_at: number }
 export type DailyProgressStats = { focus_sessions_today: number; focus_minutes_today: number; tasks_completed_today: number }
+export type DashboardNavigateEvent = { view: string }
 export type DecorativeSticker = { id: string; profile_id: string; theme_id: string; sticker_asset_key: string; pos_x_norm: number; pos_y_norm: number; scale: number; rotation_deg: number; z_index: number; is_visible: boolean; updated_at: number }
 export type DesktopPointerEvent = { monitor_id: string; norm_x: number; norm_y: number; logical_x: number; logical_y: number; over_desktop: boolean; clicked_widget_id: string | null }
 export type DistractionDetectedEvent = { app_name: string; window_title: string; remaining_pomo_sec: number; nudge_mode: string }
@@ -841,7 +928,7 @@ export type HitboxRect = { widget_id: string; monitor_id: string; x: number; y: 
 export type HourSlice = { hour: number; minutes: number }
 export type JournalMonthlyNote = { id: string; year_month: string; content: string; updated_at: number }
 export type JournalPage = { id: string; entry_date: string; mood_score: number | null; mood_sticker: string | null; gratitude_1: string; gratitude_2: string; gratitude_3: string; story_content: string; ribbon_color_hex: string; word_count: number; created_at: number; updated_at: number }
-export type LayerVisibility = { pomodoro: boolean; todo: boolean; sticky_notes: boolean; habits: boolean; sound_mixer: boolean; wellness: boolean; clock: boolean; system_monitor: boolean; countdown: boolean; daily_intention: boolean; media_controls: boolean; companion: boolean; habit_plants: boolean; quote: boolean; fokus_fm: boolean; daily_progress: boolean; calendar_agenda: boolean; poster_quote: boolean; sticky_spawner: boolean; photo_wall?: boolean; stickers?: boolean; greeting_pill?: boolean }
+export type LayerVisibility = { pomodoro: boolean; todo: boolean; sticky_notes: boolean; habits: boolean; sound_mixer: boolean; wellness: boolean; clock: boolean; system_monitor: boolean; countdown: boolean; daily_intention: boolean; media_controls: boolean; companion: boolean; habit_plants: boolean; quote: boolean; fokus_fm: boolean; daily_progress: boolean; calendar_agenda: boolean; poster_quote: boolean; sticky_spawner: boolean; photo_wall?: boolean; stickers?: boolean; greeting_pill?: boolean; app_folders?: boolean }
 export type LocalAudioTrack = { name: string; path: string; extension: string }
 export type MonitorInfo = { id: string; name: string; x: number; y: number; width: number; height: number; scale_factor: number; is_primary: boolean }
 export type Note = { id: string; title: string; content_md: string; note_type: string; paper_style: string; tape_style: string | null; is_pinned_to_wallpaper: boolean; pos_x: number; pos_y: number; width: number; height: number; rotation_deg: number; monitor_id: string; created_at: number; updated_at: number }
@@ -877,7 +964,7 @@ export type UpdatePersonalizationInput = { display_name: string | null; poster_q
 export type UpdatePhotoSlotCropInput = { slot_id: string; crop_offset_x: number; crop_offset_y: number; zoom_scale: number; caption_override: string | null }
 export type UpdateTaskInput = { id: string; title: string | null; project_id: string | null; description_md: string | null; status: string | null; priority: number | null; quest_type: string | null; estimated_pomodoros: number | null; due_at: number | null; scheduled_start_at: number | null; scheduled_end_at: number | null; recurrence_rule: string | null; sort_order: number | null }
 export type UpsertJournalPageInput = { entry_date: string; mood_score: number | null; mood_sticker: string | null; gratitude_1: string; gratitude_2: string; gratitude_3: string; story_content: string; ribbon_color_hex: string | null }
-export type UpsertNoteInput = { id: string | null; title: string; content_md: string; note_type: string; paper_style: string; is_pinned: boolean; pos_x: number | null; pos_y: number | null; rotation_deg: number | null }
+export type UpsertNoteInput = { id: string | null; title: string; content_md: string; note_type: string; paper_style: string; is_pinned: boolean; pos_x: number | null; pos_y: number | null; width: number | null; height: number | null; rotation_deg: number | null }
 export type UpsertStickerInput = { id: string | null; theme_id: string; sticker_asset_key: string; pos_x_norm: number; pos_y_norm: number; scale: number; rotation_deg: number; z_index: number; is_visible: boolean }
 export type UserPhoto = { id: string; content_sha256: string; original_filename: string; display_rel_path: string; thumb_rel_path: string; display_url: string; thumb_url: string; width_px: number; height_px: number; file_size_bytes: number; caption: string; created_at: number }
 export type UserProfile = { id: string; display_name: string; active_companion_id: string; focus_coins: number; total_xp: number; level: number; daily_focus_goal_minutes: number; daily_water_goal_ml: number; workday_start_hour: number; workday_end_hour: number; poster_quote?: string; poster_image_path?: string | null; icon_safe_zone?: string; icon_safe_margin_px?: number; animations_enabled?: boolean; onboarding_completed?: boolean; poster_quote_line_2?: string; show_greeting_pill?: boolean; last_auto_backup_at?: number | null; last_auto_backup_size_bytes?: number; created_at: number; updated_at: number }

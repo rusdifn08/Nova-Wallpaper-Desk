@@ -26,6 +26,7 @@ impl MochiDb {
         let dir = Self::default_data_dir();
         std::fs::create_dir_all(&dir).map_err(|e| DomainError::Io(e.to_string()))?;
         std::fs::create_dir_all(dir.join("user_photos")).map_err(|e| DomainError::Io(e.to_string()))?;
+        std::fs::create_dir_all(dir.join("app_icons")).map_err(|e| DomainError::Io(e.to_string()))?;
         std::fs::create_dir_all(dir.join("backups")).map_err(|e| DomainError::Io(e.to_string()))?;
 
         let db_path = dir.join("novawalldesk.db");
@@ -65,6 +66,7 @@ impl MochiDb {
         Self::seed_if_empty(&pool).await?;
         Self::seed_v2_if_needed(&pool).await?;
         Self::seed_v3_if_needed(&pool).await?;
+        Self::seed_v4_if_needed(&pool).await?;
 
         info!(path = %path.display(), "MochiDb connected and migrated (WAL mode)");
         Ok(Self {
@@ -88,6 +90,7 @@ impl MochiDb {
         Self::seed_if_empty(&pool).await?;
         Self::seed_v2_if_needed(&pool).await?;
         Self::seed_v3_if_needed(&pool).await?;
+        Self::seed_v4_if_needed(&pool).await?;
 
         Ok(Self {
             pool,
@@ -325,14 +328,13 @@ impl MochiDb {
             .map_err(|e| DomainError::Database(e.to_string()))?;
         }
 
-        // 7. Starter Sticky Notes
+        // 7. Starter Sticky Note (clean single note below App Hub)
         for (title, content, paper, tape, x, y, rot) in [
-            ("Welcome to MochiDesk", "- Press **Ctrl+Shift+K** for Command Palette\n- Hover widgets to drag or lock\n- Pet your companion for good luck!", "pastel_yellow", "washi_dots", 40.0, 410.0, -1.5),
-            ("Quick Scratchpad", "Today's tiny reminder: stay hydrated & take cozy breaks.", "sakura", "washi_stripes", 320.0, 415.0, 1.2),
+            ("Selamat Datang di NovaWalldesk", "- Klik **Edit Layout** untuk geser & perbesar/perkecil semua kartu\n- Gunakan **Folder Aplikasi** untuk kemas game, multimedia & tools desktop\n- Klik companion hewan untuk penyemangat!", "pastel_yellow", "washi_dots", 320.0, 436.0, -1.0),
         ] {
             sqlx::query(
                 "INSERT INTO notes (id, title, content_md, note_type, paper_style, tape_style, is_pinned_to_wallpaper, pos_x, pos_y, width, height, rotation_deg, monitor_id, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, 'sticky', ?4, ?5, 1, ?6, ?7, 250.0, 195.0, ?8, 'primary', ?9, ?9)"
+                 VALUES (?1, ?2, ?3, 'sticky', ?4, ?5, 1, ?6, ?7, 268.0, 172.0, ?8, 'primary', ?9, ?9)"
             )
             .bind(Uuid::now_v7().to_string())
             .bind(title)
@@ -433,19 +435,19 @@ impl MochiDb {
         }
 
         let default_widgets = [
-            ("clock", 40.0, 36.0, 260.0, 128.0, 1),
-            ("pomodoro", 40.0, 180.0, 280.0, 212.0, 2),
-            ("todo", 336.0, 36.0, 310.0, 250.0, 3),
-            ("habits", 336.0, 302.0, 310.0, 168.0, 4),
-            ("wellness", 664.0, 36.0, 250.0, 180.0, 5),
-            ("sound_mixer", 664.0, 232.0, 250.0, 196.0, 6),
-            ("system_monitor", 930.0, 36.0, 240.0, 150.0, 7),
-            ("countdown", 930.0, 202.0, 240.0, 120.0, 8),
+            ("clock", 32.0, 56.0, 268.0, 132.0, 1, 1),
+            ("pomodoro", 32.0, 204.0, 268.0, 228.0, 2, 1),
+            ("todo", 32.0, 448.0, 268.0, 236.0, 3, 1),
+            ("habits", 604.0, 436.0, 268.0, 176.0, 4, 0),
+            ("wellness", 888.0, 56.0, 260.0, 180.0, 5, 0),
+            ("sound_mixer", 888.0, 252.0, 260.0, 210.0, 6, 0),
+            ("system_monitor", 888.0, 478.0, 260.0, 150.0, 7, 0),
+            ("countdown", 604.0, 436.0, 268.0, 130.0, 8, 0),
         ];
-        for (wtype, x, y, w, h, z) in default_widgets {
+        for (wtype, x, y, w, h, z, vis) in default_widgets {
             sqlx::query(
                 "INSERT INTO widget_instances (id, profile_id, monitor_id, widget_type, pos_x, pos_y, width, height, z_index, opacity, is_locked, is_visible, config_json, updated_at)
-                 VALUES (?1, ?2, 'primary', ?3, ?4, ?5, ?6, ?7, ?8, 0.92, 0, 1, '{}', ?9)"
+                 VALUES (?1, ?2, 'primary', ?3, ?4, ?5, ?6, ?7, ?8, 0.94, 0, ?9, '{}', ?10)"
             )
             .bind(Uuid::now_v7().to_string())
             .bind(&prof_cozy)
@@ -455,6 +457,7 @@ impl MochiDb {
             .bind(w)
             .bind(h)
             .bind(z)
+            .bind(vis)
             .bind(now)
             .execute(&mut *tx)
             .await
@@ -678,6 +681,72 @@ impl MochiDb {
         Ok(())
     }
 
+    pub async fn seed_v4_if_needed(pool: &SqlitePool) -> Result<(), DomainError> {
+        let folder_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM app_folders")
+            .fetch_one(pool)
+            .await
+            .map_err(|e| DomainError::Database(e.to_string()))?;
+
+        let now = Utc::now().timestamp_millis();
+        if folder_count == 0 {
+            for (order, (name, genre, emoji, accent)) in [
+                ("Games", "games", "🎮", "#EF4444"),
+                ("Developer", "dev", "💻", "#38BDF8"),
+                ("Multimedia & Design", "multimedia", "🎬", "#A855F7"),
+                ("Tools & Utilities", "tools", "🛠️", "#F59E0B"),
+                ("Browsers & Social", "browsers", "🌐", "#10B981"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                sqlx::query(
+                    "INSERT INTO app_folders (id, name, genre_key, icon_emoji, accent_hex, sort_order, is_collapsed, show_on_wallpaper, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 1, ?7, ?7)",
+                )
+                .bind(Uuid::now_v7().to_string())
+                .bind(name)
+                .bind(genre)
+                .bind(emoji)
+                .bind(accent)
+                .bind((order + 1) as i64)
+                .bind(now)
+                .execute(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+
+        // Seed compact App Genre Folders launcher widget onto active profile if missing
+        if let Some(pid) =
+            sqlx::query_scalar::<_, String>("SELECT id FROM workspace_profiles WHERE is_active = 1 LIMIT 1")
+                .fetch_optional(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?
+        {
+            let exists: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM widget_instances WHERE profile_id = ?1 AND widget_type = 'app_folders'",
+            )
+            .bind(&pid)
+            .fetch_one(pool)
+            .await
+            .map_err(|e| DomainError::Database(e.to_string()))?;
+            if exists == 0 {
+                sqlx::query(
+                    "INSERT INTO widget_instances (id, profile_id, monitor_id, widget_type, pos_x, pos_y, width, height, z_index, opacity, is_locked, is_visible, config_json, updated_at)
+                     VALUES (?1, ?2, 'primary', 'app_folders', 320.0, 56.0, 540.0, 360.0, 14, 0.96, 0, 1, '{}', ?3)",
+                )
+                .bind(Uuid::now_v7().to_string())
+                .bind(&pid)
+                .bind(now)
+                .execute(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+
+        Ok(())
+    }
+
     /// Creates an automatic emergency snapshot before resetting all user data ("Mulai dari nol").
     pub async fn factory_reset_with_emergency_backup(&self) -> Result<String, DomainError> {
         let backup_path_str = if let Some(ref db_path) = self.db_path {
@@ -692,6 +761,8 @@ impl MochiDb {
         };
 
         for table in [
+            "app_shortcuts",
+            "app_folders",
             "calendar_subcalendars",
             "calendar_events_cache",
             "calendar_sources",
@@ -741,6 +812,7 @@ impl MochiDb {
         Self::seed_if_empty(&self.pool).await?;
         Self::seed_v2_if_needed(&self.pool).await?;
         Self::seed_v3_if_needed(&self.pool).await?;
+        Self::seed_v4_if_needed(&self.pool).await?;
         Ok(backup_path_str)
     }
 }

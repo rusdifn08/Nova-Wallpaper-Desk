@@ -797,6 +797,8 @@ pub struct LayerVisibility {
     pub stickers: bool,
     #[serde(default = "default_true")]
     pub greeting_pill: bool,
+    #[serde(default = "default_true")]
+    pub app_folders: bool,
 }
 
 impl LayerVisibility {
@@ -824,6 +826,7 @@ impl LayerVisibility {
             photo_wall: true,
             stickers: true,
             greeting_pill: true,
+            app_folders: true,
         }
     }
 
@@ -851,6 +854,7 @@ impl LayerVisibility {
             photo_wall: false,
             stickers: false,
             greeting_pill: false,
+            app_folders: true,
         }
     }
 }
@@ -1366,6 +1370,51 @@ pub struct AutoBackupStatus {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct AppFolder {
+    pub id: String,
+    pub name: String,
+    pub genre_key: String, // 'games' | 'dev' | 'multimedia' | 'tools' | 'browsers' | 'custom'
+    pub icon_emoji: String,
+    pub accent_hex: String,
+    pub sort_order: i64,
+    pub is_collapsed: bool,
+    pub show_on_wallpaper: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct AppShortcut {
+    pub id: String,
+    pub folder_id: String,
+    pub name: String,
+    pub target_path: String,
+    pub genre_key: String,
+    pub is_pinned: bool,
+    pub launch_count: i64,
+    pub last_launched_at: Option<i64>,
+    pub created_at: i64,
+    pub updated_at: i64,
+    #[serde(default)]
+    pub icon_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct CreateAppFolderInput {
+    pub name: String,
+    pub genre_key: String,
+    pub icon_emoji: String,
+    pub accent_hex: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct AddAppShortcutInput {
+    pub folder_id: String,
+    pub name: String,
+    pub target_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BootstrapPayload {
     pub profile: UserProfile,
     pub inventory: Vec<CompanionInventoryItem>,
@@ -1405,4 +1454,7 @@ pub struct BootstrapPayload {
     pub favorite_theme_ids: Vec<String>,
     pub dismissed_seasons: Vec<String>,
     pub auto_backup_status: AutoBackupStatus,
+    // v4.0 App Manager & Genre Folders extensions
+    pub app_folders: Vec<AppFolder>,
+    pub app_shortcuts: Vec<AppShortcut>,
 }
