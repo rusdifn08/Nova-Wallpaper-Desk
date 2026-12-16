@@ -7,6 +7,7 @@ import {
   clampResizeAgainstObstacles,
   findFirstCollision,
   resolveNonOverlappingRect,
+  type GridRect,
 } from '../layout/NovaBentoLayoutEngine';
 import { ThemeWidgetIcon, type ThemeDesignKit } from '../themes/themeDesignKits';
 
@@ -27,6 +28,7 @@ interface MochiWidgetContainerProps {
   dimmed: boolean;
   globalOpacity: number;
   siblingWidgets?: WidgetInstance[];
+  extraObstacles?: GridRect[];
   onUpdateWidget: (updated: WidgetInstance) => void;
   onBringToFront?: (id: string) => void;
   children: React.ReactNode;
@@ -40,6 +42,7 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
   dimmed,
   globalOpacity,
   siblingWidgets = [],
+  extraObstacles = [],
   onUpdateWidget,
   onBringToFront,
   children,
@@ -50,6 +53,8 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
   const liveRectRef = useRef<Rect | null>(null);
   const siblingsRef = useRef<WidgetInstance[]>(siblingWidgets);
   siblingsRef.current = siblingWidgets;
+  const extraObstaclesRef = useRef<GridRect[]>(extraObstacles);
+  extraObstaclesRef.current = extraObstacles;
   const dragState = useRef<{
     mode: 'drag' | 'resize';
     dir?: ResizeDir;
@@ -108,9 +113,12 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
         next = { x, y, w, h };
       }
 
-      const otherRects = siblingsRef.current
-        .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
-        .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height }));
+      const otherRects = [
+        ...siblingsRef.current
+          .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
+          .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height })),
+        ...extraObstaclesRef.current,
+      ];
       const prevRect = liveRectRef.current ?? ds.orig;
       const outcome =
         ds.mode === 'drag'
@@ -132,9 +140,12 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       setIsColliding(false);
       if (finalRect) {
         let committed = finalRect;
-        const otherRects = siblingsRef.current
-          .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
-          .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height }));
+        const otherRects = [
+          ...siblingsRef.current
+            .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
+            .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height })),
+          ...extraObstaclesRef.current,
+        ];
         if (findFirstCollision(finalRect, otherRects, 10)) {
           committed = resolveNonOverlappingRect(
             finalRect,
@@ -307,7 +318,7 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
             <span className="tracking-wide uppercase truncate">{title}</span>
           </div>
           <div
-            className="flex items-center gap-1 shrink-0"
+            className="mochi-widget-chrome-actions flex items-center gap-1 shrink-0"
             onPointerDown={(e) => e.stopPropagation()}
           >
             {onBringToFront && (

@@ -186,11 +186,14 @@ body.window-dashboard #root {
 
 /* Hover-reveal chrome inside wallpaper widgets */
 .mochi-widget-chrome {
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-cozy);
+  opacity: 1;
 }
-.mochi-widget-container:hover .mochi-widget-chrome,
-.mochi-widget-container[data-editing="true"] .mochi-widget-chrome {
+.mochi-widget-chrome-actions {
+  opacity: 0.4;
+  transition: opacity 150ms ease;
+}
+.mochi-widget-container:hover .mochi-widget-chrome-actions,
+.mochi-widget-container[data-editing="true"] .mochi-widget-chrome-actions {
   opacity: 1;
 }
 

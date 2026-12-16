@@ -22,13 +22,21 @@ import {
   applySkinToDocument,
   computeSafeBoundsJs,
 } from '../../design-system/applySkin';
-import { autoHealLayoutV4, autoHealNotesV4, detectLegacyOverlaps } from '../../layout/NovaBentoLayoutEngine';
+import {
+  autoHealLayoutV4,
+  autoHealNotesV4,
+  buildCuratedV4Slots,
+  detectLegacyOverlaps,
+  resolveNonOverlappingRect,
+  type GridRect,
+} from '../../layout/NovaBentoLayoutEngine';
 import { useMochiStore } from '../../store/useMochiStore';
 import { CraftMaterialOverlays } from '../../themes/materials/CraftMaterialOverlays';
 import { RoomBackdropLayer } from '../../themes/RoomBackdropLayer';
 import { resolveEffectiveThemeId } from '../../themes/seasonalResolver';
 import { getThemeDef, LAUNCH_THEMES } from '../../themes/themeCatalog';
 import { resolveThemeDesignKit } from '../../themes/themeDesignKits';
+import { ThemeDesktopMiniPreview } from '../../themes/ThemeDesktopMiniPreview';
 import { WallpaperCanvas } from '../../themes/WallpaperCanvas';
 import { DesktopFolderDock } from '../../widgets/app-vault/DesktopFolderDock';
 import { MochiWidgetContainer } from '../../widgets/MochiWidgetContainer';
@@ -94,11 +102,35 @@ export const WallpaperWindow: React.FC = () => {
     autoTidiedRef.current = true;
     void (async () => {
       let changed = false;
-      if (detectLegacyOverlaps(widgets)) {
+      let healedSlots: GridRect[] | null = null;
+      const fitApplied = localStorage.getItem('novadesk_fit_v42_applied') === 'true';
+      if (!fitApplied || detectLegacyOverlaps(widgets)) {
         await autoHealLayoutV4(themeDef, widgets, workArea);
+        healedSlots = buildCuratedV4Slots(themeDef, workArea).map((s) => s.rect);
+        localStorage.setItem('novadesk_fit_v42_applied', 'true');
+        // Keep Settings checkboxes truthful: uncheck modules that were tucked away
+        const keep = new Set(['calendar_agenda', 'daily_progress', 'todo', 'fokus_fm', 'poster_quote']);
+        const wp = { ...settings.visibility.wallpaper } as Record<string, boolean>;
+        for (const w of widgets) {
+          if (!w.widget_type.startsWith('app_fence:') && !keep.has(w.widget_type)) {
+            wp[w.widget_type] = false;
+          }
+        }
+        await updateSettings({
+          ...settings,
+          visibility: {
+            ...settings.visibility,
+            wallpaper: wp as typeof settings.visibility.wallpaper,
+          },
+        });
         changed = true;
       }
-      if (await autoHealNotesV4(notes)) {
+      const widgetRects: GridRect[] =
+        healedSlots ??
+        widgets
+          .filter((w) => w.is_visible)
+          .map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height }));
+      if (await autoHealNotesV4(notes, widgetRects)) {
         changed = true;
       }
       if (changed) {
@@ -106,6 +138,22 @@ export const WallpaperWindow: React.FC = () => {
       }
     })();
   }, [ready, settings, widgets, notes, themeDef, workArea, refreshBootstrap]);
+
+  // Settings dashboard can request a one-click default relayout via localStorage storage event
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'novadesk_relayout_request' || !settings) return;
+      void (async () => {
+        await autoHealLayoutV4(themeDef, widgets, workArea);
+        const slots = buildCuratedV4Slots(themeDef, workArea).map((s) => s.rect);
+        await autoHealNotesV4(notes, slots);
+        localStorage.setItem('novadesk_fit_v42_applied', 'true');
+        await refreshBootstrap();
+      })();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [settings, themeDef, widgets, workArea, notes, refreshBootstrap]);
 
   // Keep layout cleanly fitted if OS DPI or window size updates
   useEffect(() => {
@@ -294,8 +342,18 @@ export const WallpaperWindow: React.FC = () => {
     await commands.playUiSfx('sticky_peel');
     const offsetCount = pinnedNotes.length % 5;
     const paletteCycle = ['pastel_yellow', 'sakura', 'mint', 'sky', 'lavender'];
-    const posX = Math.round(safeBounds.x + 24 + offsetCount * 28);
-    const posY = Math.round(safeBounds.y + 44 + offsetCount * 22);
+    const spawnObstacles: GridRect[] = [
+      ...activeWidgets.map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height })),
+      ...pinnedNotes.map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
+    ];
+    const spot = resolveNonOverlappingRect(
+      { x: Math.round(vpW * 0.4), y: safeBounds.y + 44, w: 236, h: 138 },
+      spawnObstacles,
+      { width: vpW, height: vpH },
+      14,
+    );
+    const posX = spot.x;
+    const posY = spot.y;
     await commands.upsertNote({
       id: null,
       title: 'Catatan Cepat',
@@ -450,6 +508,12 @@ export const WallpaperWindow: React.FC = () => {
             dimmed={dimmedForFocus && !keepFull}
             globalOpacity={settings.wallpaper.widget_opacity}
             siblingWidgets={activeWidgets}
+            extraObstacles={pinnedNotes.map((n) => ({
+              x: n.pos_x,
+              y: n.pos_y,
+              w: n.width,
+              h: n.height,
+            }))}
             onUpdateWidget={handleUpdateWidget}
             onBringToFront={handleBringToFront}
           >
@@ -465,6 +529,12 @@ export const WallpaperWindow: React.FC = () => {
           note={note}
           editing={editLayoutMode || interactiveWallpaperMode}
           onSave={handleSaveNote}
+          obstacles={[
+            ...activeWidgets.map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height })),
+            ...pinnedNotes
+              .filter((other) => other.id !== note.id)
+              .map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
+          ]}
         />
       ))}
 
@@ -503,10 +573,9 @@ export const WallpaperWindow: React.FC = () => {
                       : 'border-[var(--border-subtle)] bg-[var(--surface-interactive)]/60 hover:bg-[var(--surface-interactive)]'
                   }`}
                 >
-                  <span
-                    className="w-6 h-6 rounded-lg shrink-0 border border-black/10"
-                    style={{ background: t.previewGradient }}
-                  />
+                  <span className="w-14 h-9 rounded-lg shrink-0 border border-black/10 overflow-hidden">
+                    <ThemeDesktopMiniPreview theme={t} compact />
+                  </span>
                   <span className="text-[11px] font-bold truncate leading-tight flex-1">{t.name}</span>
                 </button>
               );

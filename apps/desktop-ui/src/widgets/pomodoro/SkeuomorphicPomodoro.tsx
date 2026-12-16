@@ -485,13 +485,13 @@ export const PomodoroGadgetRenderer: React.FC = () => {
   // 5 & 6. FOKUS FM (v2.0 RADIO RETRO) & RING GLASS FALLBACK
   // ============================================================================
   return (
-    <div className="flex flex-col gap-2.5 h-full justify-between">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <span
-          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide lowercase flex items-center gap-1.5"
+          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide flex items-center gap-1.5"
           style={{ background: 'var(--surface-widget-header, var(--surface-interactive))' }}
         >
-          <Radio className="w-3 h-3 text-[var(--accent-primary)]" /> fokus fm
+          <Radio className="w-3 h-3 text-[var(--accent-primary)]" /> Pomodoro Timer
         </span>
         <span className="flex items-center gap-1.5 text-[10px] font-bold text-[var(--text-secondary)]">
           <span
@@ -529,7 +529,7 @@ export const PomodoroGadgetRenderer: React.FC = () => {
         })}
       </div>
 
-      <div className="px-3 py-2 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] flex items-center justify-between">
+      <div className="px-2.5 py-1.5 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] flex items-center justify-between">
         <span
           className="text-3xl font-extrabold tabular-nums tracking-tight"
           style={{ fontFamily: 'var(--font-mono)' }}

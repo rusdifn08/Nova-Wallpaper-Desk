@@ -32,7 +32,7 @@ export const DailyProgressCardBody: React.FC = () => {
   const { dailyProgress } = useMochiStore();
 
   return (
-    <div className="flex flex-col justify-between gap-2.5 h-full">
+    <div className="flex flex-col gap-2">
       <div className="grid grid-cols-3 gap-1.5 text-center">
         <div className="p-1.5 rounded-xl bg-[var(--surface-interactive)]">
           <div className="text-lg font-extrabold tabular-nums text-[var(--accent-primary)]">
@@ -130,7 +130,7 @@ export const TearOffCalendarWidgetBody: React.FC = () => {
   };
 
   return (
-    <div className="relative flex flex-col gap-2 h-full justify-between text-xs">
+    <div className="relative flex flex-col gap-1.5 text-xs">
       {themeDef.hasBinderClip && (
         <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-20">
           <RedBinderClipSvg />

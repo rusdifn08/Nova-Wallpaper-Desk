@@ -30,6 +30,11 @@ import {
   type WidgetInstance,
 } from '../bindings';
 import { RedBinderClipSvg, TranslucentTapeHandle } from '../components/craft/CraftHardware';
+import {
+  clampDragAgainstObstacles,
+  clampResizeAgainstObstacles,
+  type GridRect,
+} from '../layout/NovaBentoLayoutEngine';
 import { useMochiStore } from '../store/useMochiStore';
 import { getThemeDef } from '../themes/themeCatalog';
 import { AppGenreFenceCardBody, AppGenreFoldersWidget } from './apps/AppGenreFoldersWidget';
@@ -653,7 +658,11 @@ export const StickyNoteCard: React.FC<{
   editing: boolean;
   onSave: (note: Note) => void;
   onDelete?: (noteId: string) => void;
-}> = ({ note, editing, onSave, onDelete }) => {
+  obstacles?: GridRect[];
+}> = ({ note, editing, onSave, onDelete, obstacles = [] }) => {
+  const obstaclesRef = useRef<GridRect[]>(obstacles);
+  obstaclesRef.current = obstacles;
+  const [isBlocked, setIsBlocked] = useState(false);
   const [text, setText] = useState(note.content_md);
   const [inlineEditing, setInlineEditing] = useState(false);
   const [activeOp, setActiveOp] = useState<'drag' | 'resize' | null>(null);
@@ -684,11 +693,13 @@ export const StickyNoteCard: React.FC<{
       if (!op) return;
       const dx = ev.clientX - op.startX;
       const dy = ev.clientY - op.startY;
-      const next =
+      const vpW = Math.max(400, window.innerWidth);
+      const vpH = Math.max(300, window.innerHeight);
+      const rawNext =
         op.mode === 'drag'
           ? {
-              x: Math.max(8, Math.min(window.innerWidth - 60, Math.round(op.origX + dx))),
-              y: Math.max(8, Math.min(window.innerHeight - 60, Math.round(op.origY + dy))),
+              x: Math.round(op.origX + dx),
+              y: Math.round(op.origY + dy),
               w: op.origW,
               h: op.origH,
             }
@@ -698,6 +709,18 @@ export const StickyNoteCard: React.FC<{
               w: Math.max(160, Math.min(720, Math.round(op.origW + dx))),
               h: Math.max(120, Math.min(640, Math.round(op.origH + dy))),
             };
+      const prev = liveRectRef.current ?? {
+        x: op.origX,
+        y: op.origY,
+        w: op.origW,
+        h: op.origH,
+      };
+      const outcome =
+        op.mode === 'drag'
+          ? clampDragAgainstObstacles(prev, rawNext, obstaclesRef.current, { width: vpW, height: vpH }, 12)
+          : clampResizeAgainstObstacles(prev, rawNext, 'se', obstaclesRef.current, 12);
+      const next = outcome.rect;
+      setIsBlocked(outcome.blocked);
       liveRectRef.current = next;
       setLiveRect(next);
     };
@@ -708,6 +731,7 @@ export const StickyNoteCard: React.FC<{
       liveRectRef.current = null;
       setActiveOp(null);
       setLiveRect(null);
+      setIsBlocked(false);
       if (fin) {
         onSaveRef.current({
           ...noteRef.current,
@@ -786,7 +810,9 @@ export const StickyNoteCard: React.FC<{
   return (
     <div
       data-hitbox-id={`note_${note.id}`}
-      className="group absolute rounded-xl p-3 flex flex-col border border-[#2B1E1A]/15 transition-shadow"
+      className={`group absolute rounded-xl p-3 flex flex-col border border-[#2B1E1A]/15 transition-shadow ${
+        isBlocked ? 'ring-2 ring-rose-500' : ''
+      }`}
       style={{
         left: `${r.x}px`,
         top: `${r.y}px`,
@@ -814,7 +840,10 @@ export const StickyNoteCard: React.FC<{
       />
 
       {/* Header: Title + Color Dots + Delete */}
-      <div className="flex items-center justify-between gap-1 mb-1">
+      <div
+        className="flex items-center justify-between gap-1 mb-1 cursor-grab active:cursor-grabbing"
+        onPointerDown={handleTapeMouseDown}
+      >
         <div className="text-xs font-bold truncate flex-1">{note.title || 'Sticky Note'}</div>
         <div className="flex items-center gap-1 opacity-75 group-hover:opacity-100 transition-opacity">
           {STICKY_PALETTE.map((c) => (
@@ -835,6 +864,7 @@ export const StickyNoteCard: React.FC<{
           <button
             type="button"
             title="Hapus sticky note"
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={handleDelete}
             className="ml-0.5 p-0.5 rounded hover:bg-black/10 text-[#6B4F4B] hover:text-rose-700"
           >
@@ -890,11 +920,11 @@ export function renderWidgetContent(widget: WidgetInstance): { title: string; bo
   }
   switch (widget.widget_type) {
     case 'pomodoro':
-      return { title: 'Pomodoro', body: <PomodoroWidgetBody /> };
+      return { title: 'Pomodoro Timer', body: <PomodoroWidgetBody /> };
     case 'fokus_fm':
-      return { title: 'Fokus FM', body: <FokusFmWidgetBody /> };
+      return { title: 'Pomodoro Timer', body: <FokusFmWidgetBody /> };
     case 'daily_progress':
-      return { title: 'Kemajuan Hari Ini', body: <DailyProgressCardBody /> };
+      return { title: 'Jurnal & Progres', body: <DailyProgressCardBody /> };
     case 'calendar_agenda':
       return { title: 'Kalender & Agenda', body: <TearOffCalendarWidgetBody /> };
     case 'poster_quote':
@@ -902,25 +932,25 @@ export function renderWidgetContent(widget: WidgetInstance): { title: string; bo
     case 'app_folders':
       return { title: 'Folder Aplikasi', body: <AppGenreFoldersWidget compact={false} /> };
     case 'todo':
-      return { title: 'Daily Quests', body: <QuickTodoWidgetBody /> };
+      return { title: 'To-Do List', body: <QuickTodoWidgetBody /> };
     case 'habits':
-      return { title: 'Habits', body: <HabitGardenWidgetBody /> };
+      return { title: 'Habit Tracker', body: <HabitGardenWidgetBody /> };
     case 'sound_mixer':
-      return { title: 'Ambience Mixer', body: <SoundMixerWidgetBody /> };
+      return { title: 'Sound Mixer', body: <SoundMixerWidgetBody /> };
     case 'wellness':
-      return { title: 'Wellness', body: <WellnessWidgetBody /> };
+      return { title: 'Wellness & Hidrasi', body: <WellnessWidgetBody /> };
     case 'clock':
-      return { title: 'Clock', body: <ClockWidgetBody /> };
+      return { title: 'Jam & Koin', body: <ClockWidgetBody /> };
     case 'system_monitor':
-      return { title: 'System', body: <SystemMonitorWidgetBody /> };
+      return { title: 'Monitor Sistem', body: <SystemMonitorWidgetBody /> };
     case 'countdown':
-      return { title: 'Countdown', body: <CountdownWidgetBody /> };
+      return { title: 'Countdown Target', body: <CountdownWidgetBody /> };
     case 'daily_intention':
-      return { title: 'Intention', body: <DailyIntentionWidgetBody /> };
+      return { title: 'Niat Hari Ini', body: <DailyIntentionWidgetBody /> };
     case 'media_controls':
-      return { title: 'Music', body: <MediaPlayerWidgetBody /> };
+      return { title: 'Pemutar Musik', body: <MediaPlayerWidgetBody /> };
     case 'quote':
-      return { title: 'Cozy Quote', body: <QuoteWidgetBody /> };
+      return { title: 'Kutipan Harian', body: <QuoteWidgetBody /> };
     default:
       return { title: widget.widget_type, body: <div className="text-xs">Widget</div> };
   }

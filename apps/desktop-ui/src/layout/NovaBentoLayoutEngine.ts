@@ -8,6 +8,25 @@ export interface GridRect {
   h: number;
 }
 
+export const DEFAULT_WIDGET_SIZES: Record<string, { w: number; h: number }> = {
+  calendar_agenda: { w: 268, h: 286 },
+  daily_progress: { w: 268, h: 146 },
+  todo: { w: 274, h: 262 },
+  fokus_fm: { w: 274, h: 192 },
+  pomodoro: { w: 274, h: 192 },
+  poster_quote: { w: 248, h: 108 },
+  habits: { w: 256, h: 196 },
+  sound_mixer: { w: 264, h: 224 },
+  wellness: { w: 256, h: 176 },
+  clock: { w: 220, h: 118 },
+  system_monitor: { w: 244, h: 148 },
+  countdown: { w: 236, h: 124 },
+  daily_intention: { w: 264, h: 116 },
+  media_controls: { w: 264, h: 164 },
+  quote: { w: 256, h: 118 },
+  app_folders: { w: 300, h: 240 },
+};
+
 export const DEFAULT_GUTTER_PX = 16;
 
 export const SECONDARY_UTILITY_TYPES = new Set([
@@ -296,14 +315,15 @@ export function buildCuratedV4Slots(
   const topY = 50;
   const bottomReserve = 66; // Desk Ledge + compact controls
   const availH = Math.max(420, vpH - topY - bottomReserve);
-  const sideW = Math.round(Math.max(256, Math.min(296, vpW * 0.215)));
+  const sideW = Math.round(Math.max(256, Math.min(280, vpW * 0.215)));
   const rightX = vpW - sideMargin - sideW;
 
-  const calH = Math.min(346, Math.max(292, Math.round(availH * 0.62)));
-  const progH = Math.min(168, Math.max(146, availH - calH - DEFAULT_GUTTER_PX));
-
-  const todoH = Math.min(308, Math.max(248, Math.round(availH * 0.54)));
-  const pomoH = Math.min(220, Math.max(188, availH - todoH - DEFAULT_GUTTER_PX));
+  // Fit-content heights (exact heights for card contents, no dead vertical space)
+  const calH = Math.min(296, Math.max(264, Math.round(availH * 0.56)));
+  const progH = 148;
+  const todoH = Math.min(268, Math.max(236, Math.round(availH * 0.49)));
+  const pomoH = 196;
+  const stackGap = 14;
 
   const slots: CuratedSlotDef[] = [
     {
@@ -316,7 +336,7 @@ export function buildCuratedV4Slots(
       slotCode: 'SLOT_B',
       widgetType: 'daily_progress',
       label: 'Progres & Jurnal',
-      rect: { x: sideMargin, y: topY + calH + DEFAULT_GUTTER_PX, w: sideW, h: progH },
+      rect: { x: sideMargin, y: topY + calH + stackGap, w: sideW, h: progH },
     },
     {
       slotCode: 'SLOT_D',
@@ -328,7 +348,7 @@ export function buildCuratedV4Slots(
       slotCode: 'SLOT_E',
       widgetType: 'fokus_fm',
       label: 'Single Active Pomodoro',
-      rect: { x: rightX, y: topY + todoH + DEFAULT_GUTTER_PX, w: sideW, h: pomoH },
+      rect: { x: rightX, y: topY + todoH + stackGap, w: sideW, h: pomoH },
     },
   ];
 
@@ -349,7 +369,10 @@ export function buildCuratedV4Slots(
  * Unpins legacy overlapping tutorial sticky notes ("Welcome to MochiDesk") and moves
  * remaining pinned notes cleanly into bottom-center SLOT_C clear of all Bento columns.
  */
-export async function autoHealNotesV4(notes: Note[]): Promise<boolean> {
+export async function autoHealNotesV4(
+  notes: Note[],
+  widgetRects: GridRect[] = [],
+): Promise<boolean> {
   const pinned = notes.filter((n) => n.is_pinned_to_wallpaper);
   if (pinned.length === 0) return false;
 
@@ -357,12 +380,14 @@ export async function autoHealNotesV4(notes: Note[]): Promise<boolean> {
   const vpH = Math.max(540, window.innerHeight || 720);
   const slotCX = Math.max(300, Math.round(vpW * 0.37));
   const slotCY = Math.max(220, Math.round(vpH - 94 - 156));
+  const topSlotY = 64;
 
   let changed = false;
   let kept = 0;
   for (const n of pinned) {
     const isLegacyWelcome = n.title.toLowerCase().includes('welcome to mochidesk');
-    const isLegacyOverlapping = n.pos_x < 290 || n.pos_x + n.width > vpW - 290;
+    const isLegacyOverlapping =
+      widgetRects.length === 0 && (n.pos_x < 290 || n.pos_x + n.width > vpW - 290);
     if (isLegacyWelcome || kept >= 1) {
       await commands.upsertNote({
         id: n.id,
@@ -380,7 +405,32 @@ export async function autoHealNotesV4(notes: Note[]): Promise<boolean> {
       changed = true;
     } else {
       kept += 1;
-      if (isLegacyOverlapping || n.pos_y + n.height > vpH - 80) {
+      const noteRect: GridRect = { x: n.pos_x, y: n.pos_y, w: n.width, h: n.height };
+      const collides = widgetRects.length > 0 && Boolean(findFirstCollision(noteRect, widgetRects, 12));
+      const outOfBounds =
+        n.pos_x < 0 || n.pos_y < 0 || n.pos_x + n.width > vpW || n.pos_y + n.height > vpH - 48;
+      if (collides || outOfBounds) {
+        const spot = resolveNonOverlappingRect(
+          { x: slotCX, y: topSlotY, w: 236, h: 138 },
+          widgetRects,
+          { width: vpW, height: vpH },
+          14,
+        );
+        await commands.upsertNote({
+          id: n.id,
+          title: n.title,
+          content_md: n.content_md,
+          note_type: n.note_type,
+          paper_style: n.paper_style,
+          is_pinned: true,
+          pos_x: spot.x,
+          pos_y: spot.y,
+          width: 236,
+          height: 138,
+          rotation_deg: -1.0,
+        });
+        changed = true;
+      } else if (isLegacyOverlapping || n.pos_y + n.height > vpH - 80) {
         await commands.upsertNote({
           id: n.id,
           title: n.title,

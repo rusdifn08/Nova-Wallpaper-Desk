@@ -71,6 +71,18 @@ export function getThemePhotoSlotSpecs(theme: ThemeDef): PhotoSlotSpec[] {
   }
 }
 
+const TRANSFORMS_KEY = 'novadesk_photo_frame_transforms';
+type FrameRect = { x: number; y: number; w: number; h: number };
+
+function loadTransforms(): Record<string, FrameRect> {
+  try {
+    const raw = localStorage.getItem(TRANSFORMS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, FrameRect>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export const PhotoWallBoardLayer: React.FC<{
   theme: ThemeDef;
   safeBounds: SafeBounds;
@@ -80,6 +92,22 @@ export const PhotoWallBoardLayer: React.FC<{
     width: Math.max(800, window.innerWidth || 1280),
     height: Math.max(540, window.innerHeight || 720),
   }));
+
+  const [transforms, setTransforms] = useState<Record<string, FrameRect>>(loadTransforms);
+
+  const updateTransform = (key: string, rect: FrameRect | null) => {
+    setTransforms((cur) => {
+      const next = { ...cur };
+      if (rect) next[key] = rect;
+      else delete next[key];
+      try {
+        localStorage.setItem(TRANSFORMS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     const onResize = () => {
@@ -165,12 +193,20 @@ export const PhotoWallBoardLayer: React.FC<{
         const minLeft = sideColReserve;
         const maxLeft = Math.max(minLeft, vp.width - sideColReserve - scaledW);
         const rawLeft = Math.round(spec.xRatio * vp.width);
-        const clampedLeft = Math.max(minLeft, Math.min(maxLeft, rawLeft));
+        const tKey = `${theme.id}:${spec.slotKey}`;
+        const saved = transforms[tKey];
+        const frameW = saved ? saved.w : scaledW;
+        const frameH = saved ? saved.h : scaledH;
+        const clampedLeft = saved
+          ? Math.max(8, Math.min(vp.width - frameW - 8, saved.x))
+          : Math.max(minLeft, Math.min(maxLeft, rawLeft));
 
         const minTop = 56;
         const maxTop = Math.max(minTop, vp.height - 96 - scaledH);
         const rawTop = Math.round(spec.yRatio * vp.height);
-        const clampedTop = Math.max(minTop, Math.min(maxTop, rawTop));
+        const clampedTop = saved
+          ? Math.max(48, Math.min(vp.height - frameH - 52, saved.y))
+          : Math.max(minTop, Math.min(maxTop, rawTop));
 
         return (
           <div
@@ -188,9 +224,13 @@ export const PhotoWallBoardLayer: React.FC<{
               rotationDeg={spec.rotationDeg}
               slot={slot}
               photo={photo}
-              widthPx={scaledW}
-              heightPx={scaledH}
+              widthPx={frameW}
+              heightPx={frameH}
               defaultCaption={spec.defaultCaption}
+              posX={clampedLeft}
+              posY={clampedTop}
+              onMoveResize={(r) => updateTransform(tKey, r)}
+              onResetTransform={() => updateTransform(tKey, null)}
             />
           </div>
         );

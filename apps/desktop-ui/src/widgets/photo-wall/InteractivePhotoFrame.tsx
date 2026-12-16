@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { Camera, RotateCcw, Trash2 } from 'lucide-react';
+import { Camera, Move, RotateCcw, Trash2 } from 'lucide-react';
 import { commands, type PhotoFrameSlot, type UserPhoto } from '../../bindings';
 import { useMochiStore } from '../../store/useMochiStore';
 import {
@@ -19,6 +19,10 @@ interface InteractivePhotoFrameProps {
   widthPx: number;
   heightPx: number;
   defaultCaption?: string;
+  posX?: number;
+  posY?: number;
+  onMoveResize?: (next: { x: number; y: number; w: number; h: number }) => void;
+  onResetTransform?: () => void;
 }
 
 export const InteractivePhotoFrame: React.FC<InteractivePhotoFrameProps> = ({
@@ -31,7 +35,70 @@ export const InteractivePhotoFrame: React.FC<InteractivePhotoFrameProps> = ({
   widthPx,
   heightPx,
   defaultCaption = '',
+  posX = 0,
+  posY = 0,
+  onMoveResize,
+  onResetTransform,
 }) => {
+  const [liveSize, setLiveSize] = useState<{ w: number; h: number } | null>(null);
+  const movedRef = useRef(false);
+  const gestureRef = useRef<{
+    mode: 'move' | 'resize';
+    startX: number;
+    startY: number;
+    orig: { x: number; y: number; w: number; h: number };
+  } | null>(null);
+  const onMoveResizeRef = useRef(onMoveResize);
+  onMoveResizeRef.current = onMoveResize;
+
+  useEffect(() => {
+    const onMove = (ev: PointerEvent) => {
+      const g = gestureRef.current;
+      if (!g) return;
+      const dx = ev.clientX - g.startX;
+      const dy = ev.clientY - g.startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) movedRef.current = true;
+      if (!movedRef.current) return;
+      const vpW = Math.max(480, window.innerWidth);
+      const vpH = Math.max(360, window.innerHeight);
+      if (g.mode === 'move') {
+        const x = Math.max(8, Math.min(vpW - g.orig.w - 8, Math.round(g.orig.x + dx)));
+        const y = Math.max(48, Math.min(vpH - g.orig.h - 52, Math.round(g.orig.y + dy)));
+        onMoveResizeRef.current?.({ x, y, w: g.orig.w, h: g.orig.h });
+      } else {
+        const w = Math.max(96, Math.min(340, Math.round(g.orig.w + dx)));
+        const h = Math.max(84, Math.min(310, Math.round(g.orig.h + dy)));
+        setLiveSize({ w, h });
+        onMoveResizeRef.current?.({ x: g.orig.x, y: g.orig.y, w, h });
+      }
+    };
+    const onUp = () => {
+      gestureRef.current = null;
+      setLiveSize(null);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, []);
+
+  const startGesture = (mode: 'move' | 'resize') => (e: React.PointerEvent) => {
+    if (e.button !== 0 || !onMoveResize) return;
+    const el = e.target as HTMLElement;
+    if (mode === 'move' && el.closest('input,button')) return;
+    e.stopPropagation();
+    movedRef.current = false;
+    gestureRef.current = {
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      orig: { x: posX, y: posY, w: widthPx, h: heightPx },
+    };
+  };
   const { refreshBootstrap } = useMochiStore();
   const [offsetX, setOffsetX] = useState(slot?.crop_offset_x ?? 0);
   const [offsetY, setOffsetY] = useState(slot?.crop_offset_y ?? 0);
@@ -123,7 +190,8 @@ export const InteractivePhotoFrame: React.FC<InteractivePhotoFrameProps> = ({
   };
 
   const handleViewportMouseDown = (e: React.MouseEvent) => {
-    if (!photo || e.button !== 0) return;
+    // Alt + drag = pan photo crop inside the frame; normal drag = move the whole frame
+    if (!photo || e.button !== 0 || !e.altKey) return;
     e.preventDefault();
     e.stopPropagation();
     dragStartRef.current = { x: e.clientX, y: e.clientY, origX: offsetX, origY: offsetY };
@@ -178,7 +246,8 @@ export const InteractivePhotoFrame: React.FC<InteractivePhotoFrameProps> = ({
   return (
     <div
       data-hitbox-id={`photo_slot_${slotKey}`}
-      className={`group relative select-none ${frameClass}`}
+      onPointerDown={startGesture('move')}
+      className={`group relative select-none ${onMoveResize ? 'cursor-grab active:cursor-grabbing' : ''} ${frameClass}`}
       style={
         {
           width: `${widthPx}px`,
@@ -211,6 +280,10 @@ export const InteractivePhotoFrame: React.FC<InteractivePhotoFrameProps> = ({
         onMouseDown={handleViewportMouseDown}
         onWheel={handleWheel}
         onClick={() => {
+          if (movedRef.current) {
+            movedRef.current = false;
+            return;
+          }
           if (!photo) void handlePickPhoto();
         }}
       >
@@ -241,6 +314,16 @@ export const InteractivePhotoFrame: React.FC<InteractivePhotoFrameProps> = ({
           </div>
         )}
 
+        {/* Frame move grip + live size pill */}
+        {liveSize && (
+          <div className="pointer-events-none absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-bold tabular-nums">
+            {liveSize.w} × {liveSize.h} px
+          </div>
+        )}
+        <div className="absolute top-1.5 left-1.5 p-1 rounded bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity z-30 pointer-events-none">
+          <Move className="w-3 h-3" />
+        </div>
+
         {/* Subtle Hover Micro-Toolbar */}
         {photo && (
           <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-30">
@@ -257,8 +340,11 @@ export const InteractivePhotoFrame: React.FC<InteractivePhotoFrameProps> = ({
             </button>
             <button
               type="button"
-              onClick={handleResetCrop}
-              title="Reset Crop & Zoom"
+              onClick={(e) => {
+                handleResetCrop(e);
+                onResetTransform?.();
+              }}
+              title="Reset Crop, Posisi & Ukuran"
               className="p-1 rounded bg-black/65 text-white hover:bg-black/85 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
@@ -311,6 +397,17 @@ export const InteractivePhotoFrame: React.FC<InteractivePhotoFrameProps> = ({
               {caption || (photo ? 'klik tambah tulisan ✎' : '')}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Resize handle (bottom-right corner) */}
+      {onMoveResize && (
+        <div
+          onPointerDown={startGesture('resize')}
+          title="Tarik untuk perbesar / perkecil foto"
+          className="absolute -bottom-1.5 -right-1.5 w-5 h-5 cursor-nwse-resize z-40 flex items-end justify-end p-0.5 opacity-40 group-hover:opacity-100 transition-opacity"
+        >
+          <span className="w-3 h-3 rounded-br-md border-r-[3px] border-b-[3px] border-[var(--accent-primary)] block" />
         </div>
       )}
     </div>
