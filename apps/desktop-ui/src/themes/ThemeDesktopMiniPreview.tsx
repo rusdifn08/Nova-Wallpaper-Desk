@@ -2,6 +2,7 @@ import React from 'react';
 import type { ThemeDef } from './themeCatalog';
 import { AnimeHeroScenesSvg, WEBP_ANIME_THEME_IDS } from './anime/AnimeHeroScenesSvg';
 import { KawaiiRoomIllustration } from './v7/KawaiiRoomIllustrations';
+import { V7StudioRoomIllustration } from './v7/V7StudioRoomIllustrations';
 
 function hex(n: number): string {
   return `#${n.toString(16).padStart(6, '0')}`;
@@ -246,6 +247,71 @@ export const ThemeDesktopMiniPreview: React.FC<{ theme: ThemeDef; compact?: bool
     );
   }
 
+  // Bespoke Academia, Craft Pixel, Frutiger Aero & Bento Clean Theme Cards
+  if (
+    theme.category === 'modular_shelf' ||
+    theme.category === 'craft_pixel' ||
+    theme.category === 'aero_scenic' ||
+    theme.category === 'editorial_bento'
+  ) {
+    const isPixelPond = theme.id === 'craft_ducky_frog_pixel_pond';
+    const isBento = theme.category === 'editorial_bento';
+    const isDarkWalnut = theme.id === 'shelf_dark_academia_nook';
+    const cardRx = isBento ? 5.5 : isPixelPond ? 1.5 : 3;
+
+    return (
+      <div
+        className="relative w-full h-full overflow-hidden select-none"
+        role="img"
+        aria-label={`Pratinjau desktop ${theme.name}`}
+      >
+        <V7StudioRoomIllustration theme={theme} compact />
+
+        <svg
+          viewBox="0 0 160 90"
+          preserveAspectRatio="none"
+          className="absolute inset-0 w-full h-full pointer-events-none"
+        >
+          {[
+            { x: 4, y: 6, w: 34, h: 30 },
+            { x: 4, y: 39, w: 34, h: 19 },
+            { x: 122, y: 6, w: 34, h: 30 },
+            { x: 122, y: 39, w: 34, h: 19 },
+          ].map((box, idx) => (
+            <g key={idx}>
+              {isPixelPond && (
+                <rect x={box.x + 1.2} y={box.y + 1.2} width={box.w} height={box.h} rx={cardRx} fill="#166534" opacity="0.7" />
+              )}
+              <rect
+                x={box.x}
+                y={box.y}
+                width={box.w}
+                height={box.h}
+                rx={cardRx}
+                fill={isDarkWalnut ? 'rgba(34,22,17,0.94)' : card}
+                stroke={accent}
+                strokeWidth={isPixelPond ? 0.9 : 0.7}
+                strokeOpacity={0.72}
+              />
+            </g>
+          ))}
+          <rect x="7" y="10" width="12" height="2.2" rx="1" fill={accent} />
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => (
+            <circle key={i} cx={8 + (i % 4) * 6.5} cy={17 + Math.floor(i / 4) * 5.2} r="1" fill={i === 5 ? accent : ink} />
+          ))}
+          <rect x="7" y="50" width="28" height="4.5" rx="1.5" fill={accent} />
+          <rect x="125" y="10" width="14" height="2.2" rx="1" fill={accent} />
+          {[0, 1, 2].map((i) => (
+            <rect key={i} x="126" y={16 + i * 6} width={22 - i * 3} height="2" rx="1" fill={ink} />
+          ))}
+          <circle cx="148" cy="48.5" r="2.6" fill={accent} />
+          <rect x="0" y="81" width="160" height="9" fill={desk} />
+          <rect x="0" y="81" width="160" height="1.2" fill={accent} opacity="0.8" />
+        </svg>
+      </div>
+    );
+  }
+
   return (
     <svg
       viewBox="0 0 160 90"
@@ -278,22 +344,70 @@ export const ThemeDesktopMiniPreview: React.FC<{ theme: ThemeDef; compact?: bool
 
       {cp === 'v7_pegboard' && (
         <g>
-          {[32, 48, 64, 80, 96, 112, 128].map((x) =>
-            [18, 34, 50].map((y) => (
-              <circle key={`${x}-${y}`} cx={x} cy={y} r="1.5" fill={dark ? '#0B0C0E' : 'rgba(0,0,0,0.3)'} />
-            )),
+          {theme.pegPattern === 'dot_grid'
+            ? [32, 48, 64, 80, 96, 112, 128].map((x) =>
+                [16, 30, 44].map((y) => (
+                  <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" fill={dark ? '#0B0C0E' : 'rgba(92,58,28,0.42)'} />
+                )),
+              )
+            : [32, 48, 64, 80, 96, 112, 128].map((x) =>
+                [14, 28, 42].map((y) => (
+                  <rect key={`${x}-${y}`} x={x - 0.8} y={y} width="1.6" height="5" rx="0.8" fill={dark ? '#0B0C0E' : 'rgba(15,23,42,0.28)'} />
+                )),
+              )}
+          {theme.id === 'peg_skadis_matte_black' && (
+            <rect x="44" y="6" width="72" height="3" rx="1.5" fill={accent} opacity="0.9" />
           )}
-          <rect x="64" y="22" width="32" height="26" rx="3" fill={card} stroke={accent} strokeWidth="1" />
+          {theme.id === 'peg_nordic_white_studio' && (
+            <rect x="52" y="18" width="56" height="3" rx="1" fill="#D4A97D" />
+          )}
+          {theme.id === 'peg_birch_workshop' && (
+            <rect x="54" y="16" width="52" height="22" rx="2" fill="none" stroke="#0D9488" strokeWidth="0.6" strokeDasharray="3 2" />
+          )}
+          <rect x="64" y="24" width="32" height="24" rx="3" fill={card} stroke={accent} strokeWidth="1" />
         </g>
       )}
       {cp === 'v7_pegdesk_3d' && (
         <g>
+          {/* Distinct acoustic slats on walnut / oak 3D desk themes */}
+          {(theme.id === 'pegdesk_black_walnut_3d' || theme.id === 'pegdesk_white_oak_minimal') && (
+            <g opacity="0.85">
+              {[2, 6, 10, 148, 152, 156].map((x) => (
+                <rect
+                  key={x}
+                  x={x}
+                  y="0"
+                  width="2"
+                  height="64"
+                  fill={theme.id === 'pegdesk_black_walnut_3d' ? '#432818' : '#C89D6C'}
+                />
+              ))}
+            </g>
+          )}
+          {/* Neon gamer wall glow */}
+          {theme.id === 'pegdesk_gamer_modular_rgb' && (
+            <rect x="34" y="8" width="92" height="44" rx="6" fill="none" stroke="#38BDF8" strokeWidth="1.2" opacity="0.7" />
+          )}
+          {/* Overhead shelf + retro TV on Cozy Dotgrid Retro */}
+          {theme.id === 'pegdesk_cozy_dotgrid_retro' && (
+            <g>
+              <rect x="50" y="12" width="60" height="3.5" rx="1" fill="#8C5828" />
+              <rect x="72" y="18" width="16" height="12" rx="2" fill="#1E293B" stroke="#E07A5F" strokeWidth="0.9" />
+            </g>
+          )}
           {[38, 54, 70, 86, 102, 118].map((x) =>
             [16, 30, 44].map((y) => (
               <rect key={`${x}-${y}`} x={x} y={y} width="2" height="6" rx="1" fill={dark ? '#0B0C0E' : 'rgba(0,0,0,0.3)'} />
             )),
           )}
           <rect x="0" y="64" width="160" height="26" fill={desk} />
+          {/* C-Clamps on Clamp Desk Stand */}
+          {theme.id === 'pegdesk_clamp_figurine_stand' && (
+            <>
+              <rect x="50" y="59" width="5" height="6" rx="1" fill="#3F3F46" />
+              <rect x="105" y="59" width="5" height="6" rx="1" fill="#3F3F46" />
+            </>
+          )}
           <rect x="60" y="54" width="18" height="12" rx="2" fill="#171920" stroke="#fff" strokeWidth="0.5" />
           <rect x="86" y="54" width="14" height="12" rx="2" fill={accent} />
         </g>

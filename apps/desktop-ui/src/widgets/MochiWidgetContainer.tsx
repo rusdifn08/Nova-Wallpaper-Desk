@@ -84,6 +84,7 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
   const [liveRect, setLiveRect] = useState<Rect | null>(null);
   const [activeOp, setActiveOp] = useState<'drag' | 'resize' | null>(null);
   const [isColliding, setIsColliding] = useState(false);
+  const [isAutoFitted, setIsAutoFitted] = useState(false);
   const [tiltDeg, setTiltDeg] = useState(0);
   const [dropFxActive, setDropFxActive] = useState<{ kind: DropFxKind; animClass: string } | null>(null);
   const lastPointerRef = useRef<{ x: number; t: number }>({ x: 0, t: 0 });
@@ -197,12 +198,15 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
               otherRects,
               { width: vpW, height: wallBottomY + 50 },
               12,
+              minSize,
+              { w: ds.orig.w, h: ds.orig.h },
             )
           : clampResizeAgainstObstacles(prevRect, next, ds.dir ?? 'se', otherRects, 12);
 
       liveRectRef.current = outcome.rect;
       setLiveRect(outcome.rect);
       setIsColliding(outcome.blocked);
+      setIsAutoFitted(Boolean('autoFitted' in outcome && outcome.autoFitted));
 
       if (ds.mode === 'drag' && curTheme.hasPegboardSnap) {
         const peg = snapToPegboard(
@@ -234,6 +238,7 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       setActiveOp(null);
       setLiveRect(null);
       setIsColliding(false);
+      setIsAutoFitted(false);
       setTiltDeg(0);
       window.dispatchEvent(new CustomEvent(PEG_PREVIEW_EVENT, { detail: null }));
 
@@ -367,6 +372,8 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       } absolute flex flex-col overflow-visible transition-opacity duration-150 ${
         isColliding
           ? 'ring-2 ring-rose-500 shadow-2xl'
+          : isAutoFitted
+          ? 'ring-2 ring-[var(--accent-secondary)] shadow-2xl'
           : editing
           ? 'ring-2 ring-[var(--accent-primary)] shadow-2xl'
           : ''
@@ -471,6 +478,8 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
         <div className="pointer-events-none absolute -top-6 left-2 z-50 px-2 py-0.5 rounded-md bg-black/85 text-white text-[10px] font-mono tabular-nums shadow">
           {activeOp === 'resize'
             ? `${Math.round(r.w)} × ${Math.round(r.h)} px`
+            : isAutoFitted
+            ? `Auto-Fit ${Math.round(r.w)} × ${Math.round(r.h)} px`
             : `${Math.round(r.x)}, ${Math.round(r.y)}`}
         </div>
       )}

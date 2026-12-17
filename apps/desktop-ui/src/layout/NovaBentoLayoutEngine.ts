@@ -130,8 +130,9 @@ export function findFirstCollision(
 }
 
 /**
- * Clamps drag movement against viewport boundaries and stops cleanly at the edges of sibling cards
- * (axis-separated so dragging along a touching card edge still slides smoothly).
+ * Clamps drag movement against viewport boundaries, dynamically auto-fitting the card's size
+ * when dragged into tighter open spaces (and restoring preferred size when space opens up),
+ * falling back cleanly to axis-separated edge stopping when no valid pocket fits.
  */
 export function clampDragAgainstObstacles(
   prev: GridRect,
@@ -139,22 +140,113 @@ export function clampDragAgainstObstacles(
   others: GridRect[],
   viewport: { width: number; height: number },
   gutterPx = 12,
-): { rect: GridRect; blocked: boolean } {
+  minSize?: { w: number; h: number },
+  preferredSize?: { w: number; h: number },
+): { rect: GridRect; blocked: boolean; autoFitted?: boolean } {
   const minX = 12;
   const minY = 48;
+  const prefW = preferredSize?.w ?? desired.w;
+  const prefH = preferredSize?.h ?? desired.h;
+  const floorW = Math.max(164, Math.round((minSize?.w ?? 196) * 0.78));
+  const floorH = Math.max(96, Math.round((minSize?.h ?? 112) * 0.78));
+
+  const maxXFull = Math.max(minX, viewport.width - prefW - 12);
+  const maxYFull = Math.max(minY, viewport.height - prefH - 56);
+  const fullDesired: GridRect = {
+    x: Math.max(minX, Math.min(maxXFull, Math.round(desired.x))),
+    y: Math.max(minY, Math.min(maxYFull, Math.round(desired.y))),
+    w: prefW,
+    h: prefH,
+  };
+
+  if (!findFirstCollision(fullDesired, others, gutterPx)) {
+    return { rect: fullDesired, blocked: false, autoFitted: false };
+  }
+
+  // Smart Auto-Fit Pocket Search when dragged into tighter empty gap
+  if (minSize || preferredSize) {
+    const viewMaxX = Math.max(minX + floorW, viewport.width - 12);
+    const viewMaxY = Math.max(minY + floorH, viewport.height - 56);
+    const cx = Math.max(minX + 40, Math.min(viewMaxX - 40, desired.x + desired.w * 0.5));
+    const cy = Math.max(minY + 30, Math.min(viewMaxY - 30, desired.y + desired.h * 0.5));
+
+    const tryPocket = (horizontalFirst: boolean): GridRect | null => {
+      let leftB = minX;
+      let rightB = viewMaxX;
+      let topB = minY;
+      let bottomB = viewMaxY;
+
+      if (horizontalFirst) {
+        const ySpanTop = Math.max(minY, cy - floorH * 0.5);
+        const ySpanBot = Math.min(viewMaxY, ySpanTop + floorH);
+        for (const o of others) {
+          if (o.y + o.h + gutterPx <= ySpanTop || o.y >= ySpanBot + gutterPx) continue;
+          if (o.x + o.w + gutterPx <= cx) leftB = Math.max(leftB, o.x + o.w + gutterPx);
+          else if (o.x - gutterPx >= cx) rightB = Math.min(rightB, o.x - gutterPx);
+        }
+        const availW = Math.floor(rightB - leftB);
+        if (availW < floorW) return null;
+        const w = Math.min(prefW, availW);
+        const x = Math.max(leftB, Math.min(rightB - w, Math.round(desired.x)));
+        for (const o of others) {
+          if (o.x + o.w + gutterPx <= x || o.x >= x + w + gutterPx) continue;
+          if (o.y + o.h + gutterPx <= cy) topB = Math.max(topB, o.y + o.h + gutterPx);
+          else if (o.y - gutterPx >= cy) bottomB = Math.min(bottomB, o.y - gutterPx);
+        }
+        const availH = Math.floor(bottomB - topB);
+        if (availH < floorH) return null;
+        const h = Math.min(prefH, availH);
+        const y = Math.max(topB, Math.min(bottomB - h, Math.round(desired.y)));
+        const cand = { x, y, w, h };
+        return findFirstCollision(cand, others, gutterPx) ? null : cand;
+      } else {
+        const xSpanL = Math.max(minX, cx - floorW * 0.5);
+        const xSpanR = Math.min(viewMaxX, xSpanL + floorW);
+        for (const o of others) {
+          if (o.x + o.w + gutterPx <= xSpanL || o.x >= xSpanR + gutterPx) continue;
+          if (o.y + o.h + gutterPx <= cy) topB = Math.max(topB, o.y + o.h + gutterPx);
+          else if (o.y - gutterPx >= cy) bottomB = Math.min(bottomB, o.y - gutterPx);
+        }
+        const availH = Math.floor(bottomB - topB);
+        if (availH < floorH) return null;
+        const h = Math.min(prefH, availH);
+        const y = Math.max(topB, Math.min(bottomB - h, Math.round(desired.y)));
+        for (const o of others) {
+          if (o.y + o.h + gutterPx <= y || o.y >= y + h + gutterPx) continue;
+          if (o.x + o.w + gutterPx <= cx) leftB = Math.max(leftB, o.x + o.w + gutterPx);
+          else if (o.x - gutterPx >= cx) rightB = Math.min(rightB, o.x - gutterPx);
+        }
+        const availW = Math.floor(rightB - leftB);
+        if (availW < floorW) return null;
+        const w = Math.min(prefW, availW);
+        const x = Math.max(leftB, Math.min(rightB - w, Math.round(desired.x)));
+        const cand = { x, y, w, h };
+        return findFirstCollision(cand, others, gutterPx) ? null : cand;
+      }
+    };
+
+    const pH = tryPocket(true);
+    const pV = tryPocket(false);
+    const bestPocket =
+      pH && pV ? (pH.w * pH.h >= pV.w * pV.h ? pH : pV) : pH ?? pV;
+    if (bestPocket) {
+      return {
+        rect: bestPocket,
+        blocked: false,
+        autoFitted: bestPocket.w < prefW || bestPocket.h < prefH,
+      };
+    }
+  }
+
+  // Fallback axis-separated edge stopping when pocket is smaller than minimum readable size
   const maxX = Math.max(minX, viewport.width - desired.w - 12);
   const maxY = Math.max(minY, viewport.height - desired.h - 56);
-
   const clampedDesired: GridRect = {
     x: Math.max(minX, Math.min(maxX, Math.round(desired.x))),
     y: Math.max(minY, Math.min(maxY, Math.round(desired.y))),
     w: desired.w,
     h: desired.h,
   };
-
-  if (!findFirstCollision(clampedDesired, others, gutterPx)) {
-    return { rect: clampedDesired, blocked: false };
-  }
 
   // Axis X pass
   const candX: GridRect = { x: clampedDesired.x, y: prev.y, w: prev.w, h: prev.h };
@@ -190,6 +282,7 @@ export function clampDragAgainstObstacles(
   return {
     rect: { x: resolvedX, y: candY.y, w: prev.w, h: prev.h },
     blocked: true,
+    autoFitted: false,
   };
 }
 

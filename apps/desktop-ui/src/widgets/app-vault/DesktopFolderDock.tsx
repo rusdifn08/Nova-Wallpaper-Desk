@@ -64,6 +64,8 @@ export const DesktopFolderDock: React.FC = () => {
   const [pos, setPos] = useState<DockPos | null>(loadSavedPos);
 
   const dockRef = useRef<HTMLDivElement>(null);
+  const dockWidthRef = useRef<number>(340);
+  const expandedWidthRef = useRef<number>(340);
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -165,6 +167,26 @@ export const DesktopFolderDock: React.FC = () => {
   }, []);
 
   const toggleCollapse = (next: boolean) => {
+    const vpWNow = Math.max(480, window.innerWidth || 1280);
+    const curRect = dockRef.current?.getBoundingClientRect();
+    const measuredW = curRect?.width ?? dockWidthRef.current;
+    if (next && measuredW > 60) {
+      expandedWidthRef.current = measuredW;
+    }
+
+    setPos((cur) => {
+      if (!cur) return null;
+      const curCenter = cur.x + measuredW * 0.5;
+      const onRight = curCenter > vpWNow * 0.5;
+      if (!onRight) return cur;
+      // Right-anchored fold/unfold so collapsed pill stays cleanly against the right edge
+      if (next) {
+        return clampDockPos(cur.x + measuredW - 42, cur.y, 42, 42);
+      }
+      const expW = expandedWidthRef.current;
+      return clampDockPos(cur.x - (expW - 42), cur.y, expW, 62);
+    });
+
     setCollapsed(next);
     if (next) setOpenFolderId(null);
     try {
@@ -174,8 +196,29 @@ export const DesktopFolderDock: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!dockRef.current) return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w && w > 20) {
+        dockWidthRef.current = w;
+        if (!collapsed && w > 60) expandedWidthRef.current = w;
+      }
+    });
+    ro.observe(dockRef.current);
+    return () => ro.disconnect();
+  }, [collapsed]);
+
   const dockPos = settings?.wallpaper.desktop_vault_dock_position ?? 'bottom_left';
   const singleClick = settings?.wallpaper.desktop_vault_single_click ?? true;
+  const vpWNow = typeof window !== 'undefined' ? Math.max(480, window.innerWidth || 1280) : 1280;
+  const activeLeftX = pos
+    ? pos.x
+    : dockPos === 'top_pill'
+    ? vpWNow * 0.5 - 160
+    : 16;
+  const estWidth = collapsed ? 42 : expandedWidthRef.current;
+  const isRightSide = activeLeftX + estWidth * 0.5 > vpWNow * 0.5;
 
   const grouped = useMemo(() => {
     const map = new Map<string, typeof appShortcuts>();
@@ -252,43 +295,64 @@ export const DesktopFolderDock: React.FC = () => {
   return (
     <div
       ref={dockRef}
-      className={`fixed z-[42] flex flex-col items-start gap-2 pointer-events-none ${
-        pos ? '' : defaultAnchorClass
-      }`}
+      className={`fixed z-[42] flex flex-col gap-2 pointer-events-none ${
+        isRightSide ? 'items-end' : 'items-start'
+      } ${pos ? '' : defaultAnchorClass}`}
       style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined}
     >
       {/* Expanded Folder Popover opens upward cleanly unless anchored near top */}
       {!collapsed && !openBelow && popoverNode}
 
       {collapsed ? (
-        /* Collapsed Arrow-Only Tab (Zero Clutter) */
+        /* Collapsed Directional Arrow-Only Pill (points inward: Right when on left, Left when on right) */
         <button
           type="button"
           data-hitbox-id="vault_dock"
           onPointerDown={startDrag(true)}
           onDoubleClick={resetPosition}
-          title="Buka Folder Aplikasi (seret untuk pindah posisi, klik 2x untuk reset)"
-          className="nova-folder-dock-surface pointer-events-auto w-10 h-10 rounded-full mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl flex items-center justify-center text-[var(--accent-primary)] hover:scale-105 active:scale-95 transition-transform cursor-grab active:cursor-grabbing"
+          title={
+            isRightSide
+              ? 'Buka Folder Aplikasi (seret untuk pindah, klik 2x untuk reset)'
+              : 'Buka Folder Aplikasi (seret untuk pindah posisi, klik 2x untuk reset)'
+          }
+          className="nova-folder-dock-surface pointer-events-auto w-10 h-10 rounded-full mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex items-center justify-center text-[var(--accent-primary)] hover:scale-105 active:scale-95 transition-transform cursor-grab active:cursor-grabbing"
         >
-          <ChevronRight className="w-5 h-5" />
+          {isRightSide ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
         </button>
       ) : (
-        /* Expanded macOS/iOS Squircle Folder Portal Dock + Drag Grip + Arrow Collapse */
+        /* Expanded Studio App Folder Capsule Dock + Directional Collapse Controls */
         <div
           data-hitbox-id="vault_dock"
-          className={`nova-folder-dock-surface pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl ${
+          className={`nova-folder-dock-surface pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl ${
             isHorizontal ? 'flex-row' : 'flex-col'
           }`}
+          style={{
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 16px 36px -10px rgba(0,0,0,0.38)',
+          }}
         >
-          <button
-            type="button"
-            onPointerDown={startDrag(false)}
-            onDoubleClick={resetPosition}
-            title="Seret untuk memindahkan posisi Folder Dock (klik 2x untuk reset)"
-            className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-interactive)] cursor-grab active:cursor-grabbing shrink-0"
-          >
-            <GripVertical className="w-4 h-4" />
-          </button>
+          {/* Left-edge directional Collapse button when dock sits on the Right */}
+          {isRightSide && (
+            <button
+              type="button"
+              onClick={() => toggleCollapse(true)}
+              title="Tutup ke kanan (tampilkan tombol panah saja)"
+              className="p-1.5 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:opacity-90 cursor-pointer transition-colors shrink-0"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
+
+          {!isRightSide && (
+            <button
+              type="button"
+              onPointerDown={startDrag(false)}
+              onDoubleClick={resetPosition}
+              title="Seret untuk memindahkan posisi Folder Dock (klik 2x untuk reset)"
+              className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-interactive)] cursor-grab active:cursor-grabbing shrink-0"
+            >
+              <GripVertical className="w-4 h-4" />
+            </button>
+          )}
 
           {appFolders.slice(0, 6).map((folder) => {
             const apps = grouped.get(folder.id) ?? [];
@@ -300,7 +364,7 @@ export const DesktopFolderDock: React.FC = () => {
                 key={folder.id}
                 type="button"
                 onClick={() => setOpenFolderId((cur) => (cur === folder.id ? null : folder.id))}
-                title={`${folder.name} (${apps.length} aplikasi)`}
+                title={`${folder.name} (${apps.length} apps)`}
                 className={`group relative flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-xl transition-all cursor-pointer ${
                   isOpen
                     ? 'bg-[var(--accent-primary)]/20 ring-2 ring-[var(--accent-primary)]'
@@ -332,10 +396,10 @@ export const DesktopFolderDock: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-0.5 max-w-[56px]">
-                  <span className="text-[9px] font-bold truncate leading-tight">
+                  <span className="text-[9px] font-bold truncate leading-tight text-[var(--text-primary)]">
                     {shortFolderLabel(folder.name, folder.genre_key)}
                   </span>
-                  <span className="text-[8px] px-1 rounded-full bg-black/10 tabular-nums font-bold">
+                  <span className="text-[8px] px-1 rounded-full bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[var(--text-primary)] tabular-nums font-bold">
                     {apps.length}
                   </span>
                 </div>
@@ -343,7 +407,7 @@ export const DesktopFolderDock: React.FC = () => {
             );
           })}
 
-          {/* Non-Destructive OS Desktop Icon Clean Mode Pill + Collapse Arrow */}
+          {/* OS Desktop Icon Clean Mode Pill + Directional Collapse/Grip */}
           <div
             className={`${
               isHorizontal ? 'pl-1.5 ml-0.5 border-l' : 'pt-1 border-t'
@@ -354,27 +418,39 @@ export const DesktopFolderDock: React.FC = () => {
               onClick={() => void handleToggleOsIcons()}
               title={
                 osIconsHidden
-                  ? 'Tampilkan Ikon Bawaan Desktop Windows'
-                  : 'Mode Desktop Bersih: Sembunyikan ikon berantakan Windows secara aman'
+                  ? 'Show Windows Desktop Icons'
+                  : 'Clean Desktop: Hide OS Desktop Icons safely'
               }
               className={`px-2 py-1.5 rounded-xl text-[9px] font-extrabold flex flex-col items-center gap-0.5 cursor-pointer transition-colors ${
                 osIconsHidden
                   ? 'bg-[var(--accent-secondary)] text-white shadow-xs'
-                  : 'bg-[var(--surface-interactive)] hover:opacity-85'
+                  : 'bg-[var(--surface-interactive)] text-[var(--text-primary)] hover:opacity-85'
               }`}
             >
               {osIconsHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
               <span>{osIconsHidden ? 'Tampil' : 'Bersih'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => toggleCollapse(true)}
-              title="Tutup / Sembunyikan ke tombol panah"
-              className="p-1.5 rounded-xl bg-[var(--surface-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:opacity-90 cursor-pointer transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+            {isRightSide ? (
+              <button
+                type="button"
+                onPointerDown={startDrag(false)}
+                onDoubleClick={resetPosition}
+                title="Seret untuk memindahkan posisi Folder Dock (klik 2x untuk reset)"
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-interactive)] cursor-grab active:cursor-grabbing shrink-0"
+              >
+                <GripVertical className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => toggleCollapse(true)}
+                title="Tutup ke kiri (tampilkan tombol panah saja)"
+                className="p-1.5 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:opacity-90 cursor-pointer transition-colors shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
       )}

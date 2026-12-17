@@ -22,6 +22,11 @@ import { RoamingAnimalsLayer } from '../../companions/RoamingAnimalsLayer';
 import { GreetingBubblePill } from '../../components/craft/CraftHardware';
 import { DecorativeStickerLayer } from '../../components/craft/DecorativeStickerLayer';
 import {
+  CategorySvgIcon,
+  THEME_CATEGORIES,
+  type ThemeCategoryId,
+} from '../../components/icons/StudioIcons';
+import {
   applyGenreFencesLayout,
   applySkinToDocument,
   computeSafeBoundsJs,
@@ -104,23 +109,7 @@ export const WallpaperWindow: React.FC = () => {
   const overlapFixingRef = useRef(false);
   const spawnStickyRef = useRef<() => Promise<void>>(async () => {});
   const [themePickerOpen, setThemePickerOpen] = useState(false);
-  const [inlineThemeCat, setInlineThemeCat] = useState<
-    | 'all'
-    | 'pegboard_wall'
-    | 'pegboard_3d_desk'
-    | 'kawaii_pastel'
-    | 'modular_shelf'
-    | 'craft_pixel'
-    | 'aero_scenic'
-    | 'editorial_bento'
-    | 'anime'
-    | 'living'
-    | 'cork_photo'
-    | 'stationery'
-    | 'minimal_dark'
-    | 'seasonal'
-    | 'favorites'
-  >('all');
+  const [inlineThemeCat, setInlineThemeCat] = useState<ThemeCategoryId>('all');
   const [inlineThemeSearch, setInlineThemeSearch] = useState('');
   const [addPopoverOpen, setAddPopoverOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -951,36 +940,19 @@ export const WallpaperWindow: React.FC = () => {
 
           {/* Compact Category Filter Strip */}
           <div className="flex items-center gap-1 overflow-x-auto mochi-scroll pb-0.5">
-            {(
-              [
-                { id: 'all', label: 'Semua' },
-                { id: 'pegboard_wall', label: '🧱 Pegboard' },
-                { id: 'pegboard_3d_desk', label: '🖥️ Peg+Meja 3D' },
-                { id: 'kawaii_pastel', label: '🎀 Kawaii' },
-                { id: 'modular_shelf', label: '🪴 Rak & Nook' },
-                { id: 'craft_pixel', label: '🧵 Felt & Pond' },
-                { id: 'aero_scenic', label: '🫧 Aero & Seni' },
-                { id: 'editorial_bento', label: '📐 Bento' },
-                { id: 'anime', label: '🎌 Anime' },
-                { id: 'living', label: '🏠 Ruang' },
-                { id: 'cork_photo', label: '📌 Foto' },
-                { id: 'stationery', label: '✏️ Craft' },
-                { id: 'minimal_dark', label: '🌙 Gelap' },
-                { id: 'seasonal', label: '🎄 Musim' },
-                { id: 'favorites', label: '⭐ Favorit' },
-              ] as const
-            ).map((cat) => (
+            {THEME_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setInlineThemeCat(cat.id)}
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
                   inlineThemeCat === cat.id
                     ? 'bg-[var(--accent-primary)] text-white'
                     : 'bg-[var(--surface-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {cat.label}
+                <CategorySvgIcon category={cat.id} className="w-3 h-3 shrink-0" />
+                <span>{cat.label}</span>
               </button>
             ))}
           </div>

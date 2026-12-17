@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
+import { SupernovaLogoMark } from '../../components/icons/StudioIcons';
 import {
   CalendarDays,
   Camera,
@@ -417,11 +418,11 @@ export const CozySettingsStudioModal: React.FC = () => {
             background: 'var(--surface-widget-header, var(--surface-interactive))',
           }}
         >
-          <div className="flex items-center gap-2 flex-wrap">
-            <Settings2 className="w-4 h-4 text-[var(--accent-primary)]" />
-            <span className="text-sm font-extrabold">NovaWalldesk Studio v4.0</span>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <SupernovaLogoMark size={26} className="rounded-lg shadow-xs" />
+            <span className="text-sm font-extrabold">NovaDesk Studio</span>
             <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-bold">
-              Supernova Labs · {LAUNCH_THEMES.length} Tema
+              Supernova Labs Desktop · {LAUNCH_THEMES.length} Themes
             </span>
             {isSeasonalOverride && (
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-bold">
@@ -513,7 +514,7 @@ export const CozySettingsStudioModal: React.FC = () => {
                 • Belajar Ambis (Gelap)
               </button>
               <div className="text-[10px] text-[var(--text-muted)] px-1 pt-2">
-                Supernova Labs v4.0
+                Supernova Labs Desktop
               </div>
             </div>
           </aside>

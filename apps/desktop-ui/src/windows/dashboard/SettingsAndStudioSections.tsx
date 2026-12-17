@@ -36,6 +36,12 @@ import {
   getWallpaperLogicalViewport,
   type GridRect,
 } from '../../layout/NovaBentoLayoutEngine';
+import {
+  CategorySvgIcon,
+  FeatureBadgeSvg,
+  THEME_CATEGORIES,
+  type ThemeCategoryId,
+} from '../../components/icons/StudioIcons';
 import { ThemeDesktopMiniPreview } from '../../themes/ThemeDesktopMiniPreview';
 
 // ============================================================================
@@ -230,23 +236,7 @@ export const ThemesAndProfilesSection: React.FC = () => {
     refreshBootstrap,
   } = useMochiStore();
   const [themeSearch, setThemeSearch] = useState('');
-  const [themeCategory, setThemeCategory] = useState<
-    | 'all'
-    | 'pegboard_wall'
-    | 'pegboard_3d_desk'
-    | 'kawaii_pastel'
-    | 'modular_shelf'
-    | 'craft_pixel'
-    | 'aero_scenic'
-    | 'editorial_bento'
-    | 'anime'
-    | 'living'
-    | 'cork_photo'
-    | 'stationery'
-    | 'minimal_dark'
-    | 'seasonal'
-    | 'favorites'
-  >('all');
+  const [themeCategory, setThemeCategory] = useState<ThemeCategoryId>('all');
   const [animeSubgenre, setAnimeSubgenre] = useState<
     'all' | 'shonen' | 'cozy_ghibli' | 'cyber_dark' | 'retro_classic'
   >('all');
@@ -343,82 +333,37 @@ export const ThemesAndProfilesSection: React.FC = () => {
           </label>
         </div>
 
-        {/* Structured Category Filter Tabs */}
+        {/* Structured Category Filter Tabs (English 1-2 words, cohesive custom SVG icons) */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          {(
-            [
-              { id: 'all', label: `Semua (${LAUNCH_THEMES.length})` },
-              {
-                id: 'pegboard_wall',
-                label: `🧱 Pegboard (${LAUNCH_THEMES.filter((t) => t.category === 'pegboard_wall').length})`,
-              },
-              {
-                id: 'pegboard_3d_desk',
-                label: `🖥️ Pegboard + Meja 3D (${LAUNCH_THEMES.filter((t) => t.category === 'pegboard_3d_desk').length})`,
-              },
-              {
-                id: 'kawaii_pastel',
-                label: `🎀 Kawaii & Pastel (${LAUNCH_THEMES.filter((t) => t.category === 'kawaii_pastel').length})`,
-              },
-              {
-                id: 'modular_shelf',
-                label: `🪴 Rak & Academia (${LAUNCH_THEMES.filter((t) => t.category === 'modular_shelf').length})`,
-              },
-              {
-                id: 'craft_pixel',
-                label: `🧵 Felt & Pixel Pond (${LAUNCH_THEMES.filter((t) => t.category === 'craft_pixel').length})`,
-              },
-              {
-                id: 'aero_scenic',
-                label: `🫧 Frutiger Aero & Seni (${LAUNCH_THEMES.filter((t) => t.category === 'aero_scenic').length})`,
-              },
-              {
-                id: 'editorial_bento',
-                label: `📐 Bento Clean (${LAUNCH_THEMES.filter((t) => t.category === 'editorial_bento').length})`,
-              },
-              {
-                id: 'anime',
-                label: `🎌 Anime Universe (${LAUNCH_THEMES.filter((t) => t.category === 'anime').length})`,
-              },
-              {
-                id: 'living',
-                label: `🏠 Ruang & Kafe (${LAUNCH_THEMES.filter((t) => (t.category ?? 'living') === 'living').length})`,
-              },
-              {
-                id: 'cork_photo',
-                label: `📌 Papan Gabus & Foto (${LAUNCH_THEMES.filter((t) => t.category === 'cork_photo').length})`,
-              },
-              {
-                id: 'stationery',
-                label: `✏️ Stationery & Craft (${LAUNCH_THEMES.filter((t) => t.category === 'stationery').length})`,
-              },
-              {
-                id: 'minimal_dark',
-                label: `🌙 Minimal & Dark`,
-              },
-              {
-                id: 'seasonal',
-                label: `🎄 Musiman`,
-              },
-              {
-                id: 'favorites',
-                label: `⭐ Favorit (${favoriteThemeIds.length})`,
-              },
-            ] as const
-          ).map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setThemeCategory(c.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
-                themeCategory === c.id
-                  ? 'bg-[var(--accent-primary)] text-white shadow-xs'
-                  : 'bg-[var(--surface-interactive)] hover:bg-[var(--surface-interactive)]/80'
-              }`}
-            >
-              {c.label}
-            </button>
-          ))}
+          {THEME_CATEGORIES.map((c) => {
+            const count =
+              c.id === 'all'
+                ? LAUNCH_THEMES.length
+                : c.id === 'favorites'
+                ? favoriteThemeIds.length
+                : c.id === 'minimal_dark'
+                ? LAUNCH_THEMES.filter((t) => t.category === 'minimal_dark' || t.dayPalette.isDark).length
+                : c.id === 'living'
+                ? LAUNCH_THEMES.filter((t) => (t.category ?? 'living') === 'living').length
+                : LAUNCH_THEMES.filter((t) => t.category === c.id).length;
+
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setThemeCategory(c.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  themeCategory === c.id
+                    ? 'bg-[var(--accent-primary)] text-white shadow-xs'
+                    : 'bg-[var(--surface-interactive)] text-[var(--text-primary)] hover:opacity-85'
+                }`}
+              >
+                <CategorySvgIcon category={c.id} className="w-3.5 h-3.5 shrink-0" />
+                <span>{c.label}</span>
+                <span className="opacity-75 text-[10.5px] tabular-nums">({count})</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Anime Subgenre Filter + Direct Theme Audio & Custom OST Bar */}
@@ -575,18 +520,18 @@ export const ThemesAndProfilesSection: React.FC = () => {
                 {(t.hasPegboardSnap || t.has3dDeskPlane || t.dragPhysicsProfile) && (
                   <div className="flex items-center gap-1 flex-wrap mt-2">
                     {t.hasPegboardSnap && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 text-[9.5px] font-bold">
-                        🔩 Peg-Snap
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 text-[9.5px] font-bold">
+                        <FeatureBadgeSvg kind="peg_snap" className="w-3 h-3" /> Peg-Snap
                       </span>
                     )}
                     {t.has3dDeskPlane && (
-                      <span className="px-1.5 py-0.5 rounded bg-sky-500/12 text-sky-700 dark:text-sky-300 text-[9.5px] font-bold">
-                        🧊 Meja 3D
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/12 text-sky-700 dark:text-sky-300 text-[9.5px] font-bold">
+                        <FeatureBadgeSvg kind="desk_3d" className="w-3 h-3" /> 3D Desk
                       </span>
                     )}
                     {t.dragPhysicsProfile && (
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-bold">
-                        ✨ Drag FX
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-bold">
+                        <FeatureBadgeSvg kind="drag_fx" className="w-3 h-3" /> Drag FX
                       </span>
                     )}
                   </div>

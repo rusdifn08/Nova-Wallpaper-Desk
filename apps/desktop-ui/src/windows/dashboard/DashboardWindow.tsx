@@ -24,6 +24,7 @@ import { getThemeDef, LAUNCH_THEMES } from '../../themes/themeCatalog';
 import { OpenBookJournalModal } from '../journal/OpenBookJournalModal';
 import { OnboardingWizard } from '../onboarding/OnboardingWizard';
 import { CozySettingsStudioModal } from '../settings-studio/CozySettingsStudioModal';
+import { SupernovaLogoMark } from '../../components/icons/StudioIcons';
 import { AppManagerDashboardSection } from '../../widgets/apps/AppGenreFoldersWidget';
 import { PomodoroWidgetBody, QuickTodoWidgetBody, WellnessWidgetBody } from '../../widgets/WallpaperWidgets';
 import {
@@ -143,15 +144,13 @@ export const DashboardWindow: React.FC = () => {
       {/* Sidebar */}
       <aside className="w-60 shrink-0 border-r border-[var(--border-subtle)] p-4 flex flex-col gap-3 bg-[var(--surface-widget)]">
         <div className="flex items-center gap-3 px-2 py-1.5 rounded-2xl bg-gradient-to-r from-[var(--accent-primary)]/12 to-transparent border border-[var(--border-subtle)]/60">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white flex items-center justify-center text-lg shadow-md">
-            🍡
-          </div>
+          <SupernovaLogoMark size={40} className="shadow-md rounded-[10px]" />
           <div className="min-w-0">
             <div className="text-sm font-extrabold truncate" style={{ fontFamily: 'var(--font-display)' }}>
-              NovaWalldesk
+              NovaDesk
             </div>
             <div className="text-[10px] font-semibold text-[var(--text-secondary)] truncate">
-              Supernova Labs Studio
+              Supernova Labs Desktop
             </div>
           </div>
         </div>
@@ -314,10 +313,10 @@ export const DashboardWindow: React.FC = () => {
               <div className="mochi-widget-surface p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <div className="text-sm font-bold flex items-center gap-1.5 text-[var(--accent-primary)]">
-                    🖥️ Desktop Wallpaper Layer
+                    <AppWindow className="w-4 h-4" /> Desktop Wallpaper Layer
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                    Runs directly behind your desktop icons with 12 animated PixiJS themes, time-of-day lighting, weather particles, living habit plants, and customizable drag-and-drop widgets.
+                    Runs directly behind your desktop icons with interactive room scenes, time-of-day lighting, weather particles, living habit plants, and customizable drag-and-drop widgets.
                   </p>
                   <div className="flex gap-2 mt-3">
                     <button
@@ -325,7 +324,7 @@ export const DashboardWindow: React.FC = () => {
                       onClick={() => setTab('themes')}
                       className="px-3 py-1.5 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-semibold cursor-pointer"
                     >
-                      Browse 38 Themes
+                      Browse {LAUNCH_THEMES.length} Themes
                     </button>
                     <button
                       type="button"
@@ -339,7 +338,7 @@ export const DashboardWindow: React.FC = () => {
 
                 <div>
                   <div className="text-sm font-bold flex items-center gap-1.5 text-[var(--accent-secondary)]">
-                    🐾 Non-Blocking Always-On-Top Overlay
+                    <Heart className="w-4 h-4" /> Non-Blocking Always-On-Top Overlay
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
                     Roaming cats, ducklings, shiba pups, butterflies, and optional mini timer/wellness pills float gently above your active apps without covering your workspace or blocking mouse clicks!

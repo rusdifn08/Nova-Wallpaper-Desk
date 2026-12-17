@@ -337,3 +337,76 @@ html[data-surface-mode="light"][data-theme-id="kawaii_blue_cats_plants"] .mochi-
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     0 14px 26px -10px rgba(37, 99, 235, 0.22);
 }
+
+/* 10. BESPOKE PER-THEME ARCHITECTURES FOR ACADEMIA, CRAFT PIXEL, BENTO & PEGBOARD/3D DESK */
+html[data-surface-mode="dark"][data-theme-id="shelf_dark_academia_nook"] .mochi-widget-surface {
+  --surface-widget: rgba(34, 22, 17, 0.95);
+  --surface-widget-elevated: rgba(48, 32, 24, 0.98);
+  --surface-interactive: rgba(74, 48, 36, 0.88);
+  --border-subtle: rgba(217, 119, 6, 0.40);
+  --text-primary: #FDF6E7;
+  --text-secondary: #E4D2BA;
+  --text-muted: #C2A88B;
+  background-color: var(--surface-widget);
+  border-radius: 10px !important;
+  border: 1.5px solid rgba(217, 119, 6, 0.52);
+  box-shadow:
+    inset 0 0 0 1px rgba(253, 230, 138, 0.14),
+    0 16px 32px -10px rgba(0, 0, 0, 0.72);
+}
+
+html[data-surface-mode="light"][data-theme-id="shelf_autumn_doodle_desk"] .mochi-widget-surface {
+  --surface-widget: #FFFBF0;
+  --surface-interactive: rgba(253, 230, 138, 0.45);
+  --border-subtle: rgba(180, 83, 9, 0.30);
+  background-color: #FFFBF0;
+  background-image: radial-gradient(rgba(180, 83, 9, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border-radius: 12px !important;
+  border: 1.5px solid rgba(180, 83, 9, 0.38);
+  box-shadow: 3px 3px 0 rgba(120, 53, 15, 0.18), 0 12px 24px -10px rgba(120, 53, 15, 0.18);
+}
+
+html[data-surface-mode="light"][data-theme-id="craft_ducky_frog_pixel_pond"] .mochi-widget-surface {
+  --surface-widget: #FFFDF5;
+  --surface-interactive: rgba(167, 243, 208, 0.45);
+  --border-subtle: #15803D;
+  background-color: #FFFDF5;
+  border-radius: 8px !important;
+  border: 2px solid #166534 !important;
+  box-shadow: 4px 4px 0 rgba(22, 101, 52, 0.75) !important;
+}
+
+html[data-surface-mode="dark"][data-theme-id="pegdesk_gamer_modular_rgb"] .mochi-widget-surface {
+  --surface-widget: rgba(15, 19, 32, 0.94);
+  --surface-widget-elevated: rgba(24, 30, 48, 0.98);
+  --surface-interactive: rgba(42, 54, 84, 0.88);
+  border-radius: 10px !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.52) !important;
+  box-shadow:
+    0 0 18px -4px rgba(56, 189, 248, 0.32),
+    0 14px 28px -10px rgba(0, 0, 0, 0.72) !important;
+}
+
+html[data-surface-mode="light"][data-theme-id="pegdesk_cozy_dotgrid_retro"] .mochi-widget-surface {
+  --surface-widget: #FFFDF7;
+  --surface-interactive: rgba(243, 226, 199, 0.72);
+  background-color: #FFFDF7;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 23px,
+    rgba(224, 122, 95, 0.14) 24px
+  );
+  border-radius: 12px !important;
+  border: 1.5px solid rgba(180, 100, 60, 0.32) !important;
+}
+
+html[data-surface-mode="light"][data-theme-id="bento_that_girl_neutral"] .mochi-widget-surface {
+  --surface-widget: #FAF6F1;
+  --surface-interactive: rgba(230, 219, 208, 0.72);
+  background-color: #FAF6F1 !important;
+  border-radius: 26px !important;
+  border: 1px solid rgba(164, 136, 116, 0.28) !important;
+  box-shadow: 0 8px 20px -6px rgba(100, 78, 62, 0.12) !important;
+}
