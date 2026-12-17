@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GripVertical, Layers, Lock, Unlock, X } from 'lucide-react';
-import type { WidgetInstance } from '../bindings';
+import { commands, type WidgetInstance } from '../bindings';
 import { RedBinderClipSvg, StarPushPinSvg } from '../components/craft/CraftHardware';
+import { snapToPegboard } from '../engine/pegboard/PegboardSnapSolver';
+import { PEG_PREVIEW_EVENT, type PegPreviewEventDetail } from '../engine/pegboard/PegboardWallSurface';
+import { resolveDragPhysicsStrategy, type DropFxKind } from '../engine/physics/DragPhysicsEngine';
 import {
   clampDragAgainstObstacles,
   clampResizeAgainstObstacles,
@@ -10,6 +13,9 @@ import {
   resolveNonOverlappingRect,
   type GridRect,
 } from '../layout/NovaBentoLayoutEngine';
+import { useMochiStore } from '../store/useMochiStore';
+import { resolveEffectiveThemeId } from '../themes/seasonalResolver';
+import { getThemeDef } from '../themes/themeCatalog';
 import { type ThemeDesignKit } from '../themes/themeDesignKits';
 
 function getArtifactClass(widgetType: string): string {
@@ -78,7 +84,27 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
   const [liveRect, setLiveRect] = useState<Rect | null>(null);
   const [activeOp, setActiveOp] = useState<'drag' | 'resize' | null>(null);
   const [isColliding, setIsColliding] = useState(false);
+  const [tiltDeg, setTiltDeg] = useState(0);
+  const [dropFxActive, setDropFxActive] = useState<{ kind: DropFxKind; animClass: string } | null>(null);
+  const lastPointerRef = useRef<{ x: number; t: number }>({ x: 0, t: 0 });
   const liveRectRef = useRef<Rect | null>(null);
+
+  const settings = useMochiStore((s) => s.settings);
+  const performanceMode = useMochiStore((s) => s.performanceMode);
+  const dragPrefs = useMochiStore((s) => s.dragPhysicsPrefs);
+  const { effectiveThemeId } = resolveEffectiveThemeId(settings);
+  const activeTheme = getThemeDef(effectiveThemeId);
+  const dragStrategy = resolveDragPhysicsStrategy(
+    activeTheme,
+    dragPrefs?.drag_physics_intensity,
+    performanceMode === 'paused_0',
+  );
+  const strategyRef = useRef(dragStrategy);
+  strategyRef.current = dragStrategy;
+  const themeRef = useRef(activeTheme);
+  themeRef.current = activeTheme;
+  const sfxEnabledRef = useRef(dragPrefs?.drag_physics_sfx_enabled !== false);
+  sfxEnabledRef.current = dragPrefs?.drag_physics_sfx_enabled !== false;
   const siblingsRef = useRef<WidgetInstance[]>(siblingWidgets);
   siblingsRef.current = siblingWidgets;
   const extraObstaclesRef = useRef<GridRect[]>(extraObstacles);
@@ -102,20 +128,34 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       if (!ds) return;
       const dx = e.clientX - ds.startX;
       const dy = e.clientY - ds.startY;
-      const snap = (v: number) => (e.altKey ? Math.round(v) : Math.round(v / 8) * 8);
+      const strat = strategyRef.current;
+      const curTheme = themeRef.current;
+      const gridStep = strat.snapMode === 'pixel_4px' ? 4 : 8;
+      const snap = (v: number) => (e.altKey ? Math.round(v) : Math.round(v / gridStep) * gridStep);
 
       const vpW = Math.max(400, window.innerWidth);
       const vpH = Math.max(300, window.innerHeight);
+      const wallBottomY = curTheme.has3dDeskPlane
+        ? Math.round(vpH * (1 - (curTheme.deskPlaneHeightPct ?? 28) / 100))
+        : vpH - 44;
       const minSize = getMinSizeForWidgetType(widgetRef.current.widget_type);
       const minW = minSize.w;
       const minH = minSize.h;
       const maxW = Math.max(320, vpW - 24);
-      const maxH = Math.max(240, vpH - 24);
+      const maxH = Math.max(240, wallBottomY - 24);
+
+      if (ds.mode === 'drag') {
+        const nowMs = performance.now();
+        const dt = Math.max(8, nowMs - (lastPointerRef.current.t || nowMs - 16));
+        const vx = ((e.clientX - lastPointerRef.current.x) / dt) * 16;
+        lastPointerRef.current = { x: e.clientX, t: nowMs };
+        setTiltDeg(strat.computeTilt(vx));
+      }
 
       let next: Rect;
       if (ds.mode === 'drag') {
         const nx = Math.max(8, Math.min(vpW - Math.min(ds.orig.w, 60) - 8, snap(ds.orig.x + dx)));
-        const ny = Math.max(8, Math.min(vpH - 44, snap(ds.orig.y + dy)));
+        const ny = Math.max(8, Math.min(Math.max(20, wallBottomY - ds.orig.h - 6), snap(ds.orig.y + dy)));
         next = { ...ds.orig, x: nx, y: ny };
       } else {
         const dir = ds.dir ?? 'se';
@@ -151,41 +191,100 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       const prevRect = liveRectRef.current ?? ds.orig;
       const outcome =
         ds.mode === 'drag'
-          ? clampDragAgainstObstacles(prevRect, next, otherRects, { width: vpW, height: vpH }, 12)
+          ? clampDragAgainstObstacles(
+              prevRect,
+              next,
+              otherRects,
+              { width: vpW, height: wallBottomY + 40 },
+              12,
+            )
           : clampResizeAgainstObstacles(prevRect, next, ds.dir ?? 'se', otherRects, 12);
 
       liveRectRef.current = outcome.rect;
       setLiveRect(outcome.rect);
       setIsColliding(outcome.blocked);
+
+      if (ds.mode === 'drag' && curTheme.hasPegboardSnap) {
+        const peg = snapToPegboard(
+          outcome.rect.x,
+          outcome.rect.y,
+          outcome.rect.w,
+          outcome.rect.h,
+          curTheme.pegPattern ?? 'skadis_staggered',
+          curTheme.pegStepX ?? 32,
+          curTheme.pegStepY ?? 48,
+          otherRects,
+          { width: vpW, height: vpH, wallBottomY },
+        );
+        const detail: PegPreviewEventDetail = {
+          active: true,
+          rect: { x: peg.x, y: peg.y, w: outcome.rect.w, h: outcome.rect.h },
+          holes: peg.holePoints,
+        };
+        window.dispatchEvent(new CustomEvent(PEG_PREVIEW_EVENT, { detail }));
+      }
     };
 
     const onUp = () => {
       if (!dragState.current) return;
+      const mode = dragState.current.mode;
       const finalRect = liveRectRef.current;
       dragState.current = null;
       liveRectRef.current = null;
       setActiveOp(null);
       setLiveRect(null);
       setIsColliding(false);
+      setTiltDeg(0);
+      window.dispatchEvent(new CustomEvent(PEG_PREVIEW_EVENT, { detail: null }));
+
       if (finalRect) {
-        let committed = finalRect;
+        const strat = strategyRef.current;
+        const curTheme = themeRef.current;
+        const vpW = Math.max(640, window.innerWidth);
+        const vpH = Math.max(480, window.innerHeight);
+        const wallBottomY = curTheme.has3dDeskPlane
+          ? Math.round(vpH * (1 - (curTheme.deskPlaneHeightPct ?? 28) / 100))
+          : vpH - 44;
         const otherRects = [
           ...siblingsRef.current
             .filter((s) => s.id !== widgetRef.current.id && s.is_visible)
             .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height })),
           ...extraObstaclesRef.current,
         ];
-        if (findFirstCollision(finalRect, otherRects, 10)) {
+
+        let committed = finalRect;
+        if (mode === 'drag' && curTheme.hasPegboardSnap) {
+          const peg = snapToPegboard(
+            finalRect.x,
+            finalRect.y,
+            finalRect.w,
+            finalRect.h,
+            curTheme.pegPattern ?? 'skadis_staggered',
+            curTheme.pegStepX ?? 32,
+            curTheme.pegStepY ?? 48,
+            otherRects,
+            { width: vpW, height: vpH, wallBottomY },
+          );
+          committed = { ...finalRect, x: peg.x, y: peg.y };
+        } else if (findFirstCollision(finalRect, otherRects, 10)) {
           committed = resolveNonOverlappingRect(
             finalRect,
             otherRects,
-            {
-              width: Math.max(640, window.innerWidth),
-              height: Math.max(480, window.innerHeight),
-            },
+            { width: vpW, height: vpH },
             12,
           );
         }
+
+        if (mode === 'drag') {
+          if (sfxEnabledRef.current) {
+            void commands.playDragSfx(strat.dropSfx);
+          }
+          if (strat.dropFx !== 'none' || strat.dropAnimClass) {
+            setDropFxActive({ kind: strat.dropFx, animClass: strat.dropAnimClass });
+            setTimeout(() => setDropFxActive(null), 460);
+          }
+        }
+
         onUpdateRef.current({
           ...widgetRef.current,
           pos_x: Math.round(committed.x),
@@ -217,10 +316,14 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       w: widget.width,
       h: widget.height,
     };
+    lastPointerRef.current = { x: e.clientX, t: performance.now() };
     dragState.current = { mode: 'drag', startX: e.clientX, startY: e.clientY, orig };
     liveRectRef.current = orig;
     setActiveOp('drag');
     setLiveRect(orig);
+    if (sfxEnabledRef.current) {
+      void commands.playDragSfx(strategyRef.current.liftSfx);
+    }
   };
 
   const startResize = (dir: ResizeDir) => (e: React.PointerEvent) => {
@@ -259,7 +362,9 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
       data-editing={editing ? 'true' : 'false'}
       data-dragging={activeOp === 'drag' ? 'true' : 'false'}
       onPointerDown={() => onBringToFront?.(widget.id)}
-      className={`nova-artifact mochi-widget-container mochi-widget-surface ${artifactClass} absolute flex flex-col overflow-visible transition-opacity duration-150 ${
+      className={`nova-artifact mochi-widget-container mochi-widget-surface ${artifactClass} ${
+        dropFxActive?.animClass ?? ''
+      } absolute flex flex-col overflow-visible transition-opacity duration-150 ${
         isColliding
           ? 'ring-2 ring-rose-500 shadow-2xl'
           : editing
@@ -273,8 +378,52 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
         height: `${r.h}px`,
         zIndex: activeOp ? Math.max(widget.z_index, 48) : widget.z_index,
         opacity: effectiveOpacity,
+        transform:
+          activeOp === 'drag'
+            ? `scale(${dragStrategy.liftScale}) rotate(${tiltDeg}deg)`
+            : undefined,
+        transition: activeOp ? 'box-shadow 120ms ease' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease',
       }}
     >
+      {/* Pegboard Mounting Hardware (J-Hook / Wooden Dowel) */}
+      {activeTheme.hasPegboardSnap && (
+        <div
+          className={`pointer-events-none absolute -top-2 inset-x-7 flex justify-between z-20 transition-transform duration-150 ${
+            activeOp === 'drag' ? '-translate-y-1' : ''
+          }`}
+        >
+          {[0, 1].map((idx) => (
+            <span
+              key={idx}
+              className="w-3.5 h-3.5 rounded-full border shadow-sm"
+              style={{
+                background:
+                  activeTheme.hookStyle === 'wood_dowel'
+                    ? 'linear-gradient(135deg, #E2B887, #A87442)'
+                    : 'linear-gradient(135deg, #D1D5DB, #4B5563)',
+                borderColor: 'rgba(0,0,0,0.35)',
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Drop Visual FX Layer (16-bit water ripple / Aero rising glass bubbles) */}
+      {dropFxActive?.kind === 'pixel_ripple' && (
+        <div className="pointer-events-none absolute -inset-2 rounded-2xl border-2 border-sky-400 nova-drop-pixel-ripple z-30" />
+      )}
+      {dropFxActive?.kind === 'aero_bubbles' && (
+        <div className="pointer-events-none absolute -top-4 right-4 flex gap-1.5 z-30">
+          {[8, 12, 6].map((sz, idx) => (
+            <span
+              key={idx}
+              className="rounded-full border border-white/90 bg-sky-200/70 nova-drop-aero-bubble"
+              style={{ width: `${sz}px`, height: `${sz}px`, animationDelay: `${idx * 65}ms` }}
+            />
+          ))}
+        </div>
+      )}
+
       {/* Theme-Specific Card Hardware & Decorative Props */}
       {designKit.cardHardware === 'binder_or_pin' && (
         <div className="pointer-events-none absolute -top-4 right-5 z-20 scale-75">

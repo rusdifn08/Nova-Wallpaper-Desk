@@ -20,9 +20,27 @@ pub enum SfxCue {
         family: u8,
         cue_kind: u8,
     },
+    // v7.0 Category-Aware Drag Physics Foley Cues (0..=10)
+    DragPhysics(u8),
 }
 
 impl SfxCue {
+    pub fn drag_physics(key: &str) -> Self {
+        let code = match key {
+            "peg_lift" => 0,
+            "peg_lock_wood" => 1,
+            "peg_lock_metal" => 2,
+            "wood_desk_thud" => 3,
+            "desk_lamp_click" => 4,
+            "sparkle_chime_soft" => 5,
+            "book_wood_settle" => 6,
+            "felt_plop" => 7,
+            "water_bloop_8bit" => 8,
+            "aero_bubble_pop" => 9,
+            _ => 10, // swiss_tap_lock
+        };
+        Self::DragPhysics(code)
+    }
     pub fn anime_signature(theme_id: &str, cue_kind_str: &str) -> Self {
         let family = match theme_id {
             "anime_konoha_sunset" | "anime_wisteria_taisho" | "anime_soul_moonlight" => 0, // Pentatonic koto/flute
@@ -331,6 +349,11 @@ impl ActiveSfx {
                 3 => 0.28,
                 _ => 0.34,
             },
+            SfxCue::DragPhysics(code) => match code {
+                5 | 9 => 0.24,
+                3 | 6 => 0.16,
+                _ => 0.11,
+            },
         };
         Self {
             cue,
@@ -403,6 +426,7 @@ impl ActiveSfx {
             SfxCue::AnimeSignature { family, cue_kind } => {
                 render_anime_cue_sample(family, cue_kind, t)
             }
+            SfxCue::DragPhysics(code) => render_drag_physics_sample(code, t),
         };
         (s * env * self.volume * 0.45).clamp(-0.9, 0.9)
     }
@@ -464,6 +488,36 @@ fn render_anime_cue_sample(family: u8, cue_kind: u8, t: f32) -> f32 {
         (2.0 * PI * freq * 2.0 * t).sin() * 0.15
     };
     fundamental * 0.42 + harmonic
+}
+
+fn render_drag_physics_sample(code: u8, t: f32) -> f32 {
+    match code {
+        // 0: peg_lift (soft crisp upward lift tick)
+        0 => (2.0 * PI * (640.0 + 380.0 * t) * t).sin() * 0.28,
+        // 1: peg_lock_wood (warm solid wooden dowel snap)
+        1 => (2.0 * PI * 310.0 * t).sin() * 0.45 + (2.0 * PI * 620.0 * t).sin() * 0.2,
+        // 2: peg_lock_metal (bright metallic J-hook snap)
+        2 => (2.0 * PI * 1380.0 * t).sin() * 0.38 + (2.0 * PI * 2150.0 * t).sin() * 0.18,
+        // 3: wood_desk_thud (warm low desk impact)
+        3 => (2.0 * PI * 145.0 * t).sin() * 0.55 * (1.0 - t * 4.0).max(0.0),
+        // 4: desk_lamp_click (mechanical tactile toggle click)
+        4 => (2.0 * PI * 1240.0 * t).sin() * 0.42,
+        // 5: sparkle_chime_soft (kawaii two-tone fairy chime)
+        5 => {
+            let f = if t < 0.09 { 1046.5 } else { 1567.98 };
+            (2.0 * PI * f * t).sin() * 0.34
+        }
+        // 6: book_wood_settle (damped hardcover thump)
+        6 => (2.0 * PI * 195.0 * t).sin() * 0.45,
+        // 7: felt_plop (soft damped wool landing)
+        7 => (2.0 * PI * 230.0 * t).sin() * 0.32,
+        // 8: water_bloop_8bit (bright retro pixel water bloop sweep)
+        8 => (2.0 * PI * (380.0 + 2400.0 * t) * t).sin() * 0.4,
+        // 9: aero_bubble_pop (glossy glassy water bubble chime)
+        9 => (2.0 * PI * (720.0 + 1850.0 * t) * t).sin() * 0.38,
+        // 10: swiss_tap_lock (ultra clean matte tap)
+        _ => (2.0 * PI * 860.0 * t).sin() * 0.32,
+    }
 }
 
 pub fn default_sound_track_ids() -> [&'static str; 17] {

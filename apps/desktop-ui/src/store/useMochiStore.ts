@@ -19,8 +19,10 @@ import {
   type DailyCheckin,
   type DailyProgressStats,
   type DecorativeSticker,
+  type Desk3DProp,
   type DistractionDetectedEvent,
   type DistractionRule,
+  type DragPhysicsPrefs,
   type Habit,
   type JournalMonthlyNote,
   type JournalPage,
@@ -113,6 +115,10 @@ interface MochiStoreState {
   themeAudioOverrides: ThemeAudioOverride[];
   powerEcoSettings: PowerEcoSettings | null;
 
+  // v7.0 Pegboard, 3D Desk Props & Category Drag Physics
+  desk3dProps: Desk3DProp[];
+  dragPhysicsPrefs: DragPhysicsPrefs | null;
+
   // Live ephemeral UI & companion states
   systemMetrics: SystemMetrics | null;
   pointerNorm: { x: number; y: number };
@@ -199,6 +205,8 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
   todayIntention: null,
   themeAudioOverrides: [],
   powerEcoSettings: null,
+  desk3dProps: [],
+  dragPhysicsPrefs: null,
 
   systemMetrics: null,
   pointerNorm: { x: 0.5, y: 0.5 },
@@ -267,6 +275,8 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
         todayIntention: d.today_intention ?? null,
         themeAudioOverrides: d.theme_audio_overrides ?? [],
         powerEcoSettings: d.power_eco_settings ?? null,
+        desk3dProps: d.desk_3d_props ?? [],
+        dragPhysicsPrefs: d.drag_physics_prefs ?? null,
       });
     } else {
       set({ loading: false, error: res.error.message });

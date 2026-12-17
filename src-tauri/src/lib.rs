@@ -4,6 +4,7 @@ pub mod commands_v2;
 pub mod commands_v3;
 pub mod commands_v5;
 pub mod commands_v6;
+pub mod commands_v7;
 pub mod protocol;
 pub mod state;
 pub mod tray;
@@ -172,6 +173,13 @@ pub fn build_specta_builder() -> Builder<tauri::Wry> {
             commands_v6::clear_theme_custom_audio_file,
             commands_v6::get_power_eco_settings,
             commands_v6::update_power_eco_settings,
+            // v7.0 Pegboard Magnetic Snap, 3D Desk Props & Drag Physics SFX
+            commands_v7::play_drag_sfx,
+            commands_v7::list_desk_3d_props,
+            commands_v7::upsert_desk_3d_prop,
+            commands_v7::delete_desk_3d_prop,
+            commands_v7::get_drag_physics_prefs,
+            commands_v7::update_drag_physics_prefs,
         ])
         .events(collect_events![
             mochi_core::PomodoroTickEvent,

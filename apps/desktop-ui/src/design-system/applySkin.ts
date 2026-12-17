@@ -61,6 +61,24 @@ export function applySkinToDocument(
     root.removeAttribute('data-anime-family');
   }
 
+  if (themeDef.pegPattern) {
+    root.setAttribute('data-peg-pattern', themeDef.pegPattern);
+  } else {
+    root.removeAttribute('data-peg-pattern');
+  }
+
+  if (themeDef.dragPhysicsProfile) {
+    root.setAttribute('data-drag-physics', themeDef.dragPhysicsProfile);
+  } else {
+    root.removeAttribute('data-drag-physics');
+  }
+
+  if (themeDef.folderThemeSkin) {
+    root.setAttribute('data-folder-skin', themeDef.folderThemeSkin);
+  } else {
+    root.removeAttribute('data-folder-skin');
+  }
+
   const skyHex = `#${themeDef.dayPalette.skyBottom.toString(16).padStart(6, '0')}`;
   const isDarkSurface = chosenPalette === 'midnight-matcha' || themeDef.dayPalette.isDark;
   root.style.setProperty(

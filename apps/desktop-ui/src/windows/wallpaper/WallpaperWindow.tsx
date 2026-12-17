@@ -49,6 +49,7 @@ import { resolveThemeDesignKit } from '../../themes/themeDesignKits';
 import { ThemeDesktopMiniPreview } from '../../themes/ThemeDesktopMiniPreview';
 import { WallpaperCanvas } from '../../themes/WallpaperCanvas';
 import { DesktopFolderDock } from '../../widgets/app-vault/DesktopFolderDock';
+import { Desk3DSurface } from '../../widgets/desk-3d/Desk3DSurface';
 import { MochiWidgetContainer } from '../../widgets/MochiWidgetContainer';
 import {
   getThemePhotoSlotSpecs,
@@ -103,8 +104,22 @@ export const WallpaperWindow: React.FC = () => {
   const spawnStickyRef = useRef<() => Promise<void>>(async () => {});
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [inlineThemeCat, setInlineThemeCat] = useState<
-    'all' | 'anime' | 'living' | 'cork_photo' | 'stationery' | 'minimal_dark' | 'seasonal' | 'favorites'
-  >('anime');
+    | 'all'
+    | 'pegboard_wall'
+    | 'pegboard_3d_desk'
+    | 'kawaii_pastel'
+    | 'modular_shelf'
+    | 'craft_pixel'
+    | 'aero_scenic'
+    | 'editorial_bento'
+    | 'anime'
+    | 'living'
+    | 'cork_photo'
+    | 'stationery'
+    | 'minimal_dark'
+    | 'seasonal'
+    | 'favorites'
+  >('all');
   const [inlineThemeSearch, setInlineThemeSearch] = useState('');
   const [addPopoverOpen, setAddPopoverOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -759,6 +774,9 @@ export const WallpaperWindow: React.FC = () => {
         onPropFeedback={(msg) => setCompanionBubble('celebrate', msg, 3200)}
       />
 
+      {/* v7.0 Interactive 3D Desk Surface & Props (Flip Clock, Pomodoro Cube 3D, Lamp, Speaker, Mug) */}
+      <Desk3DSurface theme={themeDef} />
+
       {/* Safe Area Guides during Edit Layout Mode */}
       {editLayoutMode && (
         <div
@@ -886,8 +904,15 @@ export const WallpaperWindow: React.FC = () => {
           <div className="flex items-center gap-1 overflow-x-auto mochi-scroll pb-0.5">
             {(
               [
-                { id: 'anime', label: '🎌 Anime' },
                 { id: 'all', label: 'Semua' },
+                { id: 'pegboard_wall', label: '🧱 Pegboard' },
+                { id: 'pegboard_3d_desk', label: '🖥️ Peg+Meja 3D' },
+                { id: 'kawaii_pastel', label: '🎀 Kawaii' },
+                { id: 'modular_shelf', label: '🪴 Rak & Nook' },
+                { id: 'craft_pixel', label: '🧵 Felt & Pond' },
+                { id: 'aero_scenic', label: '🫧 Aero & Seni' },
+                { id: 'editorial_bento', label: '📐 Bento' },
+                { id: 'anime', label: '🎌 Anime' },
                 { id: 'living', label: '🏠 Ruang' },
                 { id: 'cork_photo', label: '📌 Foto' },
                 { id: 'stationery', label: '✏️ Craft' },

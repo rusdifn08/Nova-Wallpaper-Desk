@@ -5,6 +5,7 @@ pub mod repos_v2;
 pub mod repos_v3;
 pub mod repos_v5;
 pub mod repos_v6;
+pub mod repos_v7;
 pub mod vault;
 
 pub use pool::MochiDb;
@@ -14,9 +15,9 @@ mod tests {
     use super::*;
     use mochi_core::{
         CreateAppFolderInput, CreateLocalEventInput, CreateTaskInput, SetThemeCustomAudioInput,
-        UpdateHabitInput, UpdatePhotoSlotCropInput, UpdatePowerEcoSettingsInput,
-        UpsertJournalPageInput, UpsertPomodoroPresetInput, UpsertStickerInput,
-        UpsertWellnessRitualInput,
+        UpdateDragPhysicsPrefsInput, UpdateHabitInput, UpdatePhotoSlotCropInput,
+        UpdatePowerEcoSettingsInput, UpsertDesk3DPropInput, UpsertJournalPageInput,
+        UpsertPomodoroPresetInput, UpsertStickerInput, UpsertWellnessRitualInput,
     };
 
     #[tokio::test]
@@ -417,5 +418,61 @@ mod tests {
         assert_eq!(eco.eco_profile, "ultra_battery");
         assert_eq!(eco.battery_static_threshold_pct, 30);
         assert_eq!(eco.suspend_idle_audio_sec, 20);
+    }
+
+    #[tokio::test]
+    async fn test_v7_desk_3d_props_and_drag_physics_prefs() {
+        use sqlx::Row;
+        let db = MochiDb::connect_in_memory().await.expect("in-memory db");
+
+        let count_row = sqlx::query("SELECT COUNT(*) as cnt FROM v7_theme_catalog")
+            .fetch_one(&db.pool)
+            .await
+            .expect("count v7 themes");
+        assert_eq!(count_row.get::<i64, _>("cnt"), 25);
+
+        let prop = repos_v7::upsert_desk_3d_prop(
+            &db.pool,
+            UpsertDesk3DPropInput {
+                id: None,
+                theme_id: "pegdesk_black_walnut_3d".into(),
+                prop_type: "pomodoro_cube_3d".into(),
+                mount_zone: "desk_surface".into(),
+                pos_x_norm: 0.62,
+                depth_z_norm: 0.45,
+                scale: 1.0,
+                state_json: "{\"cubeFace\":\"focus\"}".into(),
+                is_visible: true,
+            },
+        )
+        .await
+        .expect("upsert 3d prop");
+        assert_eq!(prop.prop_type, "pomodoro_cube_3d");
+
+        let list = repos_v7::list_desk_3d_props(&db.pool)
+            .await
+            .expect("list 3d props");
+        assert_eq!(list.len(), 1);
+
+        let prefs = repos_v7::update_drag_physics_prefs(
+            &db.pool,
+            UpdateDragPhysicsPrefsInput {
+                drag_physics_sfx_enabled: Some(true),
+                drag_physics_intensity: Some("expressive".into()),
+                desk_lamp_ambient_sync: Some(false),
+            },
+        )
+        .await
+        .expect("update drag physics prefs");
+        assert_eq!(prefs.drag_physics_intensity, "expressive");
+        assert!(!prefs.desk_lamp_ambient_sync);
+
+        repos_v7::delete_desk_3d_prop(&db.pool, &prop.id)
+            .await
+            .expect("delete 3d prop");
+        assert!(repos_v7::list_desk_3d_props(&db.pool)
+            .await
+            .expect("list after delete")
+            .is_empty());
     }
 }

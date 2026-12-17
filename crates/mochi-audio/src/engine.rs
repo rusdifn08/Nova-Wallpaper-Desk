@@ -321,6 +321,10 @@ impl AudioEngine {
         let _ = self.tx.send(AudioCmd::PlaySfx(SfxCue::from_str(cue_name)));
     }
 
+    pub fn play_drag_sfx(&self, sfx_key: &str) {
+        let _ = self.tx.send(AudioCmd::PlaySfx(SfxCue::drag_physics(sfx_key)));
+    }
+
     pub fn play_anime_cue(&self, theme_id: &str, cue_kind: &str) {
         if cue_kind == "pomo_finish" || cue_kind == "break_start" {
             let _ = self.tx.send(AudioCmd::Duck(0.30));

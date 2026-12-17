@@ -1,4 +1,5 @@
 import { ANIME_THEMES } from './anime/animeThemeRegistry';
+import { V7_THEMES } from './v7/v7ThemeRegistry';
 
 export interface ThemePhaseColors {
   skyTop: number;
@@ -32,7 +33,12 @@ export type SkinPackId =
   | 'dark-forest-study'
   | 'corkboard-denim-craft'
   | 'minimal-hitam-crt'
-  | 'festive-christmas-cork';
+  | 'festive-christmas-cork'
+  | 'handmade-felt-craft'
+  | 'frutiger-aero-gloss'
+  | 'editorial-bento-neutral'
+  | 'pegboard-metal-matte'
+  | 'pegboard-wood-oak';
 
 export type PomodoroGadgetSkinId =
   | 'ring_glass'
@@ -49,7 +55,29 @@ export interface ThemeDef {
   name: string;
   tagline: string;
   styleLabel: string;
-  category?: 'living' | 'stationery' | 'cork_photo' | 'minimal_dark' | 'seasonal' | 'anime';
+  category?:
+    | 'living'
+    | 'stationery'
+    | 'cork_photo'
+    | 'minimal_dark'
+    | 'seasonal'
+    | 'anime'
+    | 'pegboard_wall'
+    | 'pegboard_3d_desk'
+    | 'kawaii_pastel'
+    | 'modular_shelf'
+    | 'craft_pixel'
+    | 'aero_scenic'
+    | 'editorial_bento';
+  hasPegboardSnap?: boolean;
+  pegPattern?: 'dot_grid' | 'skadis_staggered';
+  pegStepX?: number;
+  pegStepY?: number;
+  has3dDeskPlane?: boolean;
+  deskPlaneHeightPct?: number;
+  dragPhysicsProfile?: string;
+  hookStyle?: 'metal_j_hook' | 'wood_dowel' | 'binder_clip' | 'washi_tape' | 'felt_stitch' | 'none';
+  folderThemeSkin?: string;
   animeVibe?: string;
   animeSubgenre?: 'shonen' | 'cozy_ghibli' | 'cyber_dark' | 'retro_classic';
   animeUiFamily?:
@@ -1632,6 +1660,7 @@ export const LAUNCH_THEMES: ThemeDef[] = [
     },
   },
   ...ANIME_THEMES,
+  ...V7_THEMES,
 ];
 
 export function getThemeDef(themeId: string): ThemeDef {

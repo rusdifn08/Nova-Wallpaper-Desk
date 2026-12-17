@@ -1039,6 +1039,54 @@ async updatePowerEcoSettings(input: UpdatePowerEcoSettingsInput) : Promise<Resul
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async playDragSfx(sfxKey: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("play_drag_sfx", { sfxKey }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listDesk3dProps() : Promise<Result<Desk3DProp[], DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_desk_3d_props") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async upsertDesk3dProp(input: UpsertDesk3DPropInput) : Promise<Result<Desk3DProp, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("upsert_desk_3d_prop", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteDesk3dProp(id: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_desk_3d_prop", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getDragPhysicsPrefs() : Promise<Result<DragPhysicsPrefs, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_drag_physics_prefs") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateDragPhysicsPrefs(input: UpdateDragPhysicsPrefsInput) : Promise<Result<DragPhysicsPrefs, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_drag_physics_prefs", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1097,7 +1145,7 @@ export type AppShortcut = { id: string; folder_id: string; name: string; target_
 export type AudioEngineSnapshot = { master_volume: number; sfx_volume: number; tracks: SoundTrackConfig[]; local_playing: boolean; local_current_track: string | null; local_playlist: LocalAudioTrack[] }
 export type AudioSettings = { master_volume: number; sfx_volume: number; sfx_enabled: boolean; auto_duck_on_break: boolean; auto_play_with_pomodoro: boolean; local_music_folder: string | null }
 export type AutoBackupStatus = { is_active: boolean; backups_dir: string; last_backup_at: number | null; last_backup_size_bytes: number; backup_count: number }
-export type BootstrapPayload = { profile: UserProfile; inventory: CompanionInventoryItem[]; shop_catalog: ShopCatalogItem[]; achievements: Achievement[]; settings: AppSettings; projects: Project[]; tasks: Task[]; habits: Habit[]; notes: Note[]; checkin: DailyCheckin; wellness: WellnessSummary; countdowns: Countdown[]; profiles: WorkspaceProfile[]; widgets: WidgetInstance[]; sound_presets: SoundscapePreset[]; distraction_rules: DistractionRule[]; pomodoro: PomodoroState; performance_mode: PerformanceMode; audio: AudioEngineSnapshot; monitors: MonitorInfo[]; custom_themes: ThemeManifest[]; roaming_pet: RoamingPetConfig; today_journal: JournalPage; monthly_note: JournalMonthlyNote; calendar_sources: CalendarSource[]; calendar_events: CalendarEvent[]; poster_quotes: PosterQuote[]; daily_progress: DailyProgressStats; work_area: WorkAreaBounds; user_photos: UserPhoto[]; photo_slots: PhotoFrameSlot[]; decorative_stickers: DecorativeSticker[]; calendar_subcalendars: CalendarSubcalendar[]; favorite_theme_ids: string[]; dismissed_seasons: string[]; auto_backup_status: AutoBackupStatus; app_folders: AppFolder[]; app_shortcuts: AppShortcut[]; pomodoro_presets?: PomodoroPreset[]; wellness_rituals?: WellnessRitualToday[]; card_visual_prefs?: CardVisualPref[]; today_intention?: TodayIntentionState; theme_audio_overrides?: ThemeAudioOverride[]; power_eco_settings?: PowerEcoSettings }
+export type BootstrapPayload = { profile: UserProfile; inventory: CompanionInventoryItem[]; shop_catalog: ShopCatalogItem[]; achievements: Achievement[]; settings: AppSettings; projects: Project[]; tasks: Task[]; habits: Habit[]; notes: Note[]; checkin: DailyCheckin; wellness: WellnessSummary; countdowns: Countdown[]; profiles: WorkspaceProfile[]; widgets: WidgetInstance[]; sound_presets: SoundscapePreset[]; distraction_rules: DistractionRule[]; pomodoro: PomodoroState; performance_mode: PerformanceMode; audio: AudioEngineSnapshot; monitors: MonitorInfo[]; custom_themes: ThemeManifest[]; roaming_pet: RoamingPetConfig; today_journal: JournalPage; monthly_note: JournalMonthlyNote; calendar_sources: CalendarSource[]; calendar_events: CalendarEvent[]; poster_quotes: PosterQuote[]; daily_progress: DailyProgressStats; work_area: WorkAreaBounds; user_photos: UserPhoto[]; photo_slots: PhotoFrameSlot[]; decorative_stickers: DecorativeSticker[]; calendar_subcalendars: CalendarSubcalendar[]; favorite_theme_ids: string[]; dismissed_seasons: string[]; auto_backup_status: AutoBackupStatus; app_folders: AppFolder[]; app_shortcuts: AppShortcut[]; pomodoro_presets?: PomodoroPreset[]; wellness_rituals?: WellnessRitualToday[]; card_visual_prefs?: CardVisualPref[]; today_intention?: TodayIntentionState; theme_audio_overrides?: ThemeAudioOverride[]; power_eco_settings?: PowerEcoSettings; desk_3d_props?: Desk3DProp[]; drag_physics_prefs?: DragPhysicsPrefs }
 export type CalendarEvent = { id: string; source_id: string; external_uid: string | null; title: string; description: string; location: string; start_at: number; end_at: number; is_all_day: boolean; local_date_key: string; reminder_minutes_before: number | null; status: string; updated_at: number }
 export type CalendarReminderEvent = { event_id: string; title: string; start_at: number; minutes_until: number }
 export type CalendarSource = { id: string; provider: string; display_name: string; source_uri: string | null; color_hex: string; sync_token: string | null; last_synced_at: number | null; is_enabled: boolean; created_at: number; updated_at: number }
@@ -1113,10 +1161,12 @@ export type DailyCheckin = { id: string; checkin_date: string; morning_intention
 export type DailyProgressStats = { focus_sessions_today: number; focus_minutes_today: number; tasks_completed_today: number }
 export type DashboardNavigateEvent = { view: string }
 export type DecorativeSticker = { id: string; profile_id: string; theme_id: string; sticker_asset_key: string; pos_x_norm: number; pos_y_norm: number; scale: number; rotation_deg: number; z_index: number; is_visible: boolean; updated_at: number }
+export type Desk3DProp = { id: string; profile_id: string; theme_id: string; prop_type: string; mount_zone: string; pos_x_norm: number; depth_z_norm: number; scale: number; state_json: string; is_visible: boolean; updated_at: number }
 export type DesktopPointerEvent = { monitor_id: string; norm_x: number; norm_y: number; logical_x: number; logical_y: number; over_desktop: boolean; clicked_widget_id: string | null }
 export type DistractionDetectedEvent = { app_name: string; window_title: string; remaining_pomo_sec: number; nudge_mode: string }
 export type DistractionRule = { id: string; match_type: string; pattern: string; category: string; nudge_mode: string; grace_period_sec: number; is_enabled: boolean }
 export type DomainError = { kind: "NotFound"; message: string } | { kind: "Validation"; message: string } | { kind: "Database"; message: string } | { kind: "InsufficientCoins"; message: string } | { kind: "Io"; message: string } | { kind: "Security"; message: string } | { kind: "Audio"; message: string } | { kind: "Wallpaper"; message: string } | { kind: "Internal"; message: string }
+export type DragPhysicsPrefs = { drag_physics_sfx_enabled: boolean; drag_physics_intensity: string; desk_lamp_ambient_sync: boolean }
 export type FocusGuardSettings = { distraction_shield_enabled: boolean; activity_tracker_opt_in: boolean; default_nudge_mode: string; grace_period_sec: number }
 export type Habit = { id: string; title: string; icon_name: string; color_hex: string; habit_type: string; target_value: number; unit_label: string; frequency_days: string; linked_plant_slot: string | null; current_streak: number; best_streak: number; freeze_tokens: number; is_archived: boolean; today_value: number; today_completed: boolean; created_at: number; updated_at: number }
 export type HeatmapDay = { date: string; focus_minutes: number; tasks_completed: number; level: number }
@@ -1161,11 +1211,13 @@ export type ThemeManifest = { id: string; name: string; version: string; author:
 export type ThemePalettePair = { sky_top: string; sky_bottom: string; accent: string; desk: string }
 export type ThemePalettes = { day: ThemePalettePair; night: ThemePalettePair }
 export type TodayIntentionState = { checkin_date: string; morning_intention: string; intention_completed: boolean }
+export type UpdateDragPhysicsPrefsInput = { drag_physics_sfx_enabled: boolean | null; drag_physics_intensity: string | null; desk_lamp_ambient_sync: boolean | null }
 export type UpdateHabitInput = { id: string; title: string | null; icon_name: string | null; color_hex: string | null; habit_type: string | null; target_value: number | null; unit_label: string | null }
 export type UpdatePersonalizationInput = { display_name: string | null; poster_quote: string | null; poster_quote_line_2?: string | null; poster_image_path: string | null; icon_safe_zone: string | null; icon_safe_margin_px: number | null; animations_enabled: boolean | null; onboarding_completed: boolean | null; show_greeting_pill?: boolean | null }
 export type UpdatePhotoSlotCropInput = { slot_id: string; crop_offset_x: number; crop_offset_y: number; zoom_scale: number; caption_override: string | null }
 export type UpdatePowerEcoSettingsInput = { eco_profile: string | null; enable_windows_eco_qos: boolean | null; ac_max_fps: number | null; battery_max_fps: number | null; battery_static_threshold_pct: number | null; disable_blur_on_battery: boolean | null; pause_on_window_occluded: boolean | null; pause_on_fullscreen_app: boolean | null; suspend_idle_audio_sec: number | null }
 export type UpdateTaskInput = { id: string; title: string | null; project_id: string | null; description_md: string | null; status: string | null; priority: number | null; quest_type: string | null; estimated_pomodoros: number | null; due_at: number | null; scheduled_start_at: number | null; scheduled_end_at: number | null; recurrence_rule: string | null; sort_order: number | null }
+export type UpsertDesk3DPropInput = { id: string | null; theme_id: string; prop_type: string; mount_zone: string; pos_x_norm: number; depth_z_norm: number; scale: number; state_json: string; is_visible: boolean }
 export type UpsertJournalPageInput = { entry_date: string; mood_score: number | null; mood_sticker: string | null; gratitude_1: string; gratitude_2: string; gratitude_3: string; story_content: string; ribbon_color_hex: string | null }
 export type UpsertNoteInput = { id: string | null; title: string; content_md: string; note_type: string; paper_style: string; is_pinned: boolean; pos_x: number | null; pos_y: number | null; width: number | null; height: number | null; rotation_deg: number | null }
 export type UpsertPomodoroPresetInput = { id: string | null; name: string; focus_minutes: number; short_break_minutes: number; long_break_minutes: number; cycles_before_long_break: number; auto_start_break: boolean; auto_start_focus: boolean; sound_chime_key: string; set_active: boolean }

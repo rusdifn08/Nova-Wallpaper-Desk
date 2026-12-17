@@ -1610,6 +1610,58 @@ pub struct UpdatePowerEcoSettingsInput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct Desk3DProp {
+    pub id: String,
+    pub profile_id: String,
+    pub theme_id: String,
+    pub prop_type: String,
+    pub mount_zone: String,
+    pub pos_x_norm: f64,
+    pub depth_z_norm: f64,
+    pub scale: f64,
+    pub state_json: String,
+    pub is_visible: bool,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct UpsertDesk3DPropInput {
+    pub id: Option<String>,
+    pub theme_id: String,
+    pub prop_type: String,
+    pub mount_zone: String,
+    pub pos_x_norm: f64,
+    pub depth_z_norm: f64,
+    pub scale: f64,
+    pub state_json: String,
+    pub is_visible: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct DragPhysicsPrefs {
+    pub drag_physics_sfx_enabled: bool,
+    pub drag_physics_intensity: String, // 'off' | 'subtle' | 'normal' | 'expressive'
+    pub desk_lamp_ambient_sync: bool,
+}
+
+impl Default for DragPhysicsPrefs {
+    fn default() -> Self {
+        Self {
+            drag_physics_sfx_enabled: true,
+            drag_physics_intensity: "normal".into(),
+            desk_lamp_ambient_sync: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct UpdateDragPhysicsPrefsInput {
+    pub drag_physics_sfx_enabled: Option<bool>,
+    pub drag_physics_intensity: Option<String>,
+    pub desk_lamp_ambient_sync: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BootstrapPayload {
     pub profile: UserProfile,
     pub inventory: Vec<CompanionInventoryItem>,
@@ -1666,4 +1718,9 @@ pub struct BootstrapPayload {
     pub theme_audio_overrides: Vec<ThemeAudioOverride>,
     #[serde(default)]
     pub power_eco_settings: PowerEcoSettings,
+    // v7.0 Pegboard, 3D Desk Props & Drag Physics Preferences
+    #[serde(default)]
+    pub desk_3d_props: Vec<Desk3DProp>,
+    #[serde(default)]
+    pub drag_physics_prefs: DragPhysicsPrefs,
 }

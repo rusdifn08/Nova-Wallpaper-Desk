@@ -1,5 +1,7 @@
 import React from 'react';
+import { commands } from '../bindings';
 import { AnimeRoomScenes } from './anime/AnimeRoomScenes';
+import { isV7Theme, V7RoomScenes } from './v7/V7RoomScenes';
 import type { ThemeDef } from './themeCatalog';
 
 /**
@@ -16,6 +18,16 @@ export const RoomBackdropLayer: React.FC<{
   const anim = animationsEnabled && !paused;
   if (theme.category === 'anime') {
     return <AnimeRoomScenes theme={theme} animationsEnabled={animationsEnabled} paused={paused} />;
+  }
+  if (isV7Theme(theme)) {
+    return (
+      <V7RoomScenes
+        theme={theme}
+        animationsEnabled={animationsEnabled}
+        paused={paused}
+        onOpenStudio={() => void commands.openDashboardWithView('audio')}
+      />
+    );
   }
   const tid = theme.id;
 

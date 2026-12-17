@@ -1,0 +1,176 @@
+/* ==========================================================================
+   NOVAUI v7.0 — PEGBOARD, 3D DESK, FELT CRAFT, FRUTIGER AERO & BENTO TOKENS
+   Supernova Labs Studio — NovaWalldesk
+   ========================================================================== */
+
+[data-peg-pattern='skadis_staggered'] {
+  --peg-step-x: 32px;
+  --peg-step-y: 48px;
+  --peg-hole-color: rgba(0, 0, 0, 0.52);
+  --peg-hole-highlight: rgba(255, 214, 130, 0.88);
+}
+
+[data-peg-pattern='dot_grid'] {
+  --peg-step-x: 24px;
+  --peg-step-y: 24px;
+  --peg-hole-color: rgba(45, 28, 14, 0.58);
+  --peg-hole-highlight: rgba(255, 184, 77, 0.9);
+}
+
+/* 1. PEGBOARD MATTE METAL & OAK SURFACES */
+[data-skin-pack='pegboard-metal-matte'] {
+  --surface-widget: rgba(34, 38, 44, 0.92);
+  --surface-widget-elevated: rgba(46, 51, 60, 0.95);
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --shadow-widget: 0 14px 26px -8px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+[data-skin-pack='pegboard-wood-oak'] {
+  --surface-widget: rgba(255, 251, 244, 0.94);
+  --surface-widget-elevated: #ffffff;
+  --border-subtle: rgba(146, 102, 58, 0.28);
+  --text-primary: #2d2219;
+  --text-secondary: #68503c;
+  --text-muted: #937862;
+  --shadow-widget: 0 12px 24px -8px rgba(72, 44, 18, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* 2. 3D PERSPECTIVE DESK SURFACE PLANE */
+.nova-3d-desk-plane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28%;
+  perspective: 1100px;
+  background: linear-gradient(
+    180deg,
+    var(--desk-surface-far, #5c3d28) 0%,
+    var(--desk-surface-mid, #4a301f) 55%,
+    var(--desk-edge-bevel, #331f13) 92%,
+    #1f120a 100%
+  );
+  border-top: 2px solid rgba(255, 232, 200, 0.16);
+  box-shadow: inset 0 18px 28px -12px rgba(0, 0, 0, 0.45);
+}
+
+.nova-3d-prop-shadow {
+  position: absolute;
+  bottom: -6px;
+  left: 10%;
+  right: 10%;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(12, 8, 4, 0.48) 0%, transparent 72%);
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+
+.nova-3d-prop[data-dragging='true'] .nova-3d-prop-shadow {
+  transform: scale(1.18) translateY(8px);
+  opacity: 0.28;
+}
+
+/* 3. HANDMADE FELT CRAFT SURFACE */
+[data-skin-pack='handmade-felt-craft'] .mochi-widget-surface {
+  background: #fff7e8 !important;
+  border: 2px dashed rgba(130, 88, 60, 0.5) !important;
+  border-radius: 22px !important;
+  box-shadow:
+    0 10px 20px -6px rgba(58, 78, 116, 0.24),
+    inset 0 2px 4px rgba(255, 255, 255, 0.88),
+    inset 0 -3px 6px rgba(145, 110, 75, 0.16) !important;
+}
+
+/* 4. FRUTIGER AERO GLOSSY AQUA GLASS */
+[data-skin-pack='frutiger-aero-gloss'] .mochi-widget-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(220, 246, 255, 0.72) 48%,
+    rgba(174, 230, 255, 0.64) 52%,
+    rgba(235, 252, 255, 0.84) 100%
+  ) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.92) !important;
+  border-radius: 20px !important;
+  color: #093452 !important;
+  box-shadow:
+    0 12px 30px -6px rgba(0, 108, 172, 0.3),
+    inset 0 2px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 8px rgba(0, 148, 214, 0.22) !important;
+}
+
+/* 5. CLEAN EDITORIAL BENTO NEUTRAL */
+[data-skin-pack='editorial-bento-neutral'] .mochi-widget-surface {
+  background: rgba(247, 241, 233, 0.94) !important;
+  border: 1px solid rgba(128, 112, 96, 0.18) !important;
+  border-radius: 24px !important;
+  color: #3a322c !important;
+  box-shadow: 0 6px 18px -4px rgba(82, 66, 52, 0.1) !important;
+}
+
+/* 6. MATCHING THEME FOLDER PORTAL DOCK SKINS */
+[data-folder-skin='felt_stitched'] .nova-folder-dock-surface {
+  border: 2px dashed rgba(130, 88, 60, 0.55) !important;
+  background: rgba(255, 246, 230, 0.95) !important;
+}
+
+[data-folder-skin='aero_gloss'] .nova-folder-dock-surface {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(186, 235, 255, 0.78)) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+}
+
+[data-folder-skin='rose_pastel'] .nova-folder-dock-surface {
+  background: rgba(253, 242, 248, 0.94) !important;
+  border-color: rgba(244, 114, 182, 0.45) !important;
+}
+
+/* 7. LIGHTWEIGHT CATEGORY DROP PHYSICS ANIMATIONS */
+@keyframes novaPegBounce {
+  0% { transform: translateY(-4px) scale(1.03); }
+  55% { transform: translateY(2px) scale(0.99); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.nova-drop-peg-bounce {
+  animation: novaPegBounce 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes novaKawaiiJelly {
+  0% { transform: scale(1.04, 0.96); }
+  50% { transform: scale(0.98, 1.03); }
+  100% { transform: scale(1, 1); }
+}
+
+.nova-drop-kawaii-jelly {
+  animation: novaKawaiiJelly 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes novaPixelRipple {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+.nova-drop-pixel-ripple {
+  animation: novaPixelRipple 420ms steps(6, end) forwards;
+}
+
+@keyframes novaBubbleFloat {
+  0% { transform: translateY(6px) scale(0.7); opacity: 0.95; }
+  100% { transform: translateY(-28px) scale(1.1); opacity: 0; }
+}
+
+.nova-drop-aero-bubble {
+  animation: novaBubbleFloat 520ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nova-drop-peg-bounce,
+  .nova-drop-kawaii-jelly,
+  .nova-drop-pixel-ripple,
+  .nova-drop-aero-bubble {
+    animation: none !important;
+  }
+}

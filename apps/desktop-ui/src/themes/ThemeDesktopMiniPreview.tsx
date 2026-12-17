@@ -30,10 +30,26 @@ type Centerpiece =
   | 'anime_system'
   | 'anime_comet'
   | 'anime_bathhouse'
-  | 'anime_island';
+  | 'anime_island'
+  | 'v7_pegboard'
+  | 'v7_pegdesk_3d'
+  | 'v7_kawaii'
+  | 'v7_shelf'
+  | 'v7_felt'
+  | 'v7_pixel_pond'
+  | 'v7_aqua_globe'
+  | 'v7_bento';
 
 function pickCenterpiece(theme: ThemeDef): Centerpiece {
   const id = theme.id;
+  if (theme.category === 'pegboard_wall') return 'v7_pegboard';
+  if (theme.category === 'pegboard_3d_desk') return 'v7_pegdesk_3d';
+  if (theme.category === 'kawaii_pastel') return 'v7_kawaii';
+  if (theme.category === 'modular_shelf') return 'v7_shelf';
+  if (id === 'craft_handmade_felt_world') return 'v7_felt';
+  if (id === 'craft_ducky_frog_pixel_pond') return 'v7_pixel_pond';
+  if (id === 'aero_aqua_globe_3d' || theme.category === 'aero_scenic') return 'v7_aqua_globe';
+  if (theme.category === 'editorial_bento') return 'v7_bento';
   if (id === 'anime_konoha_sunset' || id === 'anime_wisteria_taisho' || id === 'anime_soul_moonlight')
     return 'anime_shrine';
   if (id === 'anime_grand_line_cabin') return 'anime_porthole';
@@ -122,6 +138,74 @@ export const ThemeDesktopMiniPreview: React.FC<{ theme: ThemeDef; compact?: bool
         </g>
       )}
 
+      {cp === 'v7_pegboard' && (
+        <g>
+          {[32, 48, 64, 80, 96, 112, 128].map((x) =>
+            [18, 34, 50].map((y) => (
+              <circle key={`${x}-${y}`} cx={x} cy={y} r="1.5" fill={dark ? '#0B0C0E' : 'rgba(0,0,0,0.3)'} />
+            )),
+          )}
+          <rect x="64" y="22" width="32" height="26" rx="3" fill={card} stroke={accent} strokeWidth="1" />
+        </g>
+      )}
+      {cp === 'v7_pegdesk_3d' && (
+        <g>
+          {[38, 54, 70, 86, 102, 118].map((x) =>
+            [16, 30, 44].map((y) => (
+              <rect key={`${x}-${y}`} x={x} y={y} width="2" height="6" rx="1" fill={dark ? '#0B0C0E' : 'rgba(0,0,0,0.3)'} />
+            )),
+          )}
+          <rect x="0" y="64" width="160" height="26" fill={desk} />
+          <rect x="60" y="54" width="18" height="12" rx="2" fill="#171920" stroke="#fff" strokeWidth="0.5" />
+          <rect x="86" y="54" width="14" height="12" rx="2" fill={accent} />
+        </g>
+      )}
+      {cp === 'v7_kawaii' && (
+        <g>
+          <circle cx="80" cy="40" r="16" fill="#FFFFFF" opacity="0.88" />
+          <ellipse cx="73" cy="24" rx="4" ry="9" fill="#FFF1F2" stroke="#F472B6" strokeWidth="0.9" />
+          <ellipse cx="87" cy="24" rx="4" ry="9" fill="#FFF1F2" stroke="#F472B6" strokeWidth="0.9" />
+          <circle cx="48" cy="26" r="2.2" fill="#FDE047" />
+          <circle cx="114" cy="28" r="2.2" fill="#F472B6" />
+        </g>
+      )}
+      {cp === 'v7_shelf' && (
+        <g>
+          <rect x="44" y="14" width="72" height="54" rx="2" fill="#A47148" stroke="#5C3D28" strokeWidth="1.5" />
+          <rect x="48" y="18" width="20" height="20" fill="#F5EBE0" />
+          <rect x="70" y="18" width="20" height="20" fill="#F5EBE0" />
+          <rect x="92" y="18" width="20" height="20" fill="#F5EBE0" />
+          <circle cx="58" cy="30" r="4" fill="#2D6A4F" />
+        </g>
+      )}
+      {cp === 'v7_felt' && (
+        <g>
+          <rect x="58" y="28" width="44" height="30" rx="4" fill="#FDE68A" stroke="#92400E" strokeWidth="1.2" strokeDasharray="3 2" />
+          <polygon points="54,30 80,14 106,30" fill="#E11D48" stroke="#FFFBEB" strokeWidth="1.2" strokeDasharray="3 2" />
+        </g>
+      )}
+      {cp === 'v7_pixel_pond' && (
+        <g>
+          <rect x="44" y="18" width="72" height="46" rx="4" fill="#38BDF8" stroke="#F59E0B" strokeWidth="3" />
+          <rect x="56" y="34" width="16" height="10" rx="2" fill="#16A34A" />
+          <rect x="86" y="38" width="18" height="10" rx="2" fill="#22C55E" />
+          <rect x="90" y="32" width="10" height="7" rx="1.5" fill="#FACC15" />
+        </g>
+      )}
+      {cp === 'v7_aqua_globe' && (
+        <g>
+          <circle cx="80" cy="40" r="22" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.8" opacity="0.9" />
+          <ellipse cx="73" cy="30" rx="8" ry="4" fill="#FFFFFF" opacity="0.7" />
+          <ellipse cx="82" cy="44" rx="5" ry="3" fill="#F97316" />
+        </g>
+      )}
+      {cp === 'v7_bento' && (
+        <g>
+          <rect x="42" y="14" width="36" height="24" rx="4" fill="#D1FAE5" stroke="#FFFDF9" strokeWidth="1" />
+          <rect x="82" y="14" width="36" height="24" rx="4" fill="#FCE7F3" stroke="#FFFDF9" strokeWidth="1" />
+          <rect x="42" y="42" width="76" height="20" rx="4" fill={card} stroke={accent} strokeWidth="0.8" />
+        </g>
+      )}
       {cp === 'anime_shrine' && (
         <g>
           <circle cx="80" cy="30" r="14" fill="#FDE68A" opacity="0.82" />

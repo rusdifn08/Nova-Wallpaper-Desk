@@ -268,7 +268,7 @@ export const DesktopFolderDock: React.FC = () => {
           onPointerDown={startDrag(true)}
           onDoubleClick={resetPosition}
           title="Buka Folder Aplikasi (seret untuk pindah posisi, klik 2x untuk reset)"
-          className="pointer-events-auto w-10 h-10 rounded-full mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl flex items-center justify-center text-[var(--accent-primary)] hover:scale-105 active:scale-95 transition-transform cursor-grab active:cursor-grabbing"
+          className="nova-folder-dock-surface pointer-events-auto w-10 h-10 rounded-full mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl flex items-center justify-center text-[var(--accent-primary)] hover:scale-105 active:scale-95 transition-transform cursor-grab active:cursor-grabbing"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
@@ -276,7 +276,7 @@ export const DesktopFolderDock: React.FC = () => {
         /* Expanded macOS/iOS Squircle Folder Portal Dock + Drag Grip + Arrow Collapse */
         <div
           data-hitbox-id="vault_dock"
-          className={`pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl ${
+          className={`nova-folder-dock-surface pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl ${
             isHorizontal ? 'flex-row' : 'flex-col'
           }`}
         >

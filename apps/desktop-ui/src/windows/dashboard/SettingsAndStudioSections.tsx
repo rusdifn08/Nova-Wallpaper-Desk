@@ -54,7 +54,21 @@ export const ThemesAndProfilesSection: React.FC = () => {
   const [newProfileName, setNewProfileName] = useState('');
   const [themeSearch, setThemeSearch] = useState('');
   const [themeCategory, setThemeCategory] = useState<
-    'all' | 'anime' | 'living' | 'cork_photo' | 'stationery' | 'minimal_dark' | 'seasonal' | 'favorites'
+    | 'all'
+    | 'pegboard_wall'
+    | 'pegboard_3d_desk'
+    | 'kawaii_pastel'
+    | 'modular_shelf'
+    | 'craft_pixel'
+    | 'aero_scenic'
+    | 'editorial_bento'
+    | 'anime'
+    | 'living'
+    | 'cork_photo'
+    | 'stationery'
+    | 'minimal_dark'
+    | 'seasonal'
+    | 'favorites'
   >('all');
   const [animeSubgenre, setAnimeSubgenre] = useState<
     'all' | 'shonen' | 'cozy_ghibli' | 'cyber_dark' | 'retro_classic'
@@ -316,6 +330,34 @@ export const ThemesAndProfilesSection: React.FC = () => {
             [
               { id: 'all', label: `Semua (${LAUNCH_THEMES.length})` },
               {
+                id: 'pegboard_wall',
+                label: `🧱 Pegboard (${LAUNCH_THEMES.filter((t) => t.category === 'pegboard_wall').length})`,
+              },
+              {
+                id: 'pegboard_3d_desk',
+                label: `🖥️ Pegboard + Meja 3D (${LAUNCH_THEMES.filter((t) => t.category === 'pegboard_3d_desk').length})`,
+              },
+              {
+                id: 'kawaii_pastel',
+                label: `🎀 Kawaii & Pastel (${LAUNCH_THEMES.filter((t) => t.category === 'kawaii_pastel').length})`,
+              },
+              {
+                id: 'modular_shelf',
+                label: `🪴 Rak & Academia (${LAUNCH_THEMES.filter((t) => t.category === 'modular_shelf').length})`,
+              },
+              {
+                id: 'craft_pixel',
+                label: `🧵 Felt & Pixel Pond (${LAUNCH_THEMES.filter((t) => t.category === 'craft_pixel').length})`,
+              },
+              {
+                id: 'aero_scenic',
+                label: `🫧 Frutiger Aero & Seni (${LAUNCH_THEMES.filter((t) => t.category === 'aero_scenic').length})`,
+              },
+              {
+                id: 'editorial_bento',
+                label: `📐 Bento Clean (${LAUNCH_THEMES.filter((t) => t.category === 'editorial_bento').length})`,
+              },
+              {
                 id: 'anime',
                 label: `🎌 Anime Universe (${LAUNCH_THEMES.filter((t) => t.category === 'anime').length})`,
               },
@@ -511,6 +553,25 @@ export const ThemesAndProfilesSection: React.FC = () => {
                   )}
                 </div>
                 <div className="text-xs text-[var(--text-secondary)] mt-0.5">{t.tagline}</div>
+                {(t.hasPegboardSnap || t.has3dDeskPlane || t.dragPhysicsProfile) && (
+                  <div className="flex items-center gap-1 flex-wrap mt-2">
+                    {t.hasPegboardSnap && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 text-[9.5px] font-bold">
+                        🔩 Peg-Snap
+                      </span>
+                    )}
+                    {t.has3dDeskPlane && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/12 text-sky-700 dark:text-sky-300 text-[9.5px] font-bold">
+                        🧊 Meja 3D
+                      </span>
+                    )}
+                    {t.dragPhysicsProfile && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-bold">
+                        ✨ Drag FX
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -1863,6 +1924,70 @@ export const CompleteSettingsSection: React.FC = () => {
               );
             })}
           </div>
+        </div>
+
+        <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="text-sm font-bold">Fisika Drag &amp; Efek Suara Taktil (NovaDragPhysics v7.0)</div>
+            <button
+              type="button"
+              onClick={() => void commands.playDragSfx('peg_lock_metal')}
+              className="px-2.5 py-1 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] text-[11px] font-bold cursor-pointer hover:bg-[var(--accent-primary)] hover:text-white transition-colors"
+            >
+              ▶ Tes Suara Tema Aktif
+            </button>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2 text-xs">
+            {(
+              [
+                { id: 'off', label: 'Mati' },
+                { id: 'subtle', label: 'Halus' },
+                { id: 'normal', label: 'Normal' },
+                { id: 'expressive', label: 'Ekspresif' },
+              ] as const
+            ).map((lvl) => {
+              const cur = useMochiStore.getState().dragPhysicsPrefs?.drag_physics_intensity ?? 'normal';
+              const active = cur === lvl.id;
+              return (
+                <button
+                  key={lvl.id}
+                  type="button"
+                  onClick={async () => {
+                    await commands.updateDragPhysicsPrefs({
+                      drag_physics_sfx_enabled: null,
+                      drag_physics_intensity: lvl.id,
+                      desk_lamp_ambient_sync: null,
+                    });
+                    await refreshBootstrap();
+                  }}
+                  className={`py-2 px-2.5 rounded-xl font-bold border cursor-pointer transition-all ${
+                    active
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-interactive)]'
+                  }`}
+                >
+                  {lvl.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              checked={useMochiStore.getState().dragPhysicsPrefs?.drag_physics_sfx_enabled !== false}
+              onChange={async (e) => {
+                await commands.updateDragPhysicsPrefs({
+                  drag_physics_sfx_enabled: e.target.checked,
+                  drag_physics_intensity: null,
+                  desk_lamp_ambient_sync: null,
+                });
+                await refreshBootstrap();
+              }}
+            />
+            Aktifkan efek suara fisika drag (Peg Snap, Meja Kayu, Gelembung, Flanel)
+          </label>
         </div>
 
         <div className="mochi-widget-surface p-4 flex flex-col gap-3">
