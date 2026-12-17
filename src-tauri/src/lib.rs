@@ -2,6 +2,7 @@ pub mod commands;
 pub mod commands_apps;
 pub mod commands_v2;
 pub mod commands_v3;
+pub mod commands_v5;
 pub mod protocol;
 pub mod state;
 pub mod tray;
@@ -148,6 +149,21 @@ pub fn build_specta_builder() -> Builder<tauri::Wry> {
             commands_apps::set_windows_desktop_icons_visible,
             commands_apps::resolve_today_seasonal_theme,
             commands_apps::open_dashboard_with_view,
+            // v5.0 Bespoke Cards & Direct-On-Desktop Editing
+            commands_v5::list_pomodoro_presets,
+            commands_v5::upsert_pomodoro_preset,
+            commands_v5::delete_pomodoro_preset,
+            commands_v5::set_active_pomodoro_duration,
+            commands_v5::update_habit_inline,
+            commands_v5::list_wellness_rituals_today,
+            commands_v5::upsert_wellness_ritual,
+            commands_v5::delete_wellness_ritual,
+            commands_v5::log_wellness_ritual_step,
+            commands_v5::list_card_visual_prefs,
+            commands_v5::set_card_visual_pref,
+            commands_v5::get_today_intention,
+            commands_v5::upsert_today_intention,
+            commands_v5::spawn_sticky_note_at,
         ])
         .events(collect_events![
             mochi_core::PomodoroTickEvent,

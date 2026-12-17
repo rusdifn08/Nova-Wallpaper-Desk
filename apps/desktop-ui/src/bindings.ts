@@ -879,6 +879,118 @@ async openDashboardWithView(view: string) : Promise<Result<null, DomainError>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async listPomodoroPresets() : Promise<Result<PomodoroPreset[], DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_pomodoro_presets") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async upsertPomodoroPreset(input: UpsertPomodoroPresetInput) : Promise<Result<PomodoroPreset, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("upsert_pomodoro_preset", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deletePomodoroPreset(id: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_pomodoro_preset", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setActivePomodoroDuration(focusMin: number, shortMin: number, longMin: number) : Promise<Result<PomodoroState, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_active_pomodoro_duration", { focusMin, shortMin, longMin }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateHabitInline(input: UpdateHabitInput) : Promise<Result<Habit, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_habit_inline", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listWellnessRitualsToday() : Promise<Result<WellnessRitualToday[], DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_wellness_rituals_today") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async upsertWellnessRitual(input: UpsertWellnessRitualInput) : Promise<Result<WellnessRitualToday[], DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("upsert_wellness_ritual", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteWellnessRitual(id: string) : Promise<Result<WellnessRitualToday[], DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_wellness_ritual", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async logWellnessRitualStep(ritualId: string, delta: number) : Promise<Result<WellnessRitualToday[], DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("log_wellness_ritual_step", { ritualId, delta }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listCardVisualPrefs() : Promise<Result<CardVisualPref[], DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_card_visual_prefs") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setCardVisualPref(widgetType: string, styleVariant: string, customConfigJson: string) : Promise<Result<CardVisualPref, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_card_visual_pref", { widgetType, styleVariant, customConfigJson }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getTodayIntention() : Promise<Result<TodayIntentionState, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_today_intention") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async upsertTodayIntention(morningIntention: string, intentionCompleted: boolean) : Promise<Result<TodayIntentionState, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("upsert_today_intention", { morningIntention, intentionCompleted }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async spawnStickyNoteAt(x: number, y: number, paperStyle: string) : Promise<Result<Note, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("spawn_sticky_note_at", { x, y, paperStyle }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -937,11 +1049,12 @@ export type AppShortcut = { id: string; folder_id: string; name: string; target_
 export type AudioEngineSnapshot = { master_volume: number; sfx_volume: number; tracks: SoundTrackConfig[]; local_playing: boolean; local_current_track: string | null; local_playlist: LocalAudioTrack[] }
 export type AudioSettings = { master_volume: number; sfx_volume: number; sfx_enabled: boolean; auto_duck_on_break: boolean; auto_play_with_pomodoro: boolean; local_music_folder: string | null }
 export type AutoBackupStatus = { is_active: boolean; backups_dir: string; last_backup_at: number | null; last_backup_size_bytes: number; backup_count: number }
-export type BootstrapPayload = { profile: UserProfile; inventory: CompanionInventoryItem[]; shop_catalog: ShopCatalogItem[]; achievements: Achievement[]; settings: AppSettings; projects: Project[]; tasks: Task[]; habits: Habit[]; notes: Note[]; checkin: DailyCheckin; wellness: WellnessSummary; countdowns: Countdown[]; profiles: WorkspaceProfile[]; widgets: WidgetInstance[]; sound_presets: SoundscapePreset[]; distraction_rules: DistractionRule[]; pomodoro: PomodoroState; performance_mode: PerformanceMode; audio: AudioEngineSnapshot; monitors: MonitorInfo[]; custom_themes: ThemeManifest[]; roaming_pet: RoamingPetConfig; today_journal: JournalPage; monthly_note: JournalMonthlyNote; calendar_sources: CalendarSource[]; calendar_events: CalendarEvent[]; poster_quotes: PosterQuote[]; daily_progress: DailyProgressStats; work_area: WorkAreaBounds; user_photos: UserPhoto[]; photo_slots: PhotoFrameSlot[]; decorative_stickers: DecorativeSticker[]; calendar_subcalendars: CalendarSubcalendar[]; favorite_theme_ids: string[]; dismissed_seasons: string[]; auto_backup_status: AutoBackupStatus; app_folders: AppFolder[]; app_shortcuts: AppShortcut[] }
+export type BootstrapPayload = { profile: UserProfile; inventory: CompanionInventoryItem[]; shop_catalog: ShopCatalogItem[]; achievements: Achievement[]; settings: AppSettings; projects: Project[]; tasks: Task[]; habits: Habit[]; notes: Note[]; checkin: DailyCheckin; wellness: WellnessSummary; countdowns: Countdown[]; profiles: WorkspaceProfile[]; widgets: WidgetInstance[]; sound_presets: SoundscapePreset[]; distraction_rules: DistractionRule[]; pomodoro: PomodoroState; performance_mode: PerformanceMode; audio: AudioEngineSnapshot; monitors: MonitorInfo[]; custom_themes: ThemeManifest[]; roaming_pet: RoamingPetConfig; today_journal: JournalPage; monthly_note: JournalMonthlyNote; calendar_sources: CalendarSource[]; calendar_events: CalendarEvent[]; poster_quotes: PosterQuote[]; daily_progress: DailyProgressStats; work_area: WorkAreaBounds; user_photos: UserPhoto[]; photo_slots: PhotoFrameSlot[]; decorative_stickers: DecorativeSticker[]; calendar_subcalendars: CalendarSubcalendar[]; favorite_theme_ids: string[]; dismissed_seasons: string[]; auto_backup_status: AutoBackupStatus; app_folders: AppFolder[]; app_shortcuts: AppShortcut[]; pomodoro_presets?: PomodoroPreset[]; wellness_rituals?: WellnessRitualToday[]; card_visual_prefs?: CardVisualPref[]; today_intention?: TodayIntentionState }
 export type CalendarEvent = { id: string; source_id: string; external_uid: string | null; title: string; description: string; location: string; start_at: number; end_at: number; is_all_day: boolean; local_date_key: string; reminder_minutes_before: number | null; status: string; updated_at: number }
 export type CalendarReminderEvent = { event_id: string; title: string; start_at: number; minutes_until: number }
 export type CalendarSource = { id: string; provider: string; display_name: string; source_uri: string | null; color_hex: string; sync_token: string | null; last_synced_at: number | null; is_enabled: boolean; created_at: number; updated_at: number }
 export type CalendarSubcalendar = { id: string; source_id: string; remote_calendar_id: string; summary: string; color_hex: string; is_selected: boolean; updated_at: number }
+export type CardVisualPref = { widget_type: string; style_variant: string; custom_config_json: string; updated_at: number }
 export type CompanionInventoryItem = { id: string; item_key: string; item_category: string; is_equipped: boolean; equipped_slot: string | null; unlocked_at: number }
 export type CompanionReactionEvent = { reaction: string; message: string | null }
 export type Countdown = { id: string; title: string; target_at: number; start_at: number; color_hex: string; icon_name: string; show_on_wallpaper: boolean; created_at: number; updated_at: number }
@@ -974,6 +1087,7 @@ export type PerformanceSettings = { fps_cap: number; pause_on_fullscreen: boolea
 export type PhotoFrameSlot = { id: string; profile_id: string; theme_id: string; slot_key: string; frame_style: string; photo_id: string | null; crop_offset_x: number; crop_offset_y: number; zoom_scale: number; pos_x_norm: number | null; pos_y_norm: number | null; rotation_deg: number; caption_override: string; updated_at: number }
 export type PomodoroCompletedEvent = { mode: string; actual_duration_sec: number; coins_earned: number; xp_earned: number; next_mode: string; next_sec: number }
 export type PomodoroMode = "pomodoro" | "deep_work" | "ultradian" | "flowtime" | "short_break" | "long_break" | "custom"
+export type PomodoroPreset = { id: string; name: string; focus_minutes: number; short_break_minutes: number; long_break_minutes: number; cycles_before_long_break: number; auto_start_break: boolean; auto_start_focus: boolean; sound_chime_key: string; is_active: boolean; is_builtin: boolean; sort_order: number; created_at: number; updated_at: number }
 export type PomodoroSettings = { work_minutes: number; short_break_minutes: number; long_break_minutes: number; cycles_before_long_break: number; auto_start_breaks: boolean; auto_start_next_focus: boolean; gentle_chime: boolean }
 export type PomodoroState = { is_running: boolean; is_paused: boolean; mode: PomodoroMode; phase_label: string; remaining_sec: number; elapsed_sec: number; planned_sec: number; linked_task_id: string | null; linked_task_title: string | null; cycle_count: number; started_at: number | null }
 export type PomodoroTickEvent = { state: PomodoroState }
@@ -995,17 +1109,22 @@ export type ThemeHotspot = { id: string; label: string; x: number; y: number; ra
 export type ThemeManifest = { id: string; name: string; version: string; author: string; description: string; default_companion: string; default_sound_preset: string | null; ui_palette: string; weather_default: string; palettes: ThemePalettes; interactive_hotspots: ThemeHotspot[] }
 export type ThemePalettePair = { sky_top: string; sky_bottom: string; accent: string; desk: string }
 export type ThemePalettes = { day: ThemePalettePair; night: ThemePalettePair }
+export type TodayIntentionState = { checkin_date: string; morning_intention: string; intention_completed: boolean }
+export type UpdateHabitInput = { id: string; title: string | null; icon_name: string | null; color_hex: string | null; habit_type: string | null; target_value: number | null; unit_label: string | null }
 export type UpdatePersonalizationInput = { display_name: string | null; poster_quote: string | null; poster_quote_line_2?: string | null; poster_image_path: string | null; icon_safe_zone: string | null; icon_safe_margin_px: number | null; animations_enabled: boolean | null; onboarding_completed: boolean | null; show_greeting_pill?: boolean | null }
 export type UpdatePhotoSlotCropInput = { slot_id: string; crop_offset_x: number; crop_offset_y: number; zoom_scale: number; caption_override: string | null }
 export type UpdateTaskInput = { id: string; title: string | null; project_id: string | null; description_md: string | null; status: string | null; priority: number | null; quest_type: string | null; estimated_pomodoros: number | null; due_at: number | null; scheduled_start_at: number | null; scheduled_end_at: number | null; recurrence_rule: string | null; sort_order: number | null }
 export type UpsertJournalPageInput = { entry_date: string; mood_score: number | null; mood_sticker: string | null; gratitude_1: string; gratitude_2: string; gratitude_3: string; story_content: string; ribbon_color_hex: string | null }
 export type UpsertNoteInput = { id: string | null; title: string; content_md: string; note_type: string; paper_style: string; is_pinned: boolean; pos_x: number | null; pos_y: number | null; width: number | null; height: number | null; rotation_deg: number | null }
+export type UpsertPomodoroPresetInput = { id: string | null; name: string; focus_minutes: number; short_break_minutes: number; long_break_minutes: number; cycles_before_long_break: number; auto_start_break: boolean; auto_start_focus: boolean; sound_chime_key: string; set_active: boolean }
 export type UpsertStickerInput = { id: string | null; theme_id: string; sticker_asset_key: string; pos_x_norm: number; pos_y_norm: number; scale: number; rotation_deg: number; z_index: number; is_visible: boolean }
+export type UpsertWellnessRitualInput = { id: string | null; title: string; ritual_kind: string; icon_key: string; color_hex: string; daily_target: number; step_increment: number; unit_label: string; reminder_interval_min: number | null; is_enabled: boolean }
 export type UserPhoto = { id: string; content_sha256: string; original_filename: string; display_rel_path: string; thumb_rel_path: string; display_url: string; thumb_url: string; width_px: number; height_px: number; file_size_bytes: number; caption: string; created_at: number }
 export type UserProfile = { id: string; display_name: string; active_companion_id: string; focus_coins: number; total_xp: number; level: number; daily_focus_goal_minutes: number; daily_water_goal_ml: number; workday_start_hour: number; workday_end_hour: number; poster_quote?: string; poster_image_path?: string | null; icon_safe_zone?: string; icon_safe_margin_px?: number; animations_enabled?: boolean; onboarding_completed?: boolean; poster_quote_line_2?: string; show_greeting_pill?: boolean; last_auto_backup_at?: number | null; last_auto_backup_size_bytes?: number; created_at: number; updated_at: number }
 export type VisibilityMatrix = { wallpaper: LayerVisibility; overlay: LayerVisibility }
 export type WallpaperSettings = { layer_mode: string; monitor_mode: string; selected_monitor_id: string; theme_id: string; ui_palette: string; ui_skin_pack: string; pomodoro_gadget_skin?: string; accent_override_hex: string | null; preserve_layout_on_switch: boolean; time_override: string; weather_override: string; particle_density: number; parallax_enabled: boolean; parallax_intensity: number; widget_opacity: number; widget_blur: boolean; dim_during_focus: boolean; auto_seasonal_enabled?: boolean; base_theme_id?: string; desktop_vault_hide_os_icons?: boolean; desktop_icons_preference_set?: boolean; desktop_vault_dock_position?: string; desktop_vault_single_click?: boolean }
 export type WellnessReminderEvent = { reminder_type: string; title: string; message: string }
+export type WellnessRitualToday = { id: string; title: string; ritual_kind: string; icon_key: string; color_hex: string; daily_target: number; step_increment: number; unit_label: string; reminder_interval_min: number | null; is_enabled: boolean; is_builtin: boolean; sort_order: number; recorded_value: number }
 export type WellnessSettings = { water_reminder_enabled: boolean; water_interval_minutes: number; eye_care_20_20_20: boolean; stretch_reminder_enabled: boolean; stretch_interval_minutes: number; bedtime_reminder_hour: number }
 export type WellnessSummary = { water_today_ml: number; water_goal_ml: number; eye_care_today: number; stretch_today: number; breathing_today_sec: number }
 export type WidgetInstance = { id: string; profile_id: string; monitor_id: string; widget_type: string; pos_x: number; pos_y: number; width: number; height: number; z_index: number; opacity: number; is_locked: boolean; is_visible: boolean; config_json: string; updated_at: number }

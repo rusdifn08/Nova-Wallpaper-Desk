@@ -1,15 +1,43 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { EyeOff, GripVertical, Layers, Lock, Unlock } from 'lucide-react';
+import { GripVertical, Layers, Lock, Unlock, X } from 'lucide-react';
 import type { WidgetInstance } from '../bindings';
 import { RedBinderClipSvg, StarPushPinSvg } from '../components/craft/CraftHardware';
 import {
   clampDragAgainstObstacles,
   clampResizeAgainstObstacles,
   findFirstCollision,
+  getMinSizeForWidgetType,
   resolveNonOverlappingRect,
   type GridRect,
 } from '../layout/NovaBentoLayoutEngine';
-import { ThemeWidgetIcon, type ThemeDesignKit } from '../themes/themeDesignKits';
+import { type ThemeDesignKit } from '../themes/themeDesignKits';
+
+function getArtifactClass(widgetType: string): string {
+  switch (widgetType) {
+    case 'poster_quote':
+    case 'quote':
+      return 'nova-card-editorial-quote';
+    case 'fokus_fm':
+    case 'pomodoro':
+      return 'nova-card-pomodoro-braun';
+    case 'wellness':
+      return 'nova-card-wellness-organic';
+    case 'daily_intention':
+      return 'nova-card-intention-ribbon';
+    case 'media_controls':
+      return 'nova-card-vinyl-deck';
+    case 'system_monitor':
+      return 'nova-card-telemetry';
+    case 'habits':
+      return 'nova-card-botanical-habit';
+    case 'sound_mixer':
+      return 'nova-card-analog-mixer';
+    case 'daily_progress':
+      return 'nova-card-pocket-journal';
+    default:
+      return '';
+  }
+}
 
 type ResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -78,8 +106,9 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
 
       const vpW = Math.max(400, window.innerWidth);
       const vpH = Math.max(300, window.innerHeight);
-      const minW = 160;
-      const minH = 96;
+      const minSize = getMinSizeForWidgetType(widgetRef.current.widget_type);
+      const minW = minSize.w;
+      const minH = minSize.h;
       const maxW = Math.max(320, vpW - 24);
       const maxH = Math.max(240, vpH - 24);
 
@@ -222,13 +251,15 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
     Math.min(1, widget.opacity * globalOpacity * (dimmed ? 0.72 : 1)),
   );
   const canManipulate = editing || !widget.is_locked;
+  const artifactClass = getArtifactClass(widget.widget_type);
 
   return (
     <div
       data-hitbox-id={`widget_${widget.id}`}
       data-editing={editing ? 'true' : 'false'}
+      data-dragging={activeOp === 'drag' ? 'true' : 'false'}
       onPointerDown={() => onBringToFront?.(widget.id)}
-      className={`mochi-widget-container mochi-widget-surface absolute flex flex-col overflow-visible transition-opacity duration-150 ${
+      className={`nova-artifact mochi-widget-container mochi-widget-surface ${artifactClass} absolute flex flex-col overflow-visible transition-opacity duration-150 ${
         isColliding
           ? 'ring-2 ring-rose-500 shadow-2xl'
           : editing
@@ -294,72 +325,72 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
         </div>
       )}
 
+      {/* Zero-Chrome Idle Floating Control Pill (reveals on hover, drag, or Edit Mode) */}
+      <div
+        className="nova-artifact-chrome"
+        onPointerDown={(e) => e.stopPropagation()}
+        title={title}
+      >
+        <button
+          type="button"
+          onPointerDown={startDrag}
+          title={`Geser ${title}`}
+          className="p-1 rounded-full hover:bg-[var(--surface-interactive)] flex items-center gap-1"
+          style={{ cursor: canManipulate ? 'grab' : 'default' }}
+        >
+          <GripVertical className="w-3 h-3 opacity-80" />
+        </button>
+        {onBringToFront && (
+          <button
+            type="button"
+            title="Taruh di depan kartu lain"
+            onClick={(e) => {
+              e.stopPropagation();
+              onBringToFront(widget.id);
+            }}
+            className="p-1 rounded-full hover:bg-[var(--surface-interactive)] cursor-pointer"
+          >
+            <Layers className="w-3 h-3" />
+          </button>
+        )}
+        <button
+          type="button"
+          title={widget.is_locked ? 'Buka kunci posisi & ukuran' : 'Kunci posisi & ukuran'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onUpdateWidget({ ...widget, is_locked: !widget.is_locked });
+          }}
+          className="p-1 rounded-full hover:bg-[var(--surface-interactive)] cursor-pointer"
+        >
+          {widget.is_locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+        </button>
+        <button
+          type="button"
+          title={`Tutup ${title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onUpdateWidget({ ...widget, is_visible: false });
+          }}
+          className="p-1 rounded-full hover:bg-rose-500/20 hover:text-rose-400 cursor-pointer"
+        >
+          <X className="w-3 h-3" />
+        </button>
+      </div>
+
       {/* Inner clipped content frame */}
       <div
-        className="w-full h-full flex flex-col overflow-hidden"
+        className="w-full h-full flex flex-col overflow-hidden relative"
         style={{ borderRadius: 'inherit' }}
       >
-        {/* Header (drag anywhere on header; visible on hover or always in Edit Mode) */}
-        <div
-          className="mochi-widget-chrome flex items-center justify-between px-3 py-1.5 border-b border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-secondary)] shrink-0"
-          onPointerDown={startDrag}
-          style={{
-            cursor: canManipulate ? 'grab' : 'default',
-            fontFamily: designKit.fontDisplay,
-          }}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <GripVertical className="w-3.5 h-3.5 opacity-55 shrink-0" />
-            <span className="w-5 h-5 rounded-md bg-[var(--accent-primary)]/14 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
-              <ThemeWidgetIcon
-                widgetType={widget.widget_type}
-                kitId={designKit.id}
-                className="w-3.5 h-3.5 shrink-0"
-              />
-            </span>
-            <span className="font-bold tracking-wider text-[10.5px] uppercase truncate">{title}</span>
-          </div>
+        {/* Invisible top 18px drag strip so cards can always be repositioned effortlessly */}
+        {canManipulate && (
           <div
-            className="mochi-widget-chrome-actions flex items-center gap-1 shrink-0"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            {onBringToFront && (
-              <button
-                type="button"
-                title="Taruh di depan kartu lain"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onBringToFront(widget.id);
-                }}
-                className="p-1 rounded-md hover:bg-[var(--surface-interactive)] cursor-pointer"
-              >
-                <Layers className="w-3 h-3" />
-              </button>
-            )}
-            <button
-              type="button"
-              title={widget.is_locked ? 'Buka kunci posisi & ukuran' : 'Kunci posisi & ukuran'}
-              onClick={(e) => {
-                e.stopPropagation();
-                onUpdateWidget({ ...widget, is_locked: !widget.is_locked });
-              }}
-              className="p-1 rounded-md hover:bg-[var(--surface-interactive)] cursor-pointer"
-            >
-              {widget.is_locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-            </button>
-            <button
-              type="button"
-              title="Sembunyikan kartu ini"
-              onClick={(e) => {
-                e.stopPropagation();
-                onUpdateWidget({ ...widget, is_visible: false });
-              }}
-              className="p-1 rounded-md hover:bg-[var(--surface-interactive)] cursor-pointer"
-            >
-              <EyeOff className="w-3 h-3" />
-            </button>
-          </div>
-        </div>
+            onPointerDown={startDrag}
+            title={`Geser ${title}`}
+            className="absolute top-0 inset-x-0 h-[18px] z-20"
+            style={{ cursor: 'grab' }}
+          />
+        )}
 
         {/* Body */}
         <div className="flex-1 min-h-0 p-2.5 overflow-y-auto mochi-scroll">{children}</div>

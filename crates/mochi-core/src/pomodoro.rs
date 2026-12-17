@@ -111,6 +111,23 @@ impl PomodoroEngine {
         s.clone()
     }
 
+    /// Updates remaining/planned seconds while the timer is idle (not actively ticking).
+    pub fn apply_idle_duration(&self, settings: &PomodoroSettings) -> PomodoroState {
+        let mut s = self.inner.lock();
+        if !s.is_running {
+            let sec = match s.mode {
+                PomodoroMode::ShortBreak => settings.short_break_minutes.max(1) * 60,
+                PomodoroMode::LongBreak => settings.long_break_minutes.max(1) * 60,
+                PomodoroMode::Flowtime => 0,
+                _ => settings.work_minutes.max(1) * 60,
+            };
+            s.planned_sec = sec;
+            s.remaining_sec = sec;
+            s.elapsed_sec = 0;
+        }
+        s.clone()
+    }
+
     /// Advances the timer by 1 second. Returns Some(PomodoroCompletion) if a countdown phase finished.
     pub fn tick_one_second(&self, settings: &PomodoroSettings) -> (PomodoroState, Option<PomodoroCompletion>) {
         let mut s = self.inner.lock();

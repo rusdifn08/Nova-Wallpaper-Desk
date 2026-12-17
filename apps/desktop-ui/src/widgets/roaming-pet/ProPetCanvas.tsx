@@ -208,13 +208,58 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
       return;
     }
 
+    const readCorridorObstacles = (): { dockRight: number; barLeft: number } => {
+      try {
+        const raw = localStorage.getItem('novadesk_bottom_obstacles');
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            folderDock?: { left?: number; right?: number };
+            bottomBar?: { left?: number; right?: number };
+          };
+          return {
+            dockRight: typeof parsed.folderDock?.right === 'number' ? parsed.folderDock.right : 360,
+            barLeft:
+              typeof parsed.bottomBar?.left === 'number'
+                ? parsed.bottomBar.left
+                : Math.max(480, window.innerWidth || 1280) - 28,
+          };
+        }
+      } catch {
+        // ignore storage errors
+      }
+      return {
+        dockRight: 360,
+        barLeft: Math.max(480, window.innerWidth || 1280) - 28,
+      };
+    };
+
+    let obstacles = readCorridorObstacles();
+    const obsTimer = setInterval(() => {
+      obstacles = readCorridorObstacles();
+    }, 450);
+
     let rafId = 0;
     const tick = (ts: number) => {
       const s = stateRef.current;
       const now = Date.now();
       const vpW = Math.max(480, window.innerWidth || 1280);
-      const minX = 390; // Leave bottom-left clean for Folder Portal Dock!
-      const maxX = Math.max(minX + 80, vpW - pxW - 28);
+      const minX = Math.max(24, Math.min(vpW - pxW - 140, Math.round(obstacles.dockRight + 20)));
+      const maxX = Math.max(
+        minX + 60,
+        Math.min(vpW - pxW - 24, Math.round(obstacles.barLeft - pxW - 20)),
+      );
+
+      if (s.x < minX) {
+        s.x = minX;
+        s.dir = 1;
+        setDir(1);
+        setX(Math.round(s.x));
+      } else if (s.x > maxX) {
+        s.x = maxX;
+        s.dir = -1;
+        setDir(-1);
+        setX(Math.round(s.x));
+      }
 
       if (!frozen && !s.dragging) {
         if (s.celebrateUntil > now) {
@@ -301,7 +346,10 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearInterval(obsTimer);
+    };
   }, [config.is_enabled, config.roam_speed, config.sleep_during_focus, frozen, isFocusing, pack, pxW, pxH]);
 
   if (!config.is_enabled) return null;

@@ -1443,6 +1443,99 @@ pub struct AddAppShortcutInput {
     pub target_path: String,
 }
 
+// ============================================================================
+// v5.0 BESPOKE CARDS & DIRECT-ON-DESKTOP EDITING MODELS
+// ============================================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct PomodoroPreset {
+    pub id: String,
+    pub name: String,
+    pub focus_minutes: i64,
+    pub short_break_minutes: i64,
+    pub long_break_minutes: i64,
+    pub cycles_before_long_break: i64,
+    pub auto_start_break: bool,
+    pub auto_start_focus: bool,
+    pub sound_chime_key: String,
+    pub is_active: bool,
+    pub is_builtin: bool,
+    pub sort_order: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct UpsertPomodoroPresetInput {
+    pub id: Option<String>,
+    pub name: String,
+    pub focus_minutes: i64,
+    pub short_break_minutes: i64,
+    pub long_break_minutes: i64,
+    pub cycles_before_long_break: i64,
+    pub auto_start_break: bool,
+    pub auto_start_focus: bool,
+    pub sound_chime_key: String,
+    pub set_active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct WellnessRitualToday {
+    pub id: String,
+    pub title: String,
+    pub ritual_kind: String, // 'hydration' | 'counter' | 'boolean' | 'timer_prompt'
+    pub icon_key: String,
+    pub color_hex: String,
+    pub daily_target: f64,
+    pub step_increment: f64,
+    pub unit_label: String,
+    pub reminder_interval_min: Option<i64>,
+    pub is_enabled: bool,
+    pub is_builtin: bool,
+    pub sort_order: i64,
+    pub recorded_value: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct UpsertWellnessRitualInput {
+    pub id: Option<String>,
+    pub title: String,
+    pub ritual_kind: String,
+    pub icon_key: String,
+    pub color_hex: String,
+    pub daily_target: f64,
+    pub step_increment: f64,
+    pub unit_label: String,
+    pub reminder_interval_min: Option<i64>,
+    pub is_enabled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct CardVisualPref {
+    pub widget_type: String,
+    pub style_variant: String,
+    pub custom_config_json: String,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct UpdateHabitInput {
+    pub id: String,
+    pub title: Option<String>,
+    pub icon_name: Option<String>,
+    pub color_hex: Option<String>,
+    pub habit_type: Option<String>,
+    pub target_value: Option<f64>,
+    pub unit_label: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
+pub struct TodayIntentionState {
+    pub checkin_date: String,
+    pub morning_intention: String,
+    pub intention_completed: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BootstrapPayload {
     pub profile: UserProfile,
@@ -1486,4 +1579,13 @@ pub struct BootstrapPayload {
     // v4.0 App Manager & Genre Folders extensions
     pub app_folders: Vec<AppFolder>,
     pub app_shortcuts: Vec<AppShortcut>,
+    // v5.0 Bespoke Artifacts & Direct Editing extensions
+    #[serde(default)]
+    pub pomodoro_presets: Vec<PomodoroPreset>,
+    #[serde(default)]
+    pub wellness_rituals: Vec<WellnessRitualToday>,
+    #[serde(default)]
+    pub card_visual_prefs: Vec<CardVisualPref>,
+    #[serde(default)]
+    pub today_intention: TodayIntentionState,
 }

@@ -13,6 +13,7 @@ import {
   type CalendarReminderEvent,
   type CalendarSource,
   type CalendarSubcalendar,
+  type CardVisualPref,
   type CompanionInventoryItem,
   type Countdown,
   type DailyCheckin,
@@ -27,6 +28,7 @@ import {
   type Note,
   type PerformanceMode,
   type PhotoFrameSlot,
+  type PomodoroPreset,
   type PomodoroState,
   type PosterQuote,
   type Project,
@@ -36,9 +38,11 @@ import {
   type SystemMetrics,
   type Task,
   type ThemeManifest,
+  type TodayIntentionState,
   type UserPhoto,
   type UserProfile,
   type WellnessReminderEvent,
+  type WellnessRitualToday,
   type WellnessSummary,
   type WidgetInstance,
   type WorkAreaBounds,
@@ -96,6 +100,12 @@ interface MochiStoreState {
   appFolders: AppFolder[];
   appShortcuts: AppShortcut[];
   dashboardTargetView: string | null;
+
+  // v5.0 Direct-On-Desktop Presets, Custom Rituals, Visual Prefs & Intention
+  pomodoroPresets: PomodoroPreset[];
+  wellnessRituals: WellnessRitualToday[];
+  cardVisualPrefs: CardVisualPref[];
+  todayIntention: TodayIntentionState | null;
 
   // Live ephemeral UI & companion states
   systemMetrics: SystemMetrics | null;
@@ -177,6 +187,10 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
   appFolders: [],
   appShortcuts: [],
   dashboardTargetView: null,
+  pomodoroPresets: [],
+  wellnessRituals: [],
+  cardVisualPrefs: [],
+  todayIntention: null,
 
   systemMetrics: null,
   pointerNorm: { x: 0.5, y: 0.5 },
@@ -239,6 +253,10 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
         autoBackupStatus: d.auto_backup_status ?? null,
         appFolders: d.app_folders ?? [],
         appShortcuts: d.app_shortcuts ?? [],
+        pomodoroPresets: d.pomodoro_presets ?? [],
+        wellnessRituals: d.wellness_rituals ?? [],
+        cardVisualPrefs: d.card_visual_prefs ?? [],
+        todayIntention: d.today_intention ?? null,
       });
     } else {
       set({ loading: false, error: res.error.message });

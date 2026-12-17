@@ -8,23 +8,46 @@ export interface GridRect {
   h: number;
 }
 
+export const MIN_WIDGET_SIZES: Record<string, { w: number; h: number }> = {
+  calendar_agenda: { w: 256, h: 250 },
+  daily_progress: { w: 256, h: 136 },
+  todo: { w: 268, h: 220 },
+  fokus_fm: { w: 272, h: 186 },
+  pomodoro: { w: 272, h: 186 },
+  poster_quote: { w: 240, h: 112 },
+  habits: { w: 268, h: 188 },
+  sound_mixer: { w: 272, h: 214 },
+  wellness: { w: 268, h: 176 },
+  clock: { w: 204, h: 108 },
+  system_monitor: { w: 256, h: 152 },
+  countdown: { w: 220, h: 116 },
+  daily_intention: { w: 268, h: 104 },
+  media_controls: { w: 276, h: 168 },
+  quote: { w: 240, h: 108 },
+  app_folders: { w: 280, h: 210 },
+};
+
+export function getMinSizeForWidgetType(widgetType: string): { w: number; h: number } {
+  return MIN_WIDGET_SIZES[widgetType] ?? { w: 196, h: 112 };
+}
+
 export const DEFAULT_WIDGET_SIZES: Record<string, { w: number; h: number }> = {
-  calendar_agenda: { w: 268, h: 286 },
-  daily_progress: { w: 268, h: 146 },
-  todo: { w: 274, h: 262 },
-  fokus_fm: { w: 274, h: 192 },
-  pomodoro: { w: 274, h: 192 },
-  poster_quote: { w: 248, h: 108 },
-  habits: { w: 256, h: 196 },
-  sound_mixer: { w: 264, h: 224 },
-  wellness: { w: 256, h: 176 },
-  clock: { w: 220, h: 118 },
-  system_monitor: { w: 244, h: 148 },
-  countdown: { w: 236, h: 124 },
-  daily_intention: { w: 264, h: 116 },
-  media_controls: { w: 264, h: 164 },
-  quote: { w: 256, h: 118 },
-  app_folders: { w: 300, h: 240 },
+  calendar_agenda: { w: 276, h: 286 },
+  daily_progress: { w: 276, h: 146 },
+  todo: { w: 284, h: 264 },
+  fokus_fm: { w: 288, h: 214 },
+  pomodoro: { w: 288, h: 214 },
+  poster_quote: { w: 268, h: 126 },
+  habits: { w: 282, h: 218 },
+  sound_mixer: { w: 288, h: 244 },
+  wellness: { w: 282, h: 206 },
+  clock: { w: 224, h: 118 },
+  system_monitor: { w: 276, h: 172 },
+  countdown: { w: 244, h: 126 },
+  daily_intention: { w: 300, h: 118 },
+  media_controls: { w: 296, h: 190 },
+  quote: { w: 264, h: 122 },
+  app_folders: { w: 304, h: 244 },
 };
 
 export const DEFAULT_GUTTER_PX = 16;
@@ -442,14 +465,14 @@ export function buildCuratedV4Slots(
   const topY = 50;
   const bottomReserve = 66; // Desk Ledge + compact controls
   const availH = Math.max(420, vpH - topY - bottomReserve);
-  const sideW = Math.round(Math.max(256, Math.min(280, vpW * 0.215)));
+  const sideW = Math.round(Math.max(272, Math.min(296, vpW * 0.22)));
   const rightX = vpW - sideMargin - sideW;
 
   // Fit-content heights (exact heights for card contents, no dead vertical space)
   const calH = Math.min(296, Math.max(264, Math.round(availH * 0.56)));
   const progH = 148;
   const todoH = Math.min(268, Math.max(236, Math.round(availH * 0.49)));
-  const pomoH = 196;
+  const pomoH = 210;
   const stackGap = 14;
 
   const slots: CuratedSlotDef[] = [

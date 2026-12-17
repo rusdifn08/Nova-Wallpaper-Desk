@@ -4,6 +4,8 @@ import {
   BookOpen,
   Camera,
   Check,
+  ChevronUp,
+  Droplets,
   EyeOff,
   LayoutGrid,
   Palette,
@@ -23,6 +25,7 @@ import {
   computeSafeBoundsJs,
 } from '../../design-system/applySkin';
 import {
+  DEFAULT_WIDGET_SIZES,
   WALLPAPER_VP_STORAGE_KEY,
   autoHealLayoutV4,
   autoHealNotesV4,
@@ -49,6 +52,7 @@ import {
 } from '../../widgets/photo-wall/PhotoWallBoardLayer';
 import { renderWidgetContent, StickyNoteCard } from '../../widgets/WallpaperWidgets';
 import { OpenBookJournalModal } from '../journal/OpenBookJournalModal';
+import { DESKTOP_CARD_CATALOG, DesktopContextMenu } from './DesktopContextMenu';
 
 const ALL_WIDGET_TYPES = [
   'calendar_agenda',
@@ -88,9 +92,61 @@ export const WallpaperWindow: React.FC = () => {
   } = useMochiStore();
 
   const overlayRootRef = useRef<HTMLDivElement>(null);
+  const bottomBarRef = useRef<HTMLDivElement>(null);
   const autoTidiedRef = useRef(false);
   const overlapFixingRef = useRef(false);
+  const spawnStickyRef = useRef<() => Promise<void>>(async () => {});
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [addPopoverOpen, setAddPopoverOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+
+  // Publish bottom-right dock bounds so ProPetCanvas Dynamic Safe Pet Corridor avoids it
+  useEffect(() => {
+    const el = bottomBarRef.current;
+    if (!el) return;
+    const publish = () => {
+      try {
+        const rect = el.getBoundingClientRect();
+        const raw = localStorage.getItem('novadesk_bottom_obstacles');
+        const prev = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        localStorage.setItem(
+          'novadesk_bottom_obstacles',
+          JSON.stringify({
+            ...prev,
+            bottomBar: {
+              left: Math.round(rect.left),
+              right: Math.round(rect.right),
+            },
+          }),
+        );
+      } catch {
+        // ignore storage errors
+      }
+    };
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    window.addEventListener('resize', publish);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', publish);
+    };
+  }, [editLayoutMode, addPopoverOpen, themePickerOpen]);
+
+  // Global Ctrl+N shortcut on wallpaper to spawn a quick sticky note
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'n') return;
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('input, textarea, select, [contenteditable="true"]')) {
+        return;
+      }
+      e.preventDefault();
+      void spawnStickyRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Sync wallpaper logical viewport dimensions so Settings window places newly enabled cards accurately
   useEffect(() => {
@@ -360,14 +416,22 @@ export const WallpaperWindow: React.FC = () => {
   );
   const vpW = Math.max(640, window.innerWidth || 1280);
   const vpH = Math.max(480, window.innerHeight || 720);
+  const fokusFmActive = widgets.some(
+    (w) => w.widget_type === 'fokus_fm' && w.is_visible && isWidgetVisibleByMatrix('fokus_fm'),
+  );
   const activeWidgets = widgets
-    .filter((w) => w.is_visible && isWidgetVisibleByMatrix(w.widget_type))
+    .filter((w) => {
+      if (!w.is_visible || !isWidgetVisibleByMatrix(w.widget_type)) return false;
+      // Enforce Single Unified Pomodoro invariant on desktop
+      if (w.widget_type === 'pomodoro' && fokusFmActive) return false;
+      return true;
+    })
     .map((w) => ({
       ...w,
       pos_x: Math.max(8, Math.min(w.pos_x, Math.max(8, vpW - w.width - 8))),
       pos_y: Math.max(8, Math.min(w.pos_y, Math.max(8, vpH - w.height - 54))),
     }));
-  const pinnedNotes = vis.sticky_notes ? notes.filter((n) => n.is_pinned_to_wallpaper).slice(0, 1) : [];
+  const pinnedNotes = vis.sticky_notes ? notes.filter((n) => n.is_pinned_to_wallpaper).slice(0, 8) : [];
   const dimmedForFocus = settings.wallpaper.dim_during_focus && Boolean(pomodoro?.is_running && !pomodoro.is_paused);
 
   const handleUpdateWidget = (updated: WidgetInstance) => {
@@ -460,6 +524,108 @@ export const WallpaperWindow: React.FC = () => {
     });
     await refreshBootstrap();
   };
+  spawnStickyRef.current = handleSpawnSticky;
+
+  const handleSpawnStickyAt = async (clickX: number, clickY: number) => {
+    const paletteCycle = ['pastel_yellow', 'sakura', 'mint', 'sky', 'lavender'];
+    const palette = paletteCycle[pinnedNotes.length % paletteCycle.length];
+    const clampedX = Math.max(16, Math.min(clickX - 110, vpW - 252));
+    const clampedY = Math.max(52, Math.min(clickY - 24, vpH - 204));
+    await commands.playUiSfx('sticky_peel');
+    await commands.spawnStickyNoteAt(clampedX, clampedY, palette);
+    await refreshBootstrap();
+  };
+
+  const handleQuickWater = async () => {
+    await commands.logWellness('water_ml', 250);
+    await commands.playUiSfx('water_drop');
+    await refreshBootstrap();
+  };
+
+  const handleToggleWidgetCard = async (widgetType: string) => {
+    const visMap = settings.visibility.wallpaper as unknown as Record<string, boolean | undefined>;
+    const existing = widgets.find((w) => w.widget_type === widgetType);
+    const isCurrentlyShown = Boolean(existing?.is_visible) && visMap[widgetType] !== false;
+    const nextVisible = !isCurrentlyShown;
+
+    const nextWallpaperVis = {
+      ...settings.visibility.wallpaper,
+      [widgetType]: nextVisible,
+      ...(widgetType === 'fokus_fm' && nextVisible ? { pomodoro: false } : {}),
+    };
+
+    await updateSettings({
+      ...settings,
+      visibility: {
+        ...settings.visibility,
+        wallpaper: nextWallpaperVis,
+      },
+    });
+
+    if (nextVisible) {
+      const targetSize = DEFAULT_WIDGET_SIZES[widgetType] ?? { w: 280, h: 204 };
+      const obstacles: GridRect[] = [
+        ...activeWidgets
+          .filter((w) => w.widget_type !== widgetType)
+          .map((w) => ({ x: w.pos_x, y: w.pos_y, w: w.width, h: w.height })),
+        ...pinnedNotes.map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
+      ];
+      const spot = findSmartFreeSlot(
+        targetSize,
+        obstacles,
+        { width: vpW, height: vpH },
+        14,
+        [{ x: vpW * 0.3, y: vpH * 0.45, w: vpW * 0.4, h: vpH * 0.38 }],
+      );
+      if (existing) {
+        await commands.upsertWidgetInstance({
+          ...existing,
+          pos_x: spot.x,
+          pos_y: spot.y,
+          width: Math.max(existing.width, spot.w),
+          height: Math.max(existing.height, spot.h),
+          is_visible: true,
+          updated_at: Math.floor(Date.now() / 1000),
+        });
+      } else {
+        const profileId =
+          widgets[0]?.profile_id || useMochiStore.getState().profiles?.[0]?.id || 'default';
+        await commands.upsertWidgetInstance({
+          id: crypto.randomUUID(),
+          profile_id: profileId,
+          monitor_id: 'primary',
+          widget_type: widgetType,
+          pos_x: spot.x,
+          pos_y: spot.y,
+          width: spot.w,
+          height: spot.h,
+          z_index: 22,
+          opacity: 0.95,
+          is_locked: false,
+          is_visible: true,
+          config_json: '{}',
+          updated_at: Math.floor(Date.now() / 1000),
+        });
+      }
+      if (widgetType === 'fokus_fm') {
+        const legacyPomo = widgets.find((w) => w.widget_type === 'pomodoro' && w.is_visible);
+        if (legacyPomo) {
+          await commands.upsertWidgetInstance({
+            ...legacyPomo,
+            is_visible: false,
+            updated_at: Math.floor(Date.now() / 1000),
+          });
+        }
+      }
+    } else if (existing && existing.is_visible) {
+      await commands.upsertWidgetInstance({
+        ...existing,
+        is_visible: false,
+        updated_at: Math.floor(Date.now() / 1000),
+      });
+    }
+    await refreshBootstrap();
+  };
 
   const handleQuickAddPhoto = async () => {
     const selected = await openDialog({
@@ -512,6 +678,16 @@ export const WallpaperWindow: React.FC = () => {
   return (
     <div
       ref={overlayRootRef}
+      onContextMenu={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (target && target.closest('input, textarea, select, [contenteditable="true"]')) {
+          return;
+        }
+        e.preventDefault();
+        setAddPopoverOpen(false);
+        setThemePickerOpen(false);
+        setContextMenu({ x: e.clientX, y: e.clientY });
+      }}
       className={`relative w-full h-full overflow-hidden ${!settings.wallpaper.widget_blur ? 'mochi-no-blur' : ''}`}
     >
       {/* PixiJS Multi-Layer Interactive Scene */}
@@ -675,8 +851,113 @@ export const WallpaperWindow: React.FC = () => {
         </div>
       )}
 
+      {/* Quick Add Cards & Items Popover from + Tambah ▾ */}
+      {addPopoverOpen && (
+        <div
+          data-hitbox-id="wallpaper_add_popover"
+          className="fixed bottom-14 right-4 z-40 w-[300px] max-w-[92vw] p-3 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-2"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
+              Tambah Kartu & Catatan
+            </span>
+            <button
+              type="button"
+              onClick={() => setAddPopoverOpen(false)}
+              className="p-1 rounded-lg hover:bg-[var(--surface-interactive)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setAddPopoverOpen(false);
+                void handleSpawnSticky();
+              }}
+              className="px-2 py-1.5 rounded-xl bg-amber-500/14 hover:bg-amber-500/24 text-[10.5px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <StickyNote className="w-3 h-3 text-amber-500" /> Sticky
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAddPopoverOpen(false);
+                void handleQuickAddPhoto();
+              }}
+              className="px-2 py-1.5 rounded-xl bg-[var(--accent-secondary)]/14 hover:bg-[var(--accent-secondary)]/24 text-[10.5px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Camera className="w-3 h-3 text-[var(--accent-secondary)]" /> Foto
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleQuickWater()}
+              className="px-2 py-1.5 rounded-xl bg-sky-500/14 hover:bg-sky-500/24 text-[10.5px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Droplets className="w-3 h-3 text-sky-500" /> +250ml
+            </button>
+          </div>
+          <div className="h-px bg-[var(--border-subtle)]" />
+          <div className="grid grid-cols-2 gap-1 max-h-52 overflow-y-auto mochi-scroll pr-0.5">
+            {DESKTOP_CARD_CATALOG.map((item) => {
+              const visMap = settings.visibility.wallpaper as unknown as Record<string, boolean | undefined>;
+              const inst = widgets.find((w) => w.widget_type === item.widgetType);
+              const active = Boolean(inst?.is_visible) && visMap[item.widgetType] !== false;
+              return (
+                <button
+                  key={item.widgetType}
+                  type="button"
+                  onClick={() => void handleToggleWidgetCard(item.widgetType)}
+                  className={`flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--accent-primary)]/14 border-[var(--accent-primary)]/45 text-[var(--accent-primary)]'
+                      : 'bg-[var(--surface-interactive)]/60 border-[var(--border-subtle)] hover:bg-[var(--surface-interactive)]'
+                  }`}
+                >
+                  <span className="truncate">{item.label}</span>
+                  {active ? <Check className="w-3 h-3 shrink-0" /> : <Plus className="w-3 h-3 shrink-0 opacity-60" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Unified Studio Pro Floating Glass Action Dock */}
-      <div className="fixed bottom-1.5 right-4 z-30 flex items-center gap-1 p-1 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl">
+      <div
+        ref={bottomBarRef}
+        className="fixed bottom-1.5 right-4 z-30 flex items-center gap-1 p-1 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl"
+      >
+        <button
+          type="button"
+          data-hitbox-id="wallpaper_add_menu_btn"
+          onClick={() => {
+            setThemePickerOpen(false);
+            setAddPopoverOpen((v) => !v);
+          }}
+          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+            addPopoverOpen
+              ? 'bg-[var(--accent-primary)] text-white'
+              : 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/25'
+          }`}
+          title="Tambah atau sembunyikan kartu di layar desktop"
+        >
+          <Plus className="w-3.5 h-3.5" /> Tambah <ChevronUp className="w-3 h-3 opacity-80" />
+        </button>
+
+        {vis.sticky_spawner && (
+          <button
+            type="button"
+            data-hitbox-id="wallpaper_sticky_spawner"
+            onClick={() => void handleSpawnSticky()}
+            className="mochi-tactile-btn px-2.5 py-1 rounded-xl bg-[var(--accent-primary)] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+            title="Tambah Sticky Note Baru (Ctrl+N)"
+          >
+            <StickyNote className="w-3.5 h-3.5" /> + Sticky
+          </button>
+        )}
+
         <button
           type="button"
           data-hitbox-id="wallpaper_journal_btn"
@@ -692,18 +973,11 @@ export const WallpaperWindow: React.FC = () => {
 
         <button
           type="button"
-          data-hitbox-id="wallpaper_photo_btn"
-          onClick={() => void handleQuickAddPhoto()}
-          className="px-2.5 py-1 rounded-xl hover:bg-[var(--surface-interactive)] text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-          title="Tambah Foto langsung ke bingkai Polaroid desktop"
-        >
-          <Camera className="w-3.5 h-3.5 text-[var(--accent-secondary)]" /> + Foto
-        </button>
-
-        <button
-          type="button"
           data-hitbox-id="wallpaper_theme_btn"
-          onClick={() => setThemePickerOpen((v) => !v)}
+          onClick={() => {
+            setAddPopoverOpen(false);
+            setThemePickerOpen((v) => !v);
+          }}
           className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
             themePickerOpen
               ? 'bg-[var(--accent-primary)]/18 text-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
@@ -713,18 +987,6 @@ export const WallpaperWindow: React.FC = () => {
         >
           <Palette className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Tema
         </button>
-
-        {vis.sticky_spawner && (
-          <button
-            type="button"
-            data-hitbox-id="wallpaper_sticky_spawner"
-            onClick={() => void handleSpawnSticky()}
-            className="mochi-tactile-btn px-2.5 py-1 rounded-xl bg-[var(--accent-primary)] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
-            title="Tambah Sticky Note Baru"
-          >
-            <StickyNote className="w-3.5 h-3.5" /> + Sticky
-          </button>
-        )}
 
         <span className="h-4 w-px bg-[var(--border-subtle)] mx-0.5" />
 
@@ -752,6 +1014,29 @@ export const WallpaperWindow: React.FC = () => {
           <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Studio
         </button>
       </div>
+
+      {/* Right-click Desktop Context Menu */}
+      {contextMenu && (
+        <DesktopContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onClose={() => setContextMenu(null)}
+          widgets={widgets}
+          visibleMatrix={settings.visibility.wallpaper as unknown as Record<string, boolean | undefined>}
+          onToggleWidget={handleToggleWidgetCard}
+          onSpawnStickyAt={handleSpawnStickyAt}
+          onQuickAddPhoto={handleQuickAddPhoto}
+          onQuickWater={handleQuickWater}
+          onOpenThemePicker={() => setThemePickerOpen(true)}
+          onTidyLayout={async () => {
+            await autoHealLayoutV4(themeDef, widgets, workArea);
+            await refreshBootstrap();
+          }}
+          onToggleEditMode={() => setEditLayoutMode(!editLayoutMode)}
+          editLayoutMode={editLayoutMode}
+          onOpenStudio={() => void commands.openDashboardWithView('overview')}
+        />
+      )}
 
       {/* Inline 2-Page Open Book Journal Modal directly over Wallpaper (no jump to Studio!) */}
       <OpenBookJournalModal />

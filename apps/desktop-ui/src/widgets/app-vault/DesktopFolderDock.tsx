@@ -5,6 +5,20 @@ import { useMochiStore } from '../../store/useMochiStore';
 import { AppIconBadge } from '../apps/AppGenreFoldersWidget';
 import { FolderPopoverPanel } from './FolderPopoverPanel';
 
+const SHORT_FOLDER_NAMES: Record<string, string> = {
+  games: 'Games',
+  dev: 'Dev',
+  multimedia: 'Media',
+  tools: 'Tools',
+  browsers: 'Web',
+};
+
+function shortFolderLabel(name: string, genreKey?: string): string {
+  if (genreKey && SHORT_FOLDER_NAMES[genreKey]) return SHORT_FOLDER_NAMES[genreKey];
+  const first = name.split(' ')[0] ?? name;
+  return first.length > 7 ? `${first.slice(0, 6)}.` : first;
+}
+
 const POS_STORAGE_KEY = 'novadesk_folder_dock_pos';
 const COLLAPSE_STORAGE_KEY = 'novadesk_folder_dock_collapsed';
 
@@ -80,6 +94,28 @@ export const DesktopFolderDock: React.FC = () => {
     window.addEventListener('resize', syncBounds);
     return () => window.removeEventListener('resize', syncBounds);
   }, [collapsed]);
+
+  // Report Folder Dock bounds so ProPetCanvas walks in a guaranteed collision-free corridor
+  useEffect(() => {
+    const publishObstacle = () => {
+      const el = dockRef.current;
+      const r = el?.getBoundingClientRect();
+      try {
+        const raw = localStorage.getItem('novadesk_bottom_obstacles');
+        const cur = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        cur.folderDock = r
+          ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+          : null;
+        localStorage.setItem('novadesk_bottom_obstacles', JSON.stringify(cur));
+      } catch {
+        // ignore
+      }
+    };
+    const ro = new ResizeObserver(publishObstacle);
+    if (dockRef.current) ro.observe(dockRef.current);
+    publishObstacle();
+    return () => ro.disconnect();
+  }, [collapsed, pos, appFolders.length]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -297,7 +333,7 @@ export const DesktopFolderDock: React.FC = () => {
 
                 <div className="flex items-center gap-0.5 max-w-[56px]">
                   <span className="text-[9px] font-bold truncate leading-tight">
-                    {folder.name.split(' ')[0]}
+                    {shortFolderLabel(folder.name, folder.genre_key)}
                   </span>
                   <span className="text-[8px] px-1 rounded-full bg-black/10 tabular-nums font-bold">
                     {apps.length}

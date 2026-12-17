@@ -3,6 +3,7 @@ pub mod repos;
 pub mod repos_apps;
 pub mod repos_v2;
 pub mod repos_v3;
+pub mod repos_v5;
 pub mod vault;
 
 pub use pool::MochiDb;
@@ -11,8 +12,9 @@ pub use pool::MochiDb;
 mod tests {
     use super::*;
     use mochi_core::{
-        CreateAppFolderInput, CreateLocalEventInput, CreateTaskInput, UpdatePhotoSlotCropInput,
-        UpsertJournalPageInput, UpsertStickerInput,
+        CreateAppFolderInput, CreateLocalEventInput, CreateTaskInput, UpdateHabitInput,
+        UpdatePhotoSlotCropInput, UpsertJournalPageInput, UpsertPomodoroPresetInput,
+        UpsertStickerInput, UpsertWellnessRitualInput,
     };
 
     #[tokio::test]
@@ -250,5 +252,103 @@ mod tests {
             .expect("get moved");
         assert_eq!(moved.folder_id, custom.id);
         assert!(moved.is_pinned);
+    }
+
+    #[tokio::test]
+    async fn test_v5_pomodoro_presets_wellness_rituals_and_visual_prefs() {
+        let db = MochiDb::connect_in_memory().await.expect("in-memory db");
+
+        let presets = repos_v5::list_pomodoro_presets(&db.pool)
+            .await
+            .expect("seeded presets");
+        assert!(presets.len() >= 3);
+
+        let custom = repos_v5::upsert_pomodoro_preset(
+            &db.pool,
+            UpsertPomodoroPresetInput {
+                id: None,
+                name: "Skripsi 40/10".into(),
+                focus_minutes: 40,
+                short_break_minutes: 10,
+                long_break_minutes: 20,
+                cycles_before_long_break: 4,
+                auto_start_break: true,
+                auto_start_focus: false,
+                sound_chime_key: "wind_chime".into(),
+                set_active: true,
+            },
+        )
+        .await
+        .expect("upsert preset");
+        assert_eq!(custom.focus_minutes, 40);
+        assert!(custom.is_active);
+
+        let today = repos_v5::today_date_key();
+        let rituals = repos_v5::list_wellness_rituals_today(&db.pool, &today)
+            .await
+            .expect("seeded rituals");
+        assert!(rituals.len() >= 5);
+
+        let after_add = repos_v5::upsert_wellness_ritual(
+            &db.pool,
+            UpsertWellnessRitualInput {
+                id: None,
+                title: "Jalan 5 Menit".into(),
+                ritual_kind: "counter".into(),
+                icon_key: "footprints".into(),
+                color_hex: "#34D399".into(),
+                daily_target: 3.0,
+                step_increment: 1.0,
+                unit_label: "x".into(),
+                reminder_interval_min: Some(120),
+                is_enabled: true,
+            },
+        )
+        .await
+        .expect("add ritual");
+        let added = after_add.iter().find(|r| r.title == "Jalan 5 Menit").unwrap();
+        let logged = repos_v5::log_wellness_ritual_step(&db.pool, &added.id, &today, 1.0)
+            .await
+            .expect("log step");
+        assert_eq!(
+            logged.iter().find(|r| r.id == added.id).unwrap().recorded_value,
+            1.0
+        );
+
+        let pref = repos_v5::set_card_visual_pref(
+            &db.pool,
+            "pomodoro",
+            "flip_clock",
+            "{\"showLinkedTask\":true}",
+        )
+        .await
+        .expect("set pref");
+        assert_eq!(pref.style_variant, "flip_clock");
+
+        // Update habit inline
+        let habits = repos::list_habits(&db.pool).await.expect("list habits");
+        if let Some(h) = habits.first() {
+            let upd = repos_v5::update_habit_inline(
+                &db.pool,
+                UpdateHabitInput {
+                    id: h.id.clone(),
+                    title: Some("Membaca 25 Hal".into()),
+                    icon_name: None,
+                    color_hex: None,
+                    habit_type: None,
+                    target_value: Some(25.0),
+                    unit_label: Some("hal".into()),
+                },
+            )
+            .await
+            .expect("update habit");
+            assert_eq!(upd.title, "Membaca 25 Hal");
+        }
+
+        let (intent, coins) = repos_v5::upsert_today_intention(&db.pool, &today, "Ship v5.0", true)
+            .await
+            .expect("intention");
+        assert!(intent.intention_completed);
+        assert_eq!(coins, 20);
     }
 }

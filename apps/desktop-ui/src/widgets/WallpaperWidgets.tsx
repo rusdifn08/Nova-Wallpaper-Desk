@@ -40,10 +40,16 @@ import { getThemeDef } from '../themes/themeCatalog';
 import { AppGenreFenceCardBody, AppGenreFoldersWidget } from './apps/AppGenreFoldersWidget';
 import {
   DailyProgressCardBody,
-  FokusFmWidgetBody,
-  PosterQuoteCardBody,
   TearOffCalendarWidgetBody,
 } from './StationeryWidgets';
+import { AnalogSoundMixerCard } from './v5/AnalogSoundMixerCard';
+import { BotanicalHabitCard } from './v5/BotanicalHabitCard';
+import { EditorialQuoteCard } from './v5/EditorialQuoteCard';
+import { FocusIntentionRibbon } from './v5/FocusIntentionRibbon';
+import { OrganicWellnessCard } from './v5/OrganicWellnessCard';
+import { TelemetryMonitorCard } from './v5/TelemetryMonitorCard';
+import { UnifiedEditablePomodoroCard } from './v5/UnifiedEditablePomodoroCard';
+import { VinylMusicPlayerCard } from './v5/VinylMusicPlayerCard';
 
 interface WidgetRenderProps {
   widget: WidgetInstance;
@@ -199,20 +205,39 @@ export const PomodoroWidgetBody: React.FC = () => {
 export const QuickTodoWidgetBody: React.FC = () => {
   const tasks = useMochiStore((s) => s.tasks);
   const settings = useMochiStore((s) => s.settings);
+  const refreshBootstrap = useMochiStore((s) => s.refreshBootstrap);
   const themeDef = getThemeDef(settings?.wallpaper.theme_id ?? 'mochi_cat_cafe');
   const [quickInput, setQuickInput] = useState('');
+  const [newPriority, setNewPriority] = useState<1 | 2 | 3>(2);
   const [popId, setPopId] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
 
-  const activeTasks = tasks.filter((t) => t.status !== 'done').slice(0, 5);
+  const activeTasks = tasks.filter((t) => t.status !== 'done').slice(0, 6);
   const doneTasks = tasks.filter((t) => t.status === 'done').slice(0, 3);
   const doneCount = tasks.filter((t) => t.status === 'done').length;
 
   const submitQuick = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickInput.trim()) return;
-    await commands.quickCaptureTask(quickInput.trim());
+    await commands.createTask({
+      title: quickInput.trim(),
+      project_id: null,
+      parent_task_id: null,
+      description_md: null,
+      status: null,
+      priority: newPriority,
+      quest_type: null,
+      estimated_pomodoros: null,
+      due_at: null,
+      scheduled_start_at: null,
+      scheduled_end_at: null,
+      recurrence_rule: null,
+      tags: [],
+    });
     setQuickInput('');
+    await refreshBootstrap();
   };
 
   const handleComplete = async (id: string) => {
@@ -221,14 +246,63 @@ export const QuickTodoWidgetBody: React.FC = () => {
     setTimeout(() => setPopId(null), 500);
   };
 
+  const handleCyclePriority = async (t: Task) => {
+    const nextPriority = t.priority <= 1 ? 2 : t.priority === 2 ? 3 : 1;
+    await commands.updateTask({
+      id: t.id,
+      title: null,
+      project_id: null,
+      description_md: null,
+      status: null,
+      priority: nextPriority,
+      quest_type: null,
+      estimated_pomodoros: null,
+      due_at: null,
+      scheduled_start_at: null,
+      scheduled_end_at: null,
+      recurrence_rule: null,
+      sort_order: null,
+    });
+    await refreshBootstrap();
+  };
+
+  const handleCommitTaskTitle = async (t: Task) => {
+    const cleaned = editingTitle.trim();
+    if (cleaned && cleaned !== t.title) {
+      await commands.updateTask({
+        id: t.id,
+        title: cleaned,
+        project_id: null,
+        description_md: null,
+        status: null,
+        priority: null,
+        quest_type: null,
+        estimated_pomodoros: null,
+        due_at: null,
+        scheduled_start_at: null,
+        scheduled_end_at: null,
+        recurrence_rule: null,
+        sort_order: null,
+      });
+      await refreshBootstrap();
+    }
+    setEditingTaskId(null);
+  };
+
+  const handleStartFocusOnTask = async (t: Task) => {
+    const workMins = settings?.pomodoro.work_minutes ?? 25;
+    await commands.startPomodoro(workMins >= 45 ? 'deep_work' : 'pomodoro', workMins, t.id, t.title);
+  };
+
   const handleDelete = async (id: string) => {
     await commands.deleteTask(id);
+    await refreshBootstrap();
   };
 
   return (
     <div
-      className={`relative flex flex-col gap-2 h-full ${
-        themeDef.hasBinderClip ? 'nova-lined-paper rounded-lg px-1.5 pt-1' : ''
+      className={`relative flex flex-col gap-2 h-full p-2.5 ${
+        themeDef.hasBinderClip ? 'nova-lined-paper rounded-lg' : ''
       }`}
     >
       {themeDef.hasBinderClip && (
@@ -239,7 +313,7 @@ export const QuickTodoWidgetBody: React.FC = () => {
 
       <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]/70">
         <span className="text-[11px] font-bold tracking-tight text-[var(--text-secondary)] tabular-nums">
-          {doneCount}/{tasks.length} selesai
+          To-Do • {doneCount}/{tasks.length} selesai
         </span>
         {doneTasks.length > 0 && (
           <button
@@ -260,6 +334,20 @@ export const QuickTodoWidgetBody: React.FC = () => {
           className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)] placeholder:text-[var(--text-muted)] transition-colors"
         />
         <button
+          type="button"
+          onClick={() => setNewPriority((p) => (p === 1 ? 2 : p === 2 ? 3 : 1))}
+          title="Pilih prioritas tugas baru"
+          className={`px-1.5 py-1.5 rounded-lg text-[10px] font-bold tabular-nums cursor-pointer ${
+            newPriority === 1
+              ? 'bg-rose-500 text-white'
+              : newPriority === 2
+              ? 'bg-[var(--accent-primary)] text-white'
+              : 'bg-[var(--surface-interactive)] text-[var(--text-secondary)]'
+          }`}
+        >
+          P{newPriority}
+        </button>
+        <button
           type="submit"
           aria-label="Tambah tugas"
           className="p-1.5 rounded-lg bg-[var(--accent-primary)] text-white hover:opacity-90 active:scale-95 transition-all cursor-pointer shadow-sm"
@@ -275,7 +363,7 @@ export const QuickTodoWidgetBody: React.FC = () => {
           activeTasks.map((t) => (
             <div
               key={t.id}
-              className={`group flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[var(--surface-interactive)]/55 hover:bg-[var(--surface-interactive)] transition-all ${
+              className={`group flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[var(--surface-interactive)]/55 hover:bg-[var(--surface-interactive)] transition-all ${
                 popId === t.id ? 'scale-95 opacity-60 line-through' : ''
               }`}
             >
@@ -287,16 +375,59 @@ export const QuickTodoWidgetBody: React.FC = () => {
               >
                 {popId === t.id ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
               </button>
-              <span className="text-xs font-medium flex-1 truncate text-[var(--text-primary)]">{t.title}</span>
-              <span
-                className="text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums"
+
+              {editingTaskId === t.id ? (
+                <input
+                  value={editingTitle}
+                  onChange={(e) => setEditingTitle(e.target.value)}
+                  onBlur={() => handleCommitTaskTitle(t)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleCommitTaskTitle(t);
+                    if (e.key === 'Escape') setEditingTaskId(null);
+                  }}
+                  autoFocus
+                  className="flex-1 min-w-0 rounded border border-[var(--accent-primary)] bg-white px-1.5 py-0.5 text-xs text-slate-900 outline-none"
+                />
+              ) : (
+                <span
+                  onDoubleClick={() => {
+                    setEditingTitle(t.title);
+                    setEditingTaskId(t.id);
+                  }}
+                  title="Klik 2x untuk ubah nama tugas"
+                  className="text-xs font-medium flex-1 truncate text-[var(--text-primary)] cursor-text"
+                >
+                  {t.title}
+                </span>
+              )}
+
+              <button
+                type="button"
+                onClick={() => handleStartFocusOnTask(t)}
+                title="Mulai Pomodoro untuk tugas ini"
+                className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/15 transition-all cursor-pointer shrink-0"
+              >
+                <Play className="w-3 h-3 fill-current" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleCyclePriority(t)}
+                title="Klik untuk ganti prioritas (P1 / P2 / P3)"
+                className="text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums cursor-pointer"
                 style={{
-                  background: t.priority <= 2 ? 'var(--accent-primary)' : 'var(--surface-widget)',
+                  background:
+                    t.priority === 1
+                      ? '#E11D48'
+                      : t.priority === 2
+                      ? 'var(--accent-primary)'
+                      : 'var(--surface-widget)',
                   color: t.priority <= 2 ? '#fff' : 'var(--text-secondary)',
                 }}
               >
                 P{t.priority}
-              </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => handleDelete(t.id)}
@@ -920,37 +1051,35 @@ export function renderWidgetContent(widget: WidgetInstance): { title: string; bo
   }
   switch (widget.widget_type) {
     case 'pomodoro':
-      return { title: 'Pomodoro Timer', body: <PomodoroWidgetBody /> };
     case 'fokus_fm':
-      return { title: 'Pomodoro Timer', body: <FokusFmWidgetBody /> };
+      return { title: 'Pomodoro Timer', body: <UnifiedEditablePomodoroCard /> };
     case 'daily_progress':
       return { title: 'Jurnal & Progres', body: <DailyProgressCardBody /> };
     case 'calendar_agenda':
       return { title: 'Kalender & Agenda', body: <TearOffCalendarWidgetBody /> };
     case 'poster_quote':
-      return { title: 'Poster Kutipan', body: <PosterQuoteCardBody /> };
+    case 'quote':
+      return { title: 'Poster Kutipan', body: <EditorialQuoteCard /> };
     case 'app_folders':
       return { title: 'Folder Aplikasi', body: <AppGenreFoldersWidget compact={false} /> };
     case 'todo':
       return { title: 'To-Do List', body: <QuickTodoWidgetBody /> };
     case 'habits':
-      return { title: 'Habit Tracker', body: <HabitGardenWidgetBody /> };
+      return { title: 'Habit Tracker', body: <BotanicalHabitCard /> };
     case 'sound_mixer':
-      return { title: 'Sound Mixer', body: <SoundMixerWidgetBody /> };
+      return { title: 'Konsol Suara', body: <AnalogSoundMixerCard /> };
     case 'wellness':
-      return { title: 'Wellness & Hidrasi', body: <WellnessWidgetBody /> };
+      return { title: 'Wellness & Hidrasi', body: <OrganicWellnessCard /> };
     case 'clock':
       return { title: 'Jam & Koin', body: <ClockWidgetBody /> };
     case 'system_monitor':
-      return { title: 'Monitor Sistem', body: <SystemMonitorWidgetBody /> };
+      return { title: 'Telemetri Sistem', body: <TelemetryMonitorCard /> };
     case 'countdown':
       return { title: 'Countdown Target', body: <CountdownWidgetBody /> };
     case 'daily_intention':
-      return { title: 'Niat Hari Ini', body: <DailyIntentionWidgetBody /> };
+      return { title: 'Niat Hari Ini', body: <FocusIntentionRibbon /> };
     case 'media_controls':
-      return { title: 'Pemutar Musik', body: <MediaPlayerWidgetBody /> };
-    case 'quote':
-      return { title: 'Kutipan Harian', body: <QuoteWidgetBody /> };
+      return { title: 'Pemutar Vinyl', body: <VinylMusicPlayerCard /> };
     default:
       return { title: widget.widget_type, body: <div className="text-xs">Widget</div> };
   }

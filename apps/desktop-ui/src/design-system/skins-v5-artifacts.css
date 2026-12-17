@@ -1,0 +1,197 @@
+/* ==========================================================================
+   NovaWalldesk v5.0 — Bespoke Physical Artifact Card System & Zero-Chrome Idle
+   ========================================================================== */
+
+/* Zero-Chrome Artifact Container Base */
+.nova-artifact {
+  position: relative;
+  transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
+}
+
+.nova-artifact:hover {
+  z-index: 38;
+}
+
+/* Floating Chrome Pill — invisible at rest so desktop looks pure & clean */
+.nova-artifact-chrome {
+  position: absolute;
+  top: -12px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-widget-elevated, rgba(24, 24, 30, 0.88));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(8px);
+  color: var(--text-primary);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(3px);
+  transition: opacity 150ms ease, transform 150ms ease;
+  z-index: 46;
+}
+
+.nova-artifact:hover .nova-artifact-chrome,
+.nova-artifact[data-editing='true'] .nova-artifact-chrome,
+.nova-artifact[data-dragging='true'] .nova-artifact-chrome {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+/* Archetype A: Editorial Quote Poster (cream paper + crimson ribbon bookmark) */
+.nova-card-editorial-quote {
+  background: var(--paper-surface, #FBF8F3) !important;
+  color: #1F242C !important;
+  border: 1px solid rgba(30, 36, 48, 0.14) !important;
+  border-radius: 10px !important;
+  box-shadow:
+    0 2px 0 rgba(30, 36, 48, 0.08),
+    0 12px 24px -10px rgba(15, 23, 42, 0.24) !important;
+}
+
+.nova-card-editorial-quote::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: 22px;
+  width: 14px;
+  height: 22px;
+  background: var(--accent-primary, #E05A47);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+/* Archetype B: Braun / Teenage Engineering Tactile Pomodoro Deck */
+.nova-card-pomodoro-braun {
+  background: linear-gradient(165deg, var(--surface-widget, #F5F2EB) 0%, var(--surface-widget-elevated, #EBE6DA) 100%) !important;
+  border: 1px solid var(--border-strong, rgba(25, 25, 28, 0.18)) !important;
+  border-bottom: 3px solid var(--border-strong, rgba(25, 25, 28, 0.26)) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 14px 28px -12px rgba(15, 20, 30, 0.28) !important;
+}
+
+.nova-editable-digits {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px 6px;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.nova-editable-digits:hover {
+  background: rgba(255, 107, 139, 0.14);
+}
+
+/* Archetype C: Organic Water & Wellness Card with Wave Animation */
+.nova-card-wellness-organic {
+  background: var(--surface-widget, rgba(255, 255, 255, 0.92)) !important;
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    0 12px 24px -10px rgba(14, 116, 144, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+@keyframes novaWaveDrift {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.nova-water-wave {
+  animation: novaWaveDrift 7s linear infinite;
+}
+
+/* Archetype D: Focus Intention Flag / Ribbon Banner */
+.nova-card-intention-ribbon {
+  background: linear-gradient(135deg, rgba(255, 250, 235, 0.96), rgba(255, 243, 214, 0.95)) !important;
+  color: #27221B !important;
+  border: 1px solid rgba(217, 119, 6, 0.3) !important;
+  border-left: 5px solid var(--accent-primary, #E05A47) !important;
+  border-radius: 10px 14px 14px 10px !important;
+  box-shadow: 0 10px 22px -10px rgba(120, 60, 15, 0.24) !important;
+}
+
+/* Archetype E: Dark Turntable Vinyl Music Deck */
+.nova-card-vinyl-deck {
+  background: linear-gradient(155deg, #1B1D24 0%, #111319 100%) !important;
+  color: #F4F5F8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-bottom: 3px solid rgba(0, 0, 0, 0.55) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 32px -12px rgba(0, 0, 0, 0.55) !important;
+}
+
+@keyframes novaVinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.nova-vinyl-disc {
+  background:
+    radial-gradient(circle at center, #F59E0B 0%, #F59E0B 17%, #14151A 18%, #1F222A 36%, #14151A 38%, #252834 58%, #111216 60%, #1E202B 82%, #0B0C0F 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.nova-vinyl-disc.is-spinning {
+  animation: novaVinylSpin 4.8s linear infinite;
+}
+
+/* Archetype F: Dark Telemetry Hardware Instrument */
+.nova-card-telemetry {
+  background: linear-gradient(170deg, #141820 0%, #0E1117 100%) !important;
+  color: #E2E8F0 !important;
+  border: 1px solid rgba(56, 189, 248, 0.24) !important;
+  border-radius: 14px !important;
+  box-shadow:
+    inset 0 0 18px rgba(14, 165, 233, 0.06),
+    0 14px 28px -12px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Archetype G: Botanical Habit Ledger */
+.nova-card-botanical-habit {
+  background: var(--surface-widget, rgba(253, 251, 246, 0.94)) !important;
+  border: 1px solid var(--border-subtle, rgba(16, 185, 129, 0.22)) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 12px 26px -12px rgba(20, 83, 45, 0.2) !important;
+}
+
+/* Archetype H: Analog TE Field Sound Mixer Console */
+.nova-card-analog-mixer {
+  background: linear-gradient(165deg, #24262D 0%, #181A20 100%) !important;
+  color: #F3F4F6 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-bottom: 3px solid rgba(0, 0, 0, 0.55) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 14px 30px -12px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Archetype I: Pocket Field Journal / Progress Card */
+.nova-card-pocket-journal {
+  border-radius: 14px !important;
+  border-left: 4px solid var(--accent-primary, #E05A47) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nova-vinyl-disc.is-spinning,
+  .nova-water-wave {
+    animation: none !important;
+  }
+}

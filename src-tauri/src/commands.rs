@@ -12,7 +12,7 @@ use mochi_core::{
     ThemeManifest, UpdateTaskInput, UserProfile, WellnessSummary, WidgetInstance,
     WorkspaceDataChangedEvent, WorkspaceProfile,
 };
-use mochi_db::{repos, repos_apps, repos_v2, repos_v3, vault, MochiDb};
+use mochi_db::{repos, repos_apps, repos_v2, repos_v3, repos_v5, vault, MochiDb};
 use mochi_wallpaper::{OverlayClickMode, WallpaperAttachMode};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
@@ -84,6 +84,12 @@ pub async fn get_bootstrap_state(
         }
     }
 
+    // v5.0 Editable Pomodoro Presets, Wellness Rituals, Visual Prefs & Today Intention
+    let pomodoro_presets = repos_v5::list_pomodoro_presets(&state.db.pool).await?;
+    let wellness_rituals = repos_v5::list_wellness_rituals_today(&state.db.pool, &today_key).await?;
+    let card_visual_prefs = repos_v5::list_card_visual_prefs(&state.db.pool).await?;
+    let today_intention = repos_v5::get_today_intention(&state.db.pool, &today_key).await?;
+
     Ok(BootstrapPayload {
         profile,
         inventory,
@@ -123,6 +129,10 @@ pub async fn get_bootstrap_state(
         auto_backup_status,
         app_folders,
         app_shortcuts,
+        pomodoro_presets,
+        wellness_rituals,
+        card_visual_prefs,
+        today_intention,
     })
 }
 
