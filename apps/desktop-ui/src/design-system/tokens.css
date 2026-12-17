@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-surface-mode="dark"], [data-surface-mode="dark"] *));
 
 :root {
   --font-display: 'Quicksand', 'Fredoka', 'Plus Jakarta Sans', 'Segoe UI Rounded', system-ui, sans-serif;
@@ -27,12 +28,13 @@
   --surface-widget: rgba(255, 250, 244, 0.80);
   --surface-widget-elevated: rgba(255, 253, 250, 0.94);
   --surface-interactive: rgba(247, 232, 218, 0.72);
-  --border-subtle: rgba(140, 102, 82, 0.18);
+  --border-subtle: rgba(140, 102, 82, 0.22);
+  --border-strong: rgba(59, 43, 37, 0.28);
   --border-highlight: rgba(255, 255, 255, 0.78);
 
-  --text-primary: #3B2B25;
-  --text-secondary: #755B50;
-  --text-muted: #9A8278;
+  --text-primary: #2D1F19;
+  --text-secondary: #5C463C;
+  --text-muted: #6B564D;
 
   --accent-primary: #FF7B9C;
   --accent-primary-hover: #F56287;
@@ -58,12 +60,13 @@
   --surface-widget: rgba(26, 31, 41, 0.78);
   --surface-widget-elevated: rgba(35, 42, 55, 0.92);
   --surface-interactive: rgba(54, 64, 82, 0.65);
-  --border-subtle: rgba(255, 245, 235, 0.12);
+  --border-subtle: rgba(255, 245, 235, 0.16);
+  --border-strong: rgba(255, 245, 235, 0.26);
   --border-highlight: rgba(255, 255, 255, 0.14);
 
   --text-primary: #F7EFE7;
-  --text-secondary: #C5BDB4;
-  --text-muted: #8A857F;
+  --text-secondary: #D4DCE8;
+  --text-muted: #A6B0C2;
 
   --accent-primary: #FF94B2;
   --accent-primary-hover: #FFAAC2;

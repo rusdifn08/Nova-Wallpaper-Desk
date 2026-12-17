@@ -80,7 +80,16 @@ export function applySkinToDocument(
   }
 
   const skyHex = `#${themeDef.dayPalette.skyBottom.toString(16).padStart(6, '0')}`;
-  const isDarkSurface = chosenPalette === 'midnight-matcha' || themeDef.dayPalette.isDark;
+  const isDarkSurface =
+    chosenPalette === 'midnight-matcha' || chosenPalette === 'pixel-retro'
+      ? true
+      : chosenPalette === 'mochi-cream'
+      ? false
+      : themeDef.dayPalette.isDark ||
+        chosenSkin === 'minimal-hitam-crt' ||
+        chosenSkin === 'dark-forest-study' ||
+        chosenSkin === 'pegboard-metal-matte';
+  root.setAttribute('data-surface-mode', isDarkSurface ? 'dark' : 'light');
   root.style.setProperty(
     '--nova-adaptive-scrim-alpha',
     String(computeAdaptiveScrimAlpha(skyHex, isDarkSurface)),

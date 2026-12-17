@@ -10,7 +10,8 @@ type DeskPropType =
   | 'desk_lamp_3d'
   | 'speaker_3d'
   | 'coffee_mug_3d'
-  | 'succulent_3d';
+  | 'succulent_3d'
+  | 'macro_pad_3d';
 
 interface DefaultDeskPropSeed {
   propType: DeskPropType;
@@ -289,6 +290,17 @@ export const Desk3DSurface: React.FC<{ theme: ThemeDef }> = ({ theme }) => {
           } as React.CSSProperties
         }
       >
+        {/* Warm volumetric desk surface pool under DeskLamp3D when turned ON */}
+        {lampProp && lampLevel > 0 && (
+          <div
+            className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-300"
+            style={{
+              background: `radial-gradient(ellipse 30% 62% at ${Math.round(lampProp.pos_x_norm * 100)}% ${Math.round(
+                lampProp.depth_z_norm * 60 + 8,
+              )}%, rgba(255, 224, 148, ${lampLevel === 2 ? 0.34 : 0.18}) 0%, transparent 72%)`,
+            }}
+          />
+        )}
         {visibleProps.map((prop) => {
           const isActive = activeId === prop.id;
           const xNorm = isActive && liveTransform ? liveTransform.x : prop.pos_x_norm;
@@ -624,6 +636,59 @@ export const Desk3DSurface: React.FC<{ theme: ThemeDef }> = ({ theme }) => {
                 </div>
               )}
 
+              {/* 7. TACTILE MECHANICAL MACRO PAD 3D */}
+              {prop.prop_type === 'macro_pad_3d' && (
+                <div className="rounded-xl bg-[#181B24] border border-white/15 border-b-4 border-b-black/70 shadow-2xl px-2 py-1.5 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    title="Mulai / Jeda Pomodoro"
+                    onClick={async () => {
+                      playSound('mechanical_key');
+                      if (pomodoro?.is_running || pomodoro?.is_paused) {
+                        await commands.pauseResumePomodoro();
+                      } else {
+                        await commands.startPomodoro(
+                          'pomodoro',
+                          settings?.pomodoro.work_minutes ?? 25,
+                          null,
+                          null,
+                        );
+                      }
+                    }}
+                    className="w-8 h-8 rounded-lg bg-[#272D3C] border border-white/15 border-b-[3px] border-b-black text-[9px] font-bold text-white flex flex-col items-center justify-center hover:brightness-110 active:translate-y-0.5 cursor-pointer"
+                    style={{ boxShadow: `0 0 8px ${theme.accentHex}44` }}
+                  >
+                    <span>▶</span>
+                    <span className="text-[7px] opacity-85">Fokus</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Tambah +250ml Air Minum"
+                    onClick={async () => {
+                      playSound('water_bloop_8bit');
+                      await commands.logWellness('water_ml', 250);
+                      await refreshBootstrap();
+                    }}
+                    className="w-8 h-8 rounded-lg bg-[#272D3C] border border-sky-400/35 border-b-[3px] border-b-black text-[9px] font-bold text-sky-300 flex flex-col items-center justify-center hover:brightness-110 active:translate-y-0.5 cursor-pointer"
+                  >
+                    <span>💧</span>
+                    <span className="text-[7px]">+250</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Buka Jurnal 2 Halaman"
+                    onClick={() => {
+                      playSound('page_flip');
+                      useMochiStore.getState().setJournalOpen(true);
+                    }}
+                    className="w-8 h-8 rounded-lg bg-[#272D3C] border border-amber-400/35 border-b-[3px] border-b-black text-[9px] font-bold text-amber-300 flex flex-col items-center justify-center hover:brightness-110 active:translate-y-0.5 cursor-pointer"
+                  >
+                    <span>✎</span>
+                    <span className="text-[7px]">Jurnal</span>
+                  </button>
+                </div>
+              )}
+
               {/* Diagonal Bottom-Right Corner Resize Handle (drag to resize 65%..185%) */}
               <div
                 data-resize-handle="true"
@@ -657,6 +722,7 @@ export const Desk3DSurface: React.FC<{ theme: ThemeDef }> = ({ theme }) => {
                 { id: 'speaker_3d', label: '🔊 Speaker Studio 3D' },
                 { id: 'coffee_mug_3d', label: '☕ Mug Keramik 3D' },
                 { id: 'succulent_3d', label: '🪴 Sukulen Habit 3D' },
+                { id: 'macro_pad_3d', label: '⌨️ Macro Pad 3D' },
               ] as { id: DeskPropType; label: string }[]
             ).map((item) => {
               const active = visibleProps.some((p) => p.prop_type === item.id);

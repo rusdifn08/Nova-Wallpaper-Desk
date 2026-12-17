@@ -15,7 +15,9 @@ export const AnimeRoomScenes: React.FC<{
   theme: ThemeDef;
   animationsEnabled: boolean;
   paused: boolean;
-}> = ({ theme, animationsEnabled, paused }) => {
+  pointerNorm?: { x: number; y: number };
+  parallaxEnabled?: boolean;
+}> = ({ theme, animationsEnabled, paused, pointerNorm, parallaxEnabled = true }) => {
   const tid = theme.id;
   const p = theme.dayPalette;
   const skyTop = hexNum(p.skyTop);
@@ -24,6 +26,20 @@ export const AnimeRoomScenes: React.FC<{
   const trim = hexNum(p.deskTrim);
   const anim = animationsEnabled && !paused;
   const hasWebp = WEBP_ANIME_THEME_IDS.has(tid);
+
+  // Subtle GPU-composited 2.5D mouse-reactive depth offset (capped to ±5px)
+  const px = anim && parallaxEnabled && pointerNorm ? Math.max(-5, Math.min(5, (pointerNorm.x - 0.5) * -10)) : 0;
+  const py = anim && parallaxEnabled && pointerNorm ? Math.max(-5, Math.min(5, (pointerNorm.y - 0.5) * -8)) : 0;
+  const depthStyle: React.CSSProperties =
+    px !== 0 || py !== 0
+      ? {
+          transform: `scale(1.028) translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, 0)`,
+          transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }
+      : {
+          transform: 'scale(1.015)',
+          transition: 'transform 350ms ease-out',
+        };
 
   return (
     <div
@@ -38,7 +54,8 @@ export const AnimeRoomScenes: React.FC<{
             src={`/anime-scenes/${tid}.webp`}
             alt={theme.name}
             draggable={false}
-            className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+            style={depthStyle}
+            className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none will-change-transform"
           />
           {/* Gentle peripheral contrast veil so left/right desktop cards remain crisp */}
           <div
@@ -50,7 +67,10 @@ export const AnimeRoomScenes: React.FC<{
           />
         </>
       ) : (
-        <div className="absolute inset-0 w-full h-full">
+        <div
+          style={depthStyle}
+          className="absolute inset-0 w-full h-full will-change-transform"
+        >
           <AnimeHeroScenesSvg theme={theme} />
         </div>
       )}

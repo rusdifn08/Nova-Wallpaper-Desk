@@ -227,10 +227,15 @@
 
 /* 1. Cafe Storybook (Soft wood-warm ivory paper + pillow cards) */
 [data-design-kit="cafe_storybook"] .mochi-widget-surface {
-  --text-primary: #241E1B;
-  --text-secondary: #68584F;
-  --text-muted: #8C7A70;
-  background-color: rgba(255, 253, 248, 0.96);
+  --surface-widget: rgba(255, 253, 248, 0.96);
+  --surface-widget-elevated: #ffffff;
+  --surface-interactive: rgba(238, 229, 218, 0.86);
+  --border-subtle: rgba(140, 102, 82, 0.24);
+  --border-strong: rgba(92, 62, 42, 0.34);
+  --text-primary: #1c1714;
+  --text-secondary: #4e3f37;
+  --text-muted: #6e5e54;
+  background-color: var(--surface-widget);
   color: var(--text-primary);
   border-radius: 18px;
   border: 1px solid rgba(168, 124, 96, 0.28);
@@ -241,11 +246,16 @@
 
 /* 2. Pixel Cyber (Matte obsidian + scanline grid + crisp LED accent) */
 [data-design-kit="pixel_cyber"] .mochi-widget-surface {
-  --text-primary: #F8FAFC;
-  --text-secondary: #CBD5E1;
-  --text-muted: #94A3B8;
+  --surface-widget: rgba(16, 20, 30, 0.95);
+  --surface-widget-elevated: rgba(24, 30, 44, 0.98);
+  --surface-interactive: rgba(40, 50, 72, 0.88);
+  --border-subtle: rgba(148, 163, 184, 0.28);
+  --border-strong: rgba(148, 163, 184, 0.42);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
   border-radius: 10px;
-  background-color: rgba(18, 22, 30, 0.95);
+  background-color: var(--surface-widget);
   background-image: repeating-linear-gradient(
     to bottom,
     rgba(255, 255, 255, 0.025) 0px,
@@ -256,21 +266,26 @@
   border: 1.5px solid var(--accent-primary, #FF79C6);
   box-shadow: 0 14px 30px -8px rgba(4, 6, 14, 0.72),
               0 0 18px -4px color-mix(in srgb, var(--accent-primary, #FF79C6) 35%, transparent);
-  color: #F8FAFC;
+  color: var(--text-primary);
 }
 [data-design-kit="pixel_cyber"] .mochi-app-tile {
   border-radius: 8px;
   border: 1px solid rgba(139, 124, 246, 0.35);
-  background: rgba(28, 32, 48, 0.90);
+  background: rgba(28, 32, 48, 0.92);
 }
 
 /* 3. Corkboard Scrapbook (Warm ruled ivory paper + craft shadow) */
 [data-design-kit="cork_scrapbook"] .mochi-widget-surface {
-  --text-primary: #241E1B;
-  --text-secondary: #68584F;
-  --text-muted: #8C7A70;
+  --surface-widget: rgba(255, 253, 248, 0.96);
+  --surface-widget-elevated: #ffffff;
+  --surface-interactive: rgba(240, 229, 212, 0.86);
+  --border-subtle: rgba(92, 62, 36, 0.24);
+  --border-strong: rgba(68, 44, 24, 0.34);
+  --text-primary: #1e1610;
+  --text-secondary: #534033;
+  --text-muted: #6f5a4c;
   border-radius: 10px;
-  background-color: rgba(255, 253, 248, 0.96);
+  background-color: var(--surface-widget);
   color: var(--text-primary);
   background-image: repeating-linear-gradient(
     to bottom,
@@ -291,10 +306,15 @@
 
 /* 4. Retro Bauhaus & Pop Grid (Crisp ivory paper + architectural hairline & block shadow) */
 [data-design-kit="retro_bauhaus"] .mochi-widget-surface {
-  --text-primary: #241E1B;
-  --text-secondary: #68584F;
-  --text-muted: #8C7A70;
-  background-color: rgba(255, 253, 248, 0.96);
+  --surface-widget: rgba(255, 253, 248, 0.97);
+  --surface-widget-elevated: #ffffff;
+  --surface-interactive: rgba(235, 230, 218, 0.88);
+  --border-subtle: rgba(35, 31, 32, 0.24);
+  --border-strong: #231f20;
+  --text-primary: #18181b;
+  --text-secondary: #48423f;
+  --text-muted: #645d59;
+  background-color: var(--surface-widget);
   color: var(--text-primary);
   border-radius: 12px;
   background-image: radial-gradient(rgba(30, 30, 30, 0.05) 1px, transparent 1px);
@@ -311,17 +331,22 @@
 
 /* 5. Minimal Obsidian CRT (Matte obsidian tech frame + crisp ink + hairline grid) */
 [data-design-kit="minimal_obsidian_crt"] .mochi-widget-surface {
+  --surface-widget: rgba(16, 20, 28, 0.95);
+  --surface-widget-elevated: rgba(24, 30, 44, 0.98);
+  --surface-interactive: rgba(38, 48, 66, 0.88);
+  --border-subtle: rgba(148, 163, 184, 0.26);
+  --border-strong: rgba(148, 163, 184, 0.40);
   --text-primary: #F8FAFC;
   --text-secondary: #CBD5E1;
   --text-muted: #94A3B8;
   border-radius: 12px;
-  background-color: rgba(18, 22, 30, 0.95);
-  color: #F8FAFC;
+  background-color: var(--surface-widget);
+  color: var(--text-primary);
   background-image:
     linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
   background-size: 20px 20px;
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.30);
   box-shadow: 0 16px 34px -10px rgba(0, 0, 0, 0.78),
               inset 0 1px 0 0 rgba(56, 189, 248, 0.14);
 }
@@ -332,10 +357,15 @@
 
 /* 6. Botanical Zen (Crisp sage ivory paper + organic dew border) */
 [data-design-kit="botanical_zen"] .mochi-widget-surface {
-  --text-primary: #241E1B;
-  --text-secondary: #5C6B61;
-  --text-muted: #7F8F84;
-  background-color: rgba(255, 253, 248, 0.96);
+  --surface-widget: rgba(253, 252, 247, 0.96);
+  --surface-widget-elevated: #ffffff;
+  --surface-interactive: rgba(226, 236, 229, 0.85);
+  --border-subtle: rgba(64, 145, 108, 0.26);
+  --border-strong: rgba(45, 106, 79, 0.38);
+  --text-primary: #18231d;
+  --text-secondary: #3f5246;
+  --text-muted: #5d7064;
+  background-color: var(--surface-widget);
   color: var(--text-primary);
   border-radius: 18px;
   border: 1px solid rgba(64, 145, 108, 0.30);
@@ -345,10 +375,15 @@
 
 /* 7. Festive Seasonal (Warm Studio Pro ivory parchment + subtle festive gold trim) */
 [data-design-kit="festive_seasonal"] .mochi-widget-surface {
-  --text-primary: #241E1B;
-  --text-secondary: #68584F;
-  --text-muted: #8C7A70;
-  background-color: rgba(255, 253, 248, 0.96);
+  --surface-widget: rgba(255, 253, 248, 0.96);
+  --surface-widget-elevated: #ffffff;
+  --surface-interactive: rgba(240, 229, 218, 0.86);
+  --border-subtle: rgba(201, 42, 42, 0.24);
+  --border-strong: rgba(155, 34, 38, 0.36);
+  --text-primary: #1c1714;
+  --text-secondary: #53463d;
+  --text-muted: #6f6158;
+  background-color: var(--surface-widget);
   color: var(--text-primary);
   border-radius: 14px;
   border: 1px solid rgba(201, 42, 42, 0.26);
@@ -359,10 +394,15 @@
 
 /* 8. Coquette Pastel Silk (Ivory silk card + pearl border & shadow) */
 [data-design-kit="coquette_pastel"] .mochi-widget-surface {
-  --text-primary: #241E1B;
-  --text-secondary: #68584F;
-  --text-muted: #8C7A70;
-  background-color: rgba(255, 253, 248, 0.96);
+  --surface-widget: rgba(255, 253, 250, 0.97);
+  --surface-widget-elevated: #ffffff;
+  --surface-interactive: rgba(248, 228, 236, 0.85);
+  --border-subtle: rgba(224, 96, 144, 0.28);
+  --border-strong: rgba(196, 68, 118, 0.40);
+  --text-primary: #2d1822;
+  --text-secondary: #684254;
+  --text-muted: #845e70;
+  background-color: var(--surface-widget);
   color: var(--text-primary);
   border-radius: 20px;
   background-image: radial-gradient(rgba(240, 101, 149, 0.05) 1.5px, transparent 1.5px);
@@ -370,5 +410,32 @@
   border: 1px solid rgba(240, 101, 149, 0.38);
   box-shadow: 0 14px 30px -8px rgba(145, 62, 98, 0.18),
               inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+/* Universal dark/light mode safeguards against cross-skin token mismatch */
+html[data-surface-mode="dark"] .mochi-widget-surface {
+  --surface-widget: rgba(16, 20, 30, 0.95);
+  --surface-widget-elevated: rgba(24, 30, 44, 0.98);
+  --surface-interactive: rgba(38, 48, 68, 0.90);
+  --border-subtle: rgba(148, 163, 184, 0.26);
+  --border-strong: rgba(148, 163, 184, 0.40);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  background-color: var(--surface-widget);
+  color: var(--text-primary);
+}
+
+html[data-surface-mode="light"] .mochi-widget-surface {
+  --surface-widget: rgba(255, 253, 248, 0.96);
+  --surface-widget-elevated: #ffffff;
+  --surface-interactive: rgba(236, 228, 218, 0.85);
+  --border-subtle: rgba(68, 52, 40, 0.22);
+  --border-strong: rgba(45, 34, 26, 0.32);
+  --text-primary: #1c1714;
+  --text-secondary: #4a3e37;
+  --text-muted: #6e5f57;
+  background-color: var(--surface-widget);
+  color: var(--text-primary);
 }
 

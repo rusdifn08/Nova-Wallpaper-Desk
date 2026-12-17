@@ -192,7 +192,7 @@ export const OrganicWellnessCard: React.FC = () => {
           {rituals.map((r) => (
             <div
               key={r.id}
-              className="group flex items-center justify-between gap-1 rounded-xl bg-[var(--surface-interactive)]/75 px-2 py-1.5 text-[10.5px]"
+              className="group flex items-center justify-between gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-interactive)] px-2 py-1.5 text-[10.5px]"
             >
               <button
                 type="button"

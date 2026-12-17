@@ -170,7 +170,63 @@
   .nova-drop-peg-bounce,
   .nova-drop-kawaii-jelly,
   .nova-drop-pixel-ripple,
-  .nova-drop-aero-bubble {
+  .nova-drop-aero-bubble,
+  .nova-3d-spin-y,
+  .nova-3d-orbit,
+  .nova-3d-float,
+  .nova-3d-lantern-sway {
     animation: none !important;
   }
+}
+
+/* 8. LIGHTWEIGHT GPU 3D SCENE MODEL KEYFRAMES */
+@keyframes nova3dSpinY {
+  0% { transform: rotateX(-16deg) rotateY(0deg); }
+  100% { transform: rotateX(-16deg) rotateY(360deg); }
+}
+
+@keyframes nova3dOrbit {
+  0% { transform: rotateX(72deg) rotateZ(0deg); }
+  100% { transform: rotateX(72deg) rotateZ(360deg); }
+}
+
+@keyframes nova3dFloat {
+  0%, 100% { transform: translate3d(0, 0px, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
+}
+
+@keyframes nova3dLanternSway {
+  0%, 100% { transform: rotateZ(-3deg) rotateY(-14deg); }
+  50% { transform: rotateZ(3deg) rotateY(14deg); }
+}
+
+.nova-3d-spin-y {
+  transform-style: preserve-3d;
+  animation: nova3dSpinY 14s linear infinite;
+}
+
+.nova-3d-orbit {
+  transform-style: preserve-3d;
+  animation: nova3dOrbit 9s linear infinite;
+}
+
+.nova-3d-float {
+  animation: nova3dFloat 4.6s ease-in-out infinite;
+}
+
+.nova-3d-lantern-sway {
+  transform-style: preserve-3d;
+  transform-origin: top center;
+  animation: nova3dLanternSway 5.5s ease-in-out infinite;
+}
+
+[data-animations="false"] .nova-3d-spin-y,
+[data-animations="false"] .nova-3d-orbit,
+[data-animations="false"] .nova-3d-float,
+[data-animations="false"] .nova-3d-lantern-sway,
+[data-calm-mode="true"] .nova-3d-spin-y,
+[data-calm-mode="true"] .nova-3d-orbit,
+[data-calm-mode="true"] .nova-3d-float,
+[data-calm-mode="true"] .nova-3d-lantern-sway {
+  animation: none !important;
 }

@@ -163,16 +163,16 @@ const THEME_ID_TO_KIT: Record<string, ThemeDesignKitId> = {
   // Botanical & Zen Sanctuary
   skyward_greenhouse: 'botanical_zen',
   matcha_zen_garden: 'botanical_zen',
-  dark_forest_malam: 'botanical_zen',
+  dark_forest_malam: 'minimal_obsidian_crt',
   matcha_grid_planner: 'botanical_zen',
   meja_teratai: 'botanical_zen',
-  axolotl_reef_sanctuary: 'botanical_zen',
+  axolotl_reef_sanctuary: 'minimal_obsidian_crt',
   // Coquette & Pastel Diaries
   coquette_pink_scrapbook: 'coquette_pastel',
   sakura_bento_journal: 'coquette_pastel',
   blueberry_milk_memo: 'coquette_pastel',
   lavender_dream_diary: 'coquette_pastel',
-  witch_potion_library: 'coquette_pastel',
+  witch_potion_library: 'pixel_cyber',
   dinding_galeri: 'coquette_pastel',
   // Bauhaus & Retro Pop
   retro_pop_polka: 'retro_bauhaus',
@@ -202,15 +202,43 @@ const THEME_ID_TO_KIT: Record<string, ThemeDesignKitId> = {
 
 export function resolveThemeDesignKit(theme: ThemeDef): ThemeDesignKit {
   const mapped = THEME_ID_TO_KIT[theme.id];
-  if (mapped) return THEME_DESIGN_KITS[mapped];
+  if (mapped) {
+    const candidate = THEME_DESIGN_KITS[mapped];
+    // Never return a light paper kit if the underlying theme palette is dark
+    if (
+      theme.dayPalette.isDark &&
+      candidate.id !== 'minimal_obsidian_crt' &&
+      candidate.id !== 'pixel_cyber'
+    ) {
+      return theme.category === 'minimal_dark'
+        ? THEME_DESIGN_KITS.minimal_obsidian_crt
+        : THEME_DESIGN_KITS.pixel_cyber;
+    }
+    return candidate;
+  }
+  if (
+    theme.skinPack === 'minimal-hitam-crt' ||
+    theme.skinPack === 'pegboard-metal-matte' ||
+    theme.animeUiFamily === 'cyber-holo-system'
+  ) {
+    return THEME_DESIGN_KITS.minimal_obsidian_crt;
+  }
+  if (
+    theme.dayPalette.isDark ||
+    theme.uiPalette === 'midnight-matcha' ||
+    theme.uiPalette === 'pixel-retro' ||
+    theme.skinPack === 'dark-forest-study'
+  ) {
+    return theme.category === 'minimal_dark'
+      ? THEME_DESIGN_KITS.minimal_obsidian_crt
+      : THEME_DESIGN_KITS.pixel_cyber;
+  }
   if (theme.category === 'cork_photo') return THEME_DESIGN_KITS.cork_scrapbook;
-  if (theme.category === 'minimal_dark') return THEME_DESIGN_KITS.minimal_obsidian_crt;
   if (theme.category === 'seasonal') return THEME_DESIGN_KITS.festive_seasonal;
   if (theme.skinPack === 'bauhaus-grid' || theme.skinPack === 'retro-pop-stationery') {
     return THEME_DESIGN_KITS.retro_bauhaus;
   }
   if (theme.skinPack === 'coquette-scrapbook') return THEME_DESIGN_KITS.coquette_pastel;
-  if (theme.skinPack === 'dark-forest-study') return THEME_DESIGN_KITS.botanical_zen;
   if (theme.skinPack === 'corkboard-denim-craft') return THEME_DESIGN_KITS.cork_scrapbook;
   return THEME_DESIGN_KITS.cafe_storybook;
 }

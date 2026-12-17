@@ -936,7 +936,14 @@ export const StickyNoteCard: React.FC<{
   };
 
   const isEditing = editing || inlineEditing;
-  const r = liveRect ?? { x: note.pos_x, y: note.pos_y, w: note.width, h: note.height };
+  const vpWNow = typeof window !== 'undefined' ? Math.max(640, window.innerWidth || 1280) : 1280;
+  const vpHNow = typeof window !== 'undefined' ? Math.max(480, window.innerHeight || 720) : 720;
+  const rRaw = liveRect ?? { x: note.pos_x, y: note.pos_y, w: note.width, h: note.height };
+  const r = {
+    ...rRaw,
+    x: Math.max(10, Math.min(rRaw.x, Math.max(10, vpWNow - rRaw.w - 10))),
+    y: Math.max(12, Math.min(rRaw.y, Math.max(12, vpHNow - rRaw.h - 52))),
+  };
 
   return (
     <div
@@ -955,7 +962,7 @@ export const StickyNoteCard: React.FC<{
         boxShadow: activeOp
           ? '0 14px 28px rgba(43, 30, 26, 0.24)'
           : 'var(--shadow-widget, 0 8px 20px rgba(43, 30, 26, 0.14))',
-        zIndex: activeOp ? 48 : undefined,
+        zIndex: activeOp ? 46 : 26,
       }}
     >
       {activeOp === 'resize' && (

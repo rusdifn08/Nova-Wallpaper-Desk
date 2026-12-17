@@ -196,13 +196,13 @@ export const TearOffCalendarWidgetBody: React.FC = () => {
               key={key}
               type="button"
               onClick={() => setSelectedDayKey(key)}
-              className={`relative py-0.5 rounded-full tabular-nums font-semibold cursor-pointer ${
-                isToday
-                  ? 'bg-[var(--accent-primary)] text-white font-bold'
-                  : isSel
-                  ? 'ring-1 ring-[var(--accent-primary)]'
-                  : 'hover:bg-[var(--surface-interactive)]'
-              }`}
+                className={`relative py-0.5 rounded-full tabular-nums font-semibold cursor-pointer ${
+                  isToday
+                    ? 'bg-[var(--accent-primary)] text-white font-bold'
+                    : isSel
+                    ? 'ring-1 ring-[var(--accent-primary)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-primary)] hover:bg-[var(--surface-interactive)]'
+                }`}
             >
               {day}
               {hasEvent && !isToday && (
@@ -244,9 +244,9 @@ export const TearOffCalendarWidgetBody: React.FC = () => {
               ? 'SEHARIAN'
               : `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
             return (
-              <div key={ev.id} className="flex items-center justify-between gap-1.5 text-[11px]">
+              <div key={ev.id} className="flex items-center justify-between gap-1.5 text-[11px] text-[var(--text-primary)]">
                 <span className="truncate font-medium">{ev.title}</span>
-                <span className="px-1.5 py-0.5 rounded-md bg-[var(--surface-interactive)] text-[9px] font-bold shrink-0 tabular-nums">
+                <span className="px-1.5 py-0.5 rounded-md bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[9px] font-bold shrink-0 tabular-nums">
                   {ev.local_date_key.slice(5)} · {timeLabel}
                 </span>
               </div>

@@ -195,7 +195,7 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
               prevRect,
               next,
               otherRects,
-              { width: vpW, height: wallBottomY + 40 },
+              { width: vpW, height: wallBottomY + 50 },
               12,
             )
           : clampResizeAgainstObstacles(prevRect, next, ds.dir ?? 'se', otherRects, 12);
@@ -377,7 +377,7 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
         top: `${r.y}px`,
         width: `${r.w}px`,
         height: `${r.h}px`,
-        zIndex: activeOp ? Math.max(widget.z_index, 48) : Math.max(20, widget.z_index),
+        zIndex: activeOp ? 45 : Math.min(38, Math.max(20, widget.z_index)),
         opacity: effectiveOpacity,
         transform:
           activeOp === 'drag'

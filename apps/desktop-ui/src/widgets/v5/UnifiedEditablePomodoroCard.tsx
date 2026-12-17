@@ -200,12 +200,12 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
             type="button"
             onClick={() => setAudioMenuOpen((v) => !v)}
             title="Audio Tema Anime & OST Lokal"
-            className={`p-1 rounded-full cursor-pointer transition-colors ${
+            className={`p-1 rounded-full border border-[var(--border-subtle)] cursor-pointer transition-colors ${
               audioMenuOpen
-                ? 'bg-[var(--accent-primary)] text-white'
+                ? 'bg-[var(--accent-primary)] text-white border-transparent'
                 : isDarkFlip
-                ? 'bg-white/10 text-zinc-200 hover:bg-white/20'
-                : 'bg-black/8 hover:bg-black/14'
+                ? 'bg-white/12 text-zinc-100 hover:bg-white/20'
+                : 'bg-[var(--surface-interactive)] text-[var(--text-primary)] hover:opacity-85'
             }`}
           >
             <Music className="w-3 h-3" />
@@ -214,12 +214,12 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
             type="button"
             onClick={toggleNoiseQuick}
             title="Putar/Matikan Ambient Focus FM"
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border-subtle)] text-[10px] font-semibold cursor-pointer transition-colors ${
               noiseActive
-                ? 'bg-[var(--accent-primary)] text-white'
+                ? 'bg-[var(--accent-primary)] text-white border-transparent'
                 : isDarkFlip
-                ? 'bg-white/10 text-zinc-200 hover:bg-white/15'
-                : 'bg-black/8 hover:bg-black/14'
+                ? 'bg-white/12 text-zinc-100 hover:bg-white/20'
+                : 'bg-[var(--surface-interactive)] text-[var(--text-primary)] hover:opacity-85'
             }`}
           >
             {noiseActive ? <Volume2 className="w-3 h-3" /> : <Radio className="w-3 h-3" />}
@@ -263,8 +263,10 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
               type="button"
               onClick={() => commitDuration((settings?.pomodoro.work_minutes ?? 25) - 5)}
               title="Kurangi 5 menit"
-              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs cursor-pointer ${
-                isDarkFlip ? 'bg-white/10 hover:bg-white/20' : 'bg-black/6 hover:bg-black/12'
+              className={`w-6 h-6 rounded-full border border-[var(--border-subtle)] flex items-center justify-center text-xs cursor-pointer ${
+                isDarkFlip
+                  ? 'bg-white/12 text-zinc-100 hover:bg-white/20'
+                  : 'bg-[var(--surface-interactive)] text-[var(--text-primary)] hover:opacity-85'
               }`}
             >
               <Minus className="w-3 h-3" />
@@ -307,8 +309,10 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
               type="button"
               onClick={() => commitDuration((settings?.pomodoro.work_minutes ?? 25) + 5)}
               title="Tambah 5 menit"
-              className={`w-6 h-6 rounded-full flex items-center justify-center text-xs cursor-pointer ${
-                isDarkFlip ? 'bg-white/10 hover:bg-white/20' : 'bg-black/6 hover:bg-black/12'
+              className={`w-6 h-6 rounded-full border border-[var(--border-subtle)] flex items-center justify-center text-xs cursor-pointer ${
+                isDarkFlip
+                  ? 'bg-white/12 text-zinc-100 hover:bg-white/20'
+                  : 'bg-[var(--surface-interactive)] text-[var(--text-primary)] hover:opacity-85'
               }`}
             >
               <Plus className="w-3 h-3" />
@@ -412,12 +416,12 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
                   type="button"
                   disabled={!isIdle}
                   onClick={() => handleApplyPreset(p.focus_minutes, p.short_break_minutes, p.long_break_minutes, p.id)}
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer disabled:opacity-55 ${
+                  className={`px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap cursor-pointer disabled:opacity-55 ${
                     selected
-                      ? 'bg-[var(--accent-primary,#E05A47)] text-white'
+                      ? 'bg-[var(--accent-primary,#E05A47)] text-white border-transparent'
                       : isDarkFlip
-                      ? 'bg-white/10 text-zinc-200 hover:bg-white/20'
-                      : 'bg-black/6 hover:bg-black/12'
+                      ? 'bg-white/12 border-white/18 text-zinc-100 hover:bg-white/20'
+                      : 'bg-[var(--surface-interactive)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:opacity-85'
                   }`}
                 >
                   {p.name}
@@ -429,8 +433,10 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
                 type="button"
                 onClick={() => setAddingPreset(true)}
                 title="Buat preset durasi baru"
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
-                  isDarkFlip ? 'bg-white/8 hover:bg-white/18' : 'bg-black/5 hover:bg-black/12'
+                className={`px-1.5 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap cursor-pointer ${
+                  isDarkFlip
+                    ? 'bg-white/12 border-white/18 text-zinc-100 hover:bg-white/20'
+                    : 'bg-[var(--surface-interactive)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:opacity-85'
                 }`}
               >
                 + Preset
@@ -445,13 +451,19 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
                 onChange={(e) => setSelectedTaskId(e.target.value)}
                 className={`w-full rounded-lg border px-2 py-1 text-[10.5px] font-medium outline-none cursor-pointer ${
                   isDarkFlip
-                    ? 'bg-white/10 border-white/15 text-zinc-100'
-                    : 'bg-black/5 border-black/10 text-[var(--text-primary)]'
+                    ? 'bg-[#1f2636] border-white/20 text-zinc-100'
+                    : 'bg-[var(--surface-widget-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)]'
                 }`}
               >
-                <option value="">Tautkan tugas fokus (opsional)...</option>
+                <option value="" className="bg-[var(--surface-widget-elevated)] text-[var(--text-primary)]">
+                  Tautkan tugas fokus (opsional)...
+                </option>
                 {openTasks.map((t) => (
-                  <option key={t.id} value={t.id} className="text-slate-900">
+                  <option
+                    key={t.id}
+                    value={t.id}
+                    className="bg-[var(--surface-widget-elevated)] text-[var(--text-primary)]"
+                  >
                     {t.title}
                   </option>
                 ))}

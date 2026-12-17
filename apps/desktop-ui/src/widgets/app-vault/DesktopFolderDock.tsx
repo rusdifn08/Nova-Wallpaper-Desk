@@ -252,7 +252,7 @@ export const DesktopFolderDock: React.FC = () => {
   return (
     <div
       ref={dockRef}
-      className={`fixed z-30 flex flex-col items-start gap-2 pointer-events-none ${
+      className={`fixed z-[42] flex flex-col items-start gap-2 pointer-events-none ${
         pos ? '' : defaultAnchorClass
       }`}
       style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined}

@@ -43,9 +43,16 @@
 
 /* Archetype A: Editorial Quote Poster (cream paper + crimson ribbon bookmark) */
 .nova-card-editorial-quote {
+  --surface-widget: #FBF8F3;
+  --surface-widget-elevated: #FFFFFF;
+  --surface-interactive: rgba(15, 23, 42, 0.08);
+  --border-subtle: rgba(30, 36, 48, 0.16);
+  --text-primary: #1F242C;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
   background: var(--paper-surface, #FBF8F3) !important;
   color: #1F242C !important;
-  border: 1px solid rgba(30, 36, 48, 0.14) !important;
+  border: 1px solid rgba(30, 36, 48, 0.16) !important;
   border-radius: 10px !important;
   box-shadow:
     0 2px 0 rgba(30, 36, 48, 0.08),
@@ -67,13 +74,36 @@
 
 /* Archetype B: Braun / Teenage Engineering Tactile Pomodoro Deck */
 .nova-card-pomodoro-braun {
-  background: linear-gradient(165deg, var(--surface-widget, #F5F2EB) 0%, var(--surface-widget-elevated, #EBE6DA) 100%) !important;
-  border: 1px solid var(--border-strong, rgba(25, 25, 28, 0.18)) !important;
-  border-bottom: 3px solid var(--border-strong, rgba(25, 25, 28, 0.26)) !important;
+  --text-primary: #1C1714;
+  --text-secondary: #4E3F37;
+  --text-muted: #6B5B53;
+  --surface-interactive: rgba(28, 23, 20, 0.09);
+  --border-subtle: rgba(28, 23, 20, 0.16);
+  background: linear-gradient(165deg, rgba(248, 244, 236, 0.97) 0%, rgba(235, 229, 217, 0.97) 100%) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-strong, rgba(25, 25, 28, 0.20)) !important;
+  border-bottom: 3px solid var(--border-strong, rgba(25, 25, 28, 0.28)) !important;
   border-radius: 16px !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
     0 14px 28px -12px rgba(15, 20, 30, 0.28) !important;
+}
+
+html[data-surface-mode="dark"] .nova-card-pomodoro-braun {
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --surface-widget: rgba(18, 23, 36, 0.96);
+  --surface-widget-elevated: rgba(26, 33, 50, 0.98);
+  --surface-interactive: rgba(42, 54, 76, 0.88);
+  --border-subtle: rgba(148, 163, 184, 0.26);
+  background: linear-gradient(165deg, rgba(22, 28, 42, 0.96) 0%, rgba(14, 18, 28, 0.98) 100%) !important;
+  color: #F8FAFC !important;
+  border: 1px solid rgba(148, 163, 184, 0.26) !important;
+  border-bottom: 3px solid rgba(0, 0, 0, 0.65) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 32px -12px rgba(0, 0, 0, 0.65) !important;
 }
 
 .nova-editable-digits {
@@ -89,12 +119,13 @@
 
 /* Archetype C: Organic Water & Wellness Card with Wave Animation */
 .nova-card-wellness-organic {
-  background: var(--surface-widget, rgba(255, 255, 255, 0.92)) !important;
-  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  background: var(--surface-widget, rgba(255, 255, 255, 0.94)) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid rgba(56, 189, 248, 0.34) !important;
   border-radius: 16px !important;
   box-shadow:
     0 12px 24px -10px rgba(14, 116, 144, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
 }
 
 @keyframes novaWaveDrift {
@@ -112,9 +143,14 @@
 
 /* Archetype D: Focus Intention Flag / Ribbon Banner */
 .nova-card-intention-ribbon {
-  background: linear-gradient(135deg, rgba(255, 250, 235, 0.96), rgba(255, 243, 214, 0.95)) !important;
+  --text-primary: #27221B;
+  --text-secondary: #574B3A;
+  --text-muted: #786A54;
+  --surface-interactive: rgba(120, 60, 15, 0.10);
+  --border-subtle: rgba(180, 110, 20, 0.28);
+  background: linear-gradient(135deg, rgba(255, 250, 235, 0.97), rgba(255, 243, 214, 0.96)) !important;
   color: #27221B !important;
-  border: 1px solid rgba(217, 119, 6, 0.3) !important;
+  border: 1px solid rgba(217, 119, 6, 0.34) !important;
   border-left: 5px solid var(--accent-primary, #E05A47) !important;
   border-radius: 10px 14px 14px 10px !important;
   box-shadow: 0 10px 22px -10px rgba(120, 60, 15, 0.24) !important;
@@ -122,8 +158,14 @@
 
 /* Archetype E: Dark Turntable Vinyl Music Deck */
 .nova-card-vinyl-deck {
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --surface-widget-elevated: #242834;
+  --surface-interactive: rgba(255, 255, 255, 0.12);
+  --border-subtle: rgba(255, 255, 255, 0.16);
   background: linear-gradient(155deg, #1B1D24 0%, #111319 100%) !important;
-  color: #F4F5F8 !important;
+  color: #F8FAFC !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-bottom: 3px solid rgba(0, 0, 0, 0.55) !important;
   border-radius: 16px !important;
@@ -153,8 +195,13 @@
 
 /* Archetype F: Dark Telemetry Hardware Instrument */
 .nova-card-telemetry {
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --surface-interactive: rgba(255, 255, 255, 0.10);
+  --border-subtle: rgba(56, 189, 248, 0.24);
   background: linear-gradient(170deg, #141820 0%, #0E1117 100%) !important;
-  color: #E2E8F0 !important;
+  color: #F8FAFC !important;
   border: 1px solid rgba(56, 189, 248, 0.24) !important;
   border-radius: 14px !important;
   box-shadow:
@@ -165,15 +212,21 @@
 /* Archetype G: Botanical Habit Ledger */
 .nova-card-botanical-habit {
   background: var(--surface-widget, rgba(253, 251, 246, 0.94)) !important;
-  border: 1px solid var(--border-subtle, rgba(16, 185, 129, 0.22)) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle, rgba(16, 185, 129, 0.26)) !important;
   border-radius: 16px !important;
   box-shadow: 0 12px 26px -12px rgba(20, 83, 45, 0.2) !important;
 }
 
 /* Archetype H: Analog TE Field Sound Mixer Console */
 .nova-card-analog-mixer {
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --surface-interactive: rgba(255, 255, 255, 0.12);
+  --border-subtle: rgba(255, 255, 255, 0.16);
   background: linear-gradient(165deg, #24262D 0%, #181A20 100%) !important;
-  color: #F3F4F6 !important;
+  color: #F8FAFC !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-bottom: 3px solid rgba(0, 0, 0, 0.55) !important;
   border-radius: 16px !important;

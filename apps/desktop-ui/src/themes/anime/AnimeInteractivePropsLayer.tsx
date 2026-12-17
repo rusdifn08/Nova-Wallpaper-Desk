@@ -46,12 +46,12 @@ export const AnimeInteractivePropsLayer: React.FC<{
           data-hitbox-id={`anime_prop_${theme.id}`}
           onClick={() => void triggerProp()}
           title={`Klik: ${spot.label} (${theme.animeVibe ?? theme.name})`}
-          className={`group flex items-center gap-2 px-3 py-1.5 rounded-2xl border shadow-md backdrop-blur-md transition-all cursor-pointer ${
-            popped ? 'scale-110 ring-2' : 'hover:scale-105 opacity-85 hover:opacity-100'
+          className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-2xl border shadow-lg backdrop-blur-md transition-all cursor-pointer ${
+            popped ? 'scale-110 ring-2' : 'hover:scale-105 opacity-95 hover:opacity-100'
           }`}
           style={{
-            background: 'var(--surface-widget, rgba(255,255,255,0.82))',
-            borderColor: `${theme.accentHex}55`,
+            background: 'var(--surface-widget-elevated, rgba(20,24,34,0.92))',
+            borderColor: `${theme.accentHex}88`,
             color: 'var(--text-primary)',
           }}
         >

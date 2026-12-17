@@ -94,7 +94,7 @@ export const BotanicalHabitCard: React.FC = () => {
           visibleHabits.map((h) => (
             <div
               key={h.id}
-              className="group flex items-start justify-between gap-2 rounded-xl px-2.5 py-1.5 bg-[var(--surface-interactive)]/55 hover:bg-[var(--surface-interactive)] transition-colors"
+              className="group flex items-start justify-between gap-2 rounded-xl border border-[var(--border-subtle)] px-2.5 py-1.5 bg-[var(--surface-interactive)]/75 hover:bg-[var(--surface-interactive)] transition-colors"
             >
               <button
                 type="button"

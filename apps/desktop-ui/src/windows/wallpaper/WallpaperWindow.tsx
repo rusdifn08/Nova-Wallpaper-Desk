@@ -41,6 +41,7 @@ import {
 import { ZeroGcParticleCanvas } from '../../engine/ZeroGcParticleCanvas';
 import { useMochiStore } from '../../store/useMochiStore';
 import { CraftMaterialOverlays } from '../../themes/materials/CraftMaterialOverlays';
+import { Animated3DSceneModels } from '../../themes/models-3d/Animated3DSceneModels';
 import { AnimeInteractivePropsLayer } from '../../themes/anime/AnimeInteractivePropsLayer';
 import { RoomBackdropLayer } from '../../themes/RoomBackdropLayer';
 import { resolveEffectiveThemeId } from '../../themes/seasonalResolver';
@@ -492,10 +493,11 @@ export const WallpaperWindow: React.FC = () => {
     const target = widgets.find((w) => w.id === id);
     if (!target) return;
     const maxZ = widgets.reduce((m, w) => Math.max(m, w.z_index), 10);
-    if (target.z_index <= maxZ) {
+    const nextZ = Math.min(38, maxZ + 1);
+    if (target.z_index < nextZ) {
       void commands.upsertWidgetInstance({
         ...target,
-        z_index: Math.min(45, maxZ + 1),
+        z_index: nextZ,
         updated_at: Math.floor(Date.now() / 1000),
       });
     }
@@ -787,6 +789,17 @@ export const WallpaperWindow: React.FC = () => {
         theme={themeDef}
         animationsEnabled={profile?.animations_enabled !== false}
         paused={performanceMode === 'paused_0'}
+        pointerNorm={pointerNorm}
+        parallaxEnabled={settings.wallpaper.parallax_enabled}
+      />
+
+      {/* Lightweight GPU-Accelerated 3D Animated Showcase Models */}
+      <Animated3DSceneModels
+        theme={themeDef}
+        animationsEnabled={profile?.animations_enabled !== false}
+        calmMode={settings.accessibility.calm_mode}
+        performanceMode={performanceMode}
+        onModelInteract={(msg) => setCompanionBubble('celebrate', msg, 3200)}
       />
 
       {/* v6.0 Zero-GC SoA Anime Particle Engine */}
@@ -867,12 +880,18 @@ export const WallpaperWindow: React.FC = () => {
             dimmed={dimmedForFocus && !keepFull}
             globalOpacity={settings.wallpaper.widget_opacity}
             siblingWidgets={activeWidgets}
-            extraObstacles={pinnedNotes.map((n) => ({
-              x: n.pos_x,
-              y: n.pos_y,
-              w: n.width,
-              h: n.height,
-            }))}
+            extraObstacles={
+              vis.sticky_notes !== false
+                ? pinnedNotes
+                    .filter((n) => n.width > 0 && n.height > 0)
+                    .map((n) => ({
+                      x: Math.max(10, Math.min(n.pos_x, Math.max(10, vpW - n.width - 10))),
+                      y: Math.max(12, Math.min(n.pos_y, Math.max(12, vpH - n.height - 52))),
+                      w: n.width,
+                      h: n.height,
+                    }))
+                : []
+            }
             onUpdateWidget={handleUpdateWidget}
             onBringToFront={handleBringToFront}
           >
@@ -904,7 +923,7 @@ export const WallpaperWindow: React.FC = () => {
       {themePickerOpen && (
         <div
           data-hitbox-id="wallpaper_theme_popover"
-          className="fixed bottom-14 right-4 z-40 w-[430px] max-w-[94vw] p-3 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-2"
+          className="fixed bottom-14 right-4 z-[65] w-[430px] max-w-[94vw] p-3 rounded-2xl mochi-widget-surface bg-[var(--surface-widget-elevated)] text-[var(--text-primary)] backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
@@ -1030,7 +1049,7 @@ export const WallpaperWindow: React.FC = () => {
       {addPopoverOpen && (
         <div
           data-hitbox-id="wallpaper_add_popover"
-          className="fixed bottom-14 right-4 z-40 w-[300px] max-w-[92vw] p-3 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-2"
+          className="fixed bottom-14 right-4 z-[65] w-[300px] max-w-[92vw] p-3 rounded-2xl mochi-widget-surface bg-[var(--surface-widget-elevated)] text-[var(--text-primary)] backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-2"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -1102,7 +1121,7 @@ export const WallpaperWindow: React.FC = () => {
       {/* Unified Studio Pro Floating Glass Action Dock */}
       <div
         ref={bottomBarRef}
-        className="fixed bottom-1.5 right-4 z-30 flex items-center gap-1 p-1 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl"
+        className="fixed bottom-1.5 right-4 z-[50] flex items-center gap-1 p-1 rounded-2xl mochi-widget-surface bg-[var(--surface-widget-elevated)] text-[var(--text-primary)] backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl"
       >
         <button
           type="button"
@@ -1218,7 +1237,7 @@ export const WallpaperWindow: React.FC = () => {
 
       {/* Floating Canvas Studio Toolbar when Editing Layout / Resizing */}
       {editLayoutMode && (
-        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-2xl mochi-widget-surface border border-[var(--accent-primary)]/40 shadow-2xl flex items-center gap-2 flex-wrap max-w-[92vw]">
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[68] px-3.5 py-2 rounded-2xl mochi-widget-surface border border-[var(--accent-primary)]/40 shadow-2xl flex items-center gap-2 flex-wrap max-w-[92vw]">
           <button
             type="button"
             onClick={async () => {

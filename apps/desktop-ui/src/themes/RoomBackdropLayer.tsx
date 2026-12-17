@@ -14,10 +14,20 @@ export const RoomBackdropLayer: React.FC<{
   theme: ThemeDef;
   animationsEnabled: boolean;
   paused: boolean;
-}> = ({ theme, animationsEnabled, paused }) => {
+  pointerNorm?: { x: number; y: number };
+  parallaxEnabled?: boolean;
+}> = ({ theme, animationsEnabled, paused, pointerNorm, parallaxEnabled }) => {
   const anim = animationsEnabled && !paused;
   if (theme.category === 'anime') {
-    return <AnimeRoomScenes theme={theme} animationsEnabled={animationsEnabled} paused={paused} />;
+    return (
+      <AnimeRoomScenes
+        theme={theme}
+        animationsEnabled={animationsEnabled}
+        paused={paused}
+        pointerNorm={pointerNorm}
+        parallaxEnabled={parallaxEnabled}
+      />
+    );
   }
   if (isV7Theme(theme)) {
     return (
