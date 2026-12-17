@@ -17,6 +17,19 @@ export const WEBP_ANIME_THEME_IDS = new Set<string>([
   'anime_monarch_system',
   'anime_neon_edgerunner',
   'anime_postal_typewriter',
+  'anime_soul_moonlight',
+  'anime_sunset_gym',
+  'anime_kame_island',
+  'anime_pallet_lab',
+  'anime_silver_moon',
+  'anime_hunter_diner',
+  'anime_whale_island',
+  'anime_hero_rooftop',
+  'anime_bebop_lounge',
+  'anime_alchemy_library',
+  'anime_midnight_desk',
+  'anime_starry_guitar',
+  'anime_psychic_neon',
 ]);
 
 function hexNum(n: number): string {
