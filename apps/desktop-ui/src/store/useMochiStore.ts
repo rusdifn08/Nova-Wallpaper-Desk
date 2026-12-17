@@ -31,12 +31,14 @@ import {
   type PomodoroPreset,
   type PomodoroState,
   type PosterQuote,
+  type PowerEcoSettings,
   type Project,
   type RoamingPetConfig,
   type ShopCatalogItem,
   type SoundscapePreset,
   type SystemMetrics,
   type Task,
+  type ThemeAudioOverride,
   type ThemeManifest,
   type TodayIntentionState,
   type UserPhoto,
@@ -106,6 +108,10 @@ interface MochiStoreState {
   wellnessRituals: WellnessRitualToday[];
   cardVisualPrefs: CardVisualPref[];
   todayIntention: TodayIntentionState | null;
+
+  // v6.0 Anime Theme Audio Overrides & EcoQoS Power Governor
+  themeAudioOverrides: ThemeAudioOverride[];
+  powerEcoSettings: PowerEcoSettings | null;
 
   // Live ephemeral UI & companion states
   systemMetrics: SystemMetrics | null;
@@ -191,6 +197,8 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
   wellnessRituals: [],
   cardVisualPrefs: [],
   todayIntention: null,
+  themeAudioOverrides: [],
+  powerEcoSettings: null,
 
   systemMetrics: null,
   pointerNorm: { x: 0.5, y: 0.5 },
@@ -257,6 +265,8 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
         wellnessRituals: d.wellness_rituals ?? [],
         cardVisualPrefs: d.card_visual_prefs ?? [],
         todayIntention: d.today_intention ?? null,
+        themeAudioOverrides: d.theme_audio_overrides ?? [],
+        powerEcoSettings: d.power_eco_settings ?? null,
       });
     } else {
       set({ loading: false, error: res.error.message });

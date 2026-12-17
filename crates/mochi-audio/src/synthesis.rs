@@ -15,9 +15,33 @@ pub enum SfxCue {
     CatMeow,
     // v3.0 Gadget & Camera SFX
     CameraShutter,
+    // v6.0 Anime Signature Procedural Cues (0 = pomo_start, 1 = pomo_finish, 2 = break_start, 3 = task_done, 4 = prop_interact)
+    AnimeSignature {
+        family: u8,
+        cue_kind: u8,
+    },
 }
 
 impl SfxCue {
+    pub fn anime_signature(theme_id: &str, cue_kind_str: &str) -> Self {
+        let family = match theme_id {
+            "anime_konoha_sunset" | "anime_wisteria_taisho" | "anime_soul_moonlight" => 0, // Pentatonic koto/flute
+            "anime_grand_line_cabin" | "anime_scout_citadel" | "anime_alchemy_library" => 1, // Warm brass/compass chime
+            "anime_spirit_bathhouse" | "anime_frieren_meadow" | "anime_twilight_comet" | "anime_postal_typewriter" | "anime_silver_moon" => 2, // Celesta / Ghibli piano arpeggio
+            "anime_jujutsu_domain" | "anime_monarch_system" | "anime_neon_edgerunner" | "anime_psychic_neon" => 3, // Holographic cyber synth
+            "anime_pallet_lab" | "anime_kame_island" | "anime_starry_guitar" => 4, // Chiptune / Bright harmonic
+            _ => 5, // Vintage jazz / indie lounge chord
+        };
+        let cue_kind = match cue_kind_str {
+            "pomo_finish" => 1,
+            "break_start" => 2,
+            "task_done" => 3,
+            "prop_interact" => 4,
+            _ => 0, // pomo_start / preview
+        };
+        Self::AnimeSignature { family, cue_kind }
+    }
+
     pub fn from_str(s: &str) -> Self {
         match s {
             "task_complete" => Self::TaskComplete,
@@ -301,6 +325,12 @@ impl ActiveSfx {
             SfxCue::RadioClick => 0.05,
             SfxCue::CatMeow => 0.28,
             SfxCue::CameraShutter => 0.09,
+            SfxCue::AnimeSignature { cue_kind, .. } => match cue_kind {
+                1 => 0.58,
+                2 => 0.42,
+                3 => 0.28,
+                _ => 0.34,
+            },
         };
         Self {
             cue,
@@ -370,6 +400,9 @@ impl ActiveSfx {
                     0.0
                 }
             }
+            SfxCue::AnimeSignature { family, cue_kind } => {
+                render_anime_cue_sample(family, cue_kind, t)
+            }
         };
         (s * env * self.volume * 0.45).clamp(-0.9, 0.9)
     }
@@ -377,6 +410,60 @@ impl ActiveSfx {
     pub fn is_finished(&self) -> bool {
         self.elapsed >= self.duration
     }
+}
+
+fn render_anime_cue_sample(family: u8, cue_kind: u8, t: f32) -> f32 {
+    // Zero-allocation pentatonic/chord/chime synth tailored per Anime UI Family
+    let (n1, n2, n3): (f32, f32, f32) = match family {
+        // 0: Ukiyo-e Hirajoshi / Yo Pentatonic (D5, E5, A5 / G5, B5, D6 on finish)
+        0 => {
+            if cue_kind == 1 {
+                (587.33, 880.0, 1174.66)
+            } else {
+                (440.0, 587.33, 659.25)
+            }
+        }
+        // 1: Nautical Brass / Compass Fifth (C5, G5, C6)
+        1 => (523.25, 783.99, 1046.50),
+        // 2: Ghibli Warm Celesta Lydian (F5, A5, C6)
+        2 => (698.46, 880.0, 1046.50),
+        // 3: Cyber Holographic `[SYSTEM]` Pulse (E5, B5, F#6)
+        3 => (659.25, 987.77, 1479.98),
+        // 4: Retro Handheld Chiptune Heal/Arcade (G5, C6, E6)
+        4 => (783.99, 1046.50, 1318.51),
+        // 5: Vintage Warm Rhodes Triad (D5, F#5, A5)
+        _ => (587.33, 739.99, 880.0),
+    };
+
+    let freq = if cue_kind == 1 {
+        if t < 0.16 {
+            n1
+        } else if t < 0.34 {
+            n2
+        } else {
+            n3
+        }
+    } else if cue_kind == 3 || cue_kind == 4 {
+        if t < 0.11 {
+            n1
+        } else {
+            n2
+        }
+    } else if t < 0.14 {
+        n1
+    } else {
+        n3
+    };
+
+    let fundamental = (2.0 * PI * freq * t).sin();
+    let harmonic = if family == 4 {
+        // Gentle retro square-overtone color
+        (2.0 * PI * freq * 2.0 * t).sin() * 0.22
+    } else {
+        // Warm bell/plucked overtone
+        (2.0 * PI * freq * 2.0 * t).sin() * 0.15
+    };
+    fundamental * 0.42 + harmonic
 }
 
 pub fn default_sound_track_ids() -> [&'static str; 17] {

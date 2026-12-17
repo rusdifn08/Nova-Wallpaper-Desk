@@ -321,6 +321,49 @@ impl AudioEngine {
         let _ = self.tx.send(AudioCmd::PlaySfx(SfxCue::from_str(cue_name)));
     }
 
+    pub fn play_anime_cue(&self, theme_id: &str, cue_kind: &str) {
+        if cue_kind == "pomo_finish" || cue_kind == "break_start" {
+            let _ = self.tx.send(AudioCmd::Duck(0.30));
+        }
+        let cue = SfxCue::anime_signature(theme_id, cue_kind);
+        let _ = self.tx.send(AudioCmd::PlaySfx(cue));
+    }
+
+    pub fn play_custom_bgm_file(&self, path_str: &str) -> Result<AudioEngineSnapshot, DomainError> {
+        let path = PathBuf::from(path_str);
+        if !path.exists() {
+            return Err(DomainError::NotFound(format!(
+                "Audio file not found: {path_str}"
+            )));
+        }
+        let sr = self.state.read().sample_rate;
+        let samples = decode_audio_file(&path, sr).map_err(DomainError::Audio)?;
+        let name = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Custom OST")
+            .to_string();
+        {
+            let mut s = self.state.write();
+            s.local_current_track = Some(name.clone());
+            s.local_playing = true;
+        }
+        let _ = self.tx.send(AudioCmd::LoadLocalPcm {
+            _name: name,
+            samples,
+        });
+        Ok(self.snapshot())
+    }
+
+    pub fn stop_custom_bgm(&self) -> AudioEngineSnapshot {
+        {
+            let mut s = self.state.write();
+            s.local_playing = false;
+        }
+        let _ = self.tx.send(AudioCmd::SetLocalPlaying(false));
+        self.snapshot()
+    }
+
     pub fn duck_for_break(&self) {
         let _ = self.tx.send(AudioCmd::Duck(0.30));
     }

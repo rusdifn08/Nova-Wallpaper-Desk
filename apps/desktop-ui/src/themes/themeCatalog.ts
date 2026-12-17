@@ -1,3 +1,5 @@
+import { ANIME_THEMES } from './anime/animeThemeRegistry';
+
 export interface ThemePhaseColors {
   skyTop: number;
   skyBottom: number;
@@ -47,7 +49,19 @@ export interface ThemeDef {
   name: string;
   tagline: string;
   styleLabel: string;
-  category?: 'living' | 'stationery' | 'cork_photo' | 'minimal_dark' | 'seasonal';
+  category?: 'living' | 'stationery' | 'cork_photo' | 'minimal_dark' | 'seasonal' | 'anime';
+  animeVibe?: string;
+  animeSubgenre?: 'shonen' | 'cozy_ghibli' | 'cyber_dark' | 'retro_classic';
+  animeUiFamily?:
+    | 'ukiyo-e-scroll'
+    | 'ghibli-watercolor'
+    | 'shonen-manga-pop'
+    | 'cyber-holo-system'
+    | 'vintage-analog-noir';
+  particlePreset?: string;
+  bgmLabel?: string;
+  sfxLabel?: string;
+  pomodoroSkinName?: string;
   skinPack?: SkinPackId;
   defaultGadgetSkin?: PomodoroGadgetSkinId;
   defaultPosterLine1?: string;
@@ -1617,6 +1631,7 @@ export const LAUNCH_THEMES: ThemeDef[] = [
       deskColor: 0x452e20, deskTrim: 0x2b1b12, windowGlow: 0xfb923c, lampGlow: 0xf77f00, lampAlpha: 0.55, isDark: true,
     },
   },
+  ...ANIME_THEMES,
 ];
 
 export function getThemeDef(themeId: string): ThemeDef {

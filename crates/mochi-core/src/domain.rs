@@ -1537,6 +1537,79 @@ pub struct TodayIntentionState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct ThemeAudioOverride {
+    pub theme_id: String,
+    pub custom_bgm_path: Option<String>,
+    pub custom_pomo_start_path: Option<String>,
+    pub custom_pomo_finish_path: Option<String>,
+    pub custom_break_start_path: Option<String>,
+    pub custom_task_done_path: Option<String>,
+    pub bgm_volume: f64,
+    pub sfx_volume: f64,
+    pub auto_play_bgm_on_focus: bool,
+    pub duck_bgm_on_break: bool,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct SetThemeCustomAudioInput {
+    pub theme_id: String,
+    pub custom_bgm_path: Option<String>,
+    pub custom_pomo_start_path: Option<String>,
+    pub custom_pomo_finish_path: Option<String>,
+    pub custom_break_start_path: Option<String>,
+    pub custom_task_done_path: Option<String>,
+    pub bgm_volume: Option<f64>,
+    pub sfx_volume: Option<f64>,
+    pub auto_play_bgm_on_focus: Option<bool>,
+    pub duck_bgm_on_break: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct PowerEcoSettings {
+    pub eco_profile: String, // 'performance' | 'smart_auto' | 'ultra_battery'
+    pub enable_windows_eco_qos: bool,
+    pub ac_max_fps: i64,
+    pub battery_max_fps: i64,
+    pub battery_static_threshold_pct: i64,
+    pub disable_blur_on_battery: bool,
+    pub pause_on_window_occluded: bool,
+    pub pause_on_fullscreen_app: bool,
+    pub suspend_idle_audio_sec: i64,
+    pub updated_at: i64,
+}
+
+impl Default for PowerEcoSettings {
+    fn default() -> Self {
+        Self {
+            eco_profile: "smart_auto".into(),
+            enable_windows_eco_qos: true,
+            ac_max_fps: 30,
+            battery_max_fps: 20,
+            battery_static_threshold_pct: 25,
+            disable_blur_on_battery: true,
+            pause_on_window_occluded: true,
+            pause_on_fullscreen_app: true,
+            suspend_idle_audio_sec: 15,
+            updated_at: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct UpdatePowerEcoSettingsInput {
+    pub eco_profile: Option<String>,
+    pub enable_windows_eco_qos: Option<bool>,
+    pub ac_max_fps: Option<i64>,
+    pub battery_max_fps: Option<i64>,
+    pub battery_static_threshold_pct: Option<i64>,
+    pub disable_blur_on_battery: Option<bool>,
+    pub pause_on_window_occluded: Option<bool>,
+    pub pause_on_fullscreen_app: Option<bool>,
+    pub suspend_idle_audio_sec: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BootstrapPayload {
     pub profile: UserProfile,
     pub inventory: Vec<CompanionInventoryItem>,
@@ -1588,4 +1661,9 @@ pub struct BootstrapPayload {
     pub card_visual_prefs: Vec<CardVisualPref>,
     #[serde(default)]
     pub today_intention: TodayIntentionState,
+    // v6.0 Anime Universe Audio Overrides & EcoQoS Power Governor
+    #[serde(default)]
+    pub theme_audio_overrides: Vec<ThemeAudioOverride>,
+    #[serde(default)]
+    pub power_eco_settings: PowerEcoSettings,
 }

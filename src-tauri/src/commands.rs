@@ -12,7 +12,7 @@ use mochi_core::{
     ThemeManifest, UpdateTaskInput, UserProfile, WellnessSummary, WidgetInstance,
     WorkspaceDataChangedEvent, WorkspaceProfile,
 };
-use mochi_db::{repos, repos_apps, repos_v2, repos_v3, repos_v5, vault, MochiDb};
+use mochi_db::{repos, repos_apps, repos_v2, repos_v3, repos_v5, repos_v6, vault, MochiDb};
 use mochi_wallpaper::{OverlayClickMode, WallpaperAttachMode};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
@@ -90,6 +90,10 @@ pub async fn get_bootstrap_state(
     let card_visual_prefs = repos_v5::list_card_visual_prefs(&state.db.pool).await?;
     let today_intention = repos_v5::get_today_intention(&state.db.pool, &today_key).await?;
 
+    // v6.0 Anime Theme Audio Overrides & Power EcoQoS Settings
+    let theme_audio_overrides = repos_v6::list_theme_audio_overrides(&state.db.pool).await?;
+    let power_eco_settings = state.power_eco.read().clone();
+
     Ok(BootstrapPayload {
         profile,
         inventory,
@@ -133,6 +137,8 @@ pub async fn get_bootstrap_state(
         wellness_rituals,
         card_visual_prefs,
         today_intention,
+        theme_audio_overrides,
+        power_eco_settings,
     })
 }
 

@@ -7,6 +7,7 @@ import {
 } from '../bindings';
 import type { ThemeDef } from '../themes/themeCatalog';
 import { resolveThemeDesignKit } from '../themes/themeDesignKits';
+import { computeAdaptiveScrimAlpha } from './contrast';
 
 export interface SafeBounds {
   x: number;
@@ -53,6 +54,19 @@ export function applySkinToDocument(
   root.style.setProperty('--font-display', kit.fontDisplay);
   root.style.setProperty('--font-sans', kit.fontBody);
   root.style.setProperty('--radius-lg', kit.cardRadius);
+
+  if (themeDef.animeUiFamily) {
+    root.setAttribute('data-anime-family', themeDef.animeUiFamily);
+  } else {
+    root.removeAttribute('data-anime-family');
+  }
+
+  const skyHex = `#${themeDef.dayPalette.skyBottom.toString(16).padStart(6, '0')}`;
+  const isDarkSurface = chosenPalette === 'midnight-matcha' || themeDef.dayPalette.isDark;
+  root.style.setProperty(
+    '--nova-adaptive-scrim-alpha',
+    String(computeAdaptiveScrimAlpha(skyHex, isDarkSurface)),
+  );
 
   const accentHex = settings?.wallpaper.accent_override_hex;
   if (accentHex && accentHex.trim().length > 0) {

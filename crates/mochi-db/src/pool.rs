@@ -115,6 +115,7 @@ impl MochiDb {
     }
 
     async fn run_migrations(pool: &SqlitePool) -> Result<(), DomainError> {
+        // Includes 0001..0006 (v6.0 anime theme packs, audio overrides & EcoQoS settings)
         sqlx::migrate!("./migrations")
             .run(pool)
             .await

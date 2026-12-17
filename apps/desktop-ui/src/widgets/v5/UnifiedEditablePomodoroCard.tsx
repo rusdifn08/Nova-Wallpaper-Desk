@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import {
   Check,
+  FolderOpen,
   Minus,
+  Music,
   Pause,
   Play,
   Plus,
@@ -12,6 +15,8 @@ import {
 } from 'lucide-react';
 import { commands, type PomodoroMode } from '../../bindings';
 import { useMochiStore } from '../../store/useMochiStore';
+import { resolveEffectiveThemeId } from '../../themes/seasonalResolver';
+import { getThemeDef } from '../../themes/themeCatalog';
 
 function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -36,6 +41,10 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
   const [addingPreset, setAddingPreset] = useState(false);
   const [presetName, setPresetName] = useState('');
   const [presetMin, setPresetMin] = useState(45);
+  const [audioMenuOpen, setAudioMenuOpen] = useState(false);
+
+  const { effectiveThemeId } = resolveEffectiveThemeId(settings);
+  const activeTheme = getThemeDef(effectiveThemeId);
 
   const skin = settings?.wallpaper.pomodoro_gadget_skin ?? 'te_amber';
   const isRunning = pomodoro?.is_running ?? false;
@@ -99,12 +108,38 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
     const chosenTask = openTasks.find((t) => t.id === selectedTaskId);
     const workMins = settings?.pomodoro.work_minutes ?? 25;
     const mode: PomodoroMode = workMins >= 45 ? 'deep_work' : 'pomodoro';
+    if (activeTheme.category === 'anime') {
+      void commands.playAnimeCue(activeTheme.id, 'pomo_start');
+    }
     await commands.startPomodoro(
       mode,
       workMins,
       chosenTask?.id ?? null,
       chosenTask?.title ?? null,
     );
+  };
+
+  const handlePickCustomOst = async () => {
+    const selected = await openDialog({
+      multiple: false,
+      title: `Pilih Audio/OST Lokal untuk ${activeTheme.name}`,
+      filters: [{ name: 'Audio', extensions: ['mp3', 'ogg', 'flac', 'wav'] }],
+    });
+    if (typeof selected === 'string' && selected.length > 0) {
+      await commands.setThemeCustomAudioFile({
+        theme_id: activeTheme.id,
+        custom_bgm_path: selected,
+        custom_pomo_start_path: null,
+        custom_pomo_finish_path: null,
+        custom_break_start_path: null,
+        custom_task_done_path: null,
+        bgm_volume: null,
+        sfx_volume: null,
+        auto_play_bgm_on_focus: true,
+        duck_bgm_on_break: true,
+      });
+      await refreshBootstrap();
+    }
   };
 
   const handleCreatePreset = async (e: React.FormEvent) => {
@@ -160,22 +195,65 @@ export const UnifiedEditablePomodoroCard: React.FC = () => {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={toggleNoiseQuick}
-          title="Putar/Matikan Ambient Focus FM"
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer transition-colors ${
-            noiseActive
-              ? 'bg-[var(--accent-primary)] text-white'
-              : isDarkFlip
-              ? 'bg-white/10 text-zinc-200 hover:bg-white/15'
-              : 'bg-black/8 hover:bg-black/14'
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setAudioMenuOpen((v) => !v)}
+            title="Audio Tema Anime & OST Lokal"
+            className={`p-1 rounded-full cursor-pointer transition-colors ${
+              audioMenuOpen
+                ? 'bg-[var(--accent-primary)] text-white'
+                : isDarkFlip
+                ? 'bg-white/10 text-zinc-200 hover:bg-white/20'
+                : 'bg-black/8 hover:bg-black/14'
+            }`}
+          >
+            <Music className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            onClick={toggleNoiseQuick}
+            title="Putar/Matikan Ambient Focus FM"
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer transition-colors ${
+              noiseActive
+                ? 'bg-[var(--accent-primary)] text-white'
+                : isDarkFlip
+                ? 'bg-white/10 text-zinc-200 hover:bg-white/15'
+                : 'bg-black/8 hover:bg-black/14'
+            }`}
+          >
+            {noiseActive ? <Volume2 className="w-3 h-3" /> : <Radio className="w-3 h-3" />}
+            <span>Fokus FM</span>
+          </button>
+        </div>
+      </div>
+
+      {audioMenuOpen && (
+        <div
+          className={`rounded-xl p-2 flex items-center justify-between gap-1.5 text-[10px] border ${
+            isDarkFlip ? 'bg-white/8 border-white/15' : 'bg-black/5 border-black/10'
           }`}
         >
-          {noiseActive ? <Volume2 className="w-3 h-3" /> : <Radio className="w-3 h-3" />}
-          <span>Fokus FM</span>
-        </button>
-      </div>
+          <span className="truncate font-semibold flex-1">
+            {activeTheme.animeVibe ?? activeTheme.name}
+          </span>
+          <button
+            type="button"
+            onClick={() => void commands.playAnimeCue(activeTheme.id, 'pomo_start')}
+            className="px-2 py-0.5 rounded-md bg-[var(--accent-primary)] text-white font-bold cursor-pointer shrink-0"
+          >
+            ▶ Chime
+          </button>
+          <button
+            type="button"
+            onClick={() => void handlePickCustomOst()}
+            title="Pilih MP3/OGG/FLAC lokal untuk tema ini"
+            className="px-2 py-0.5 rounded-md bg-black/10 hover:bg-black/20 font-bold flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <FolderOpen className="w-3 h-3" /> OST
+          </button>
+        </div>
+      )}
 
       {/* Main Editable Timer Readout */}
       <div className="flex items-center justify-between gap-2">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimeRoomScenes } from './anime/AnimeRoomScenes';
 import type { ThemeDef } from './themeCatalog';
 
 /**
@@ -13,6 +14,9 @@ export const RoomBackdropLayer: React.FC<{
   paused: boolean;
 }> = ({ theme, animationsEnabled, paused }) => {
   const anim = animationsEnabled && !paused;
+  if (theme.category === 'anime') {
+    return <AnimeRoomScenes theme={theme} animationsEnabled={animationsEnabled} paused={paused} />;
+  }
   const tid = theme.id;
 
   // Desk ledge colors coordinated per architectural room

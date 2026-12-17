@@ -9,7 +9,9 @@ import {
   EyeOff,
   LayoutGrid,
   Palette,
+  Play,
   Plus,
+  Search,
   Sparkles,
   StickyNote,
   Wand2,
@@ -36,8 +38,10 @@ import {
   resolveNonOverlappingRect,
   type GridRect,
 } from '../../layout/NovaBentoLayoutEngine';
+import { ZeroGcParticleCanvas } from '../../engine/ZeroGcParticleCanvas';
 import { useMochiStore } from '../../store/useMochiStore';
 import { CraftMaterialOverlays } from '../../themes/materials/CraftMaterialOverlays';
+import { AnimeInteractivePropsLayer } from '../../themes/anime/AnimeInteractivePropsLayer';
 import { RoomBackdropLayer } from '../../themes/RoomBackdropLayer';
 import { resolveEffectiveThemeId } from '../../themes/seasonalResolver';
 import { getThemeDef, LAUNCH_THEMES } from '../../themes/themeCatalog';
@@ -84,6 +88,7 @@ export const WallpaperWindow: React.FC = () => {
     workArea,
     appFolders,
     photoSlots,
+    powerEcoSettings,
     setEditLayoutMode,
     setJournalOpen,
     setCompanionBubble,
@@ -97,6 +102,10 @@ export const WallpaperWindow: React.FC = () => {
   const overlapFixingRef = useRef(false);
   const spawnStickyRef = useRef<() => Promise<void>>(async () => {});
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [inlineThemeCat, setInlineThemeCat] = useState<
+    'all' | 'anime' | 'living' | 'cork_photo' | 'stationery' | 'minimal_dark' | 'seasonal' | 'favorites'
+  >('anime');
+  const [inlineThemeSearch, setInlineThemeSearch] = useState('');
   const [addPopoverOpen, setAddPopoverOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
@@ -239,6 +248,19 @@ export const WallpaperWindow: React.FC = () => {
   const { effectiveThemeId } = resolveEffectiveThemeId(settings);
   const themeDef = getThemeDef(effectiveThemeId);
   const designKit = useMemo(() => resolveThemeDesignKit(themeDef), [themeDef]);
+
+  // Strip expensive backdrop-filter blur automatically when running on battery EcoQoS / Ultra Battery
+  useEffect(() => {
+    const stripBlur =
+      powerEcoSettings?.eco_profile === 'ultra_battery' ||
+      (Boolean(powerEcoSettings?.disable_blur_on_battery) && performanceMode === 'eco_15') ||
+      performanceMode === 'paused_0';
+    if (stripBlur) {
+      document.documentElement.setAttribute('data-eco-no-blur', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-eco-no-blur');
+    }
+  }, [powerEcoSettings?.eco_profile, powerEcoSettings?.disable_blur_on_battery, performanceMode]);
   useEffect(() => {
     applySkinToDocument(themeDef, settings, profile?.animations_enabled !== false);
   }, [themeDef, settings, profile?.animations_enabled]);
@@ -662,6 +684,10 @@ export const WallpaperWindow: React.FC = () => {
     await commands.playUiSfx('radio_click');
     await updateSettings({
       ...settings,
+      animals: {
+        ...settings.animals,
+        primary_companion: t.defaultCompanion,
+      },
       wallpaper: {
         ...settings.wallpaper,
         theme_id: t.id,
@@ -671,6 +697,9 @@ export const WallpaperWindow: React.FC = () => {
         weather_override: t.defaultWeather,
       },
     });
+    if (t.category === 'anime') {
+      void commands.activateAnimeThemeAudio(t.id);
+    }
     setThemePickerOpen(false);
     await refreshBootstrap();
   };
@@ -713,6 +742,21 @@ export const WallpaperWindow: React.FC = () => {
         theme={themeDef}
         animationsEnabled={profile?.animations_enabled !== false}
         paused={performanceMode === 'paused_0'}
+      />
+
+      {/* v6.0 Zero-GC SoA Anime Particle Engine */}
+      <ZeroGcParticleCanvas
+        preset={themeDef.particlePreset}
+        density={settings.wallpaper.particle_density}
+        animationsEnabled={profile?.animations_enabled !== false}
+        performanceMode={performanceMode}
+        powerEco={powerEcoSettings}
+      />
+
+      {/* v6.0 Clickable Anime Interactive Center Props */}
+      <AnimeInteractivePropsLayer
+        theme={themeDef}
+        onPropFeedback={(msg) => setCompanionBubble('celebrate', msg, 3200)}
       />
 
       {/* Safe Area Guides during Edit Layout Mode */}
@@ -808,15 +852,15 @@ export const WallpaperWindow: React.FC = () => {
       {/* Collapsible & Draggable In-Wallpaper App Folder Portal Dock (stays on wallpaper only) */}
       <DesktopFolderDock />
 
-      {/* Inline Theme Switcher Popover (no jump to Settings/Studio) */}
+      {/* Inline Categorized Theme Switcher Popover (no jump to Settings/Studio) */}
       {themePickerOpen && (
         <div
           data-hitbox-id="wallpaper_theme_popover"
-          className="fixed bottom-14 right-4 z-40 w-[340px] max-w-[92vw] p-3 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl"
+          className="fixed bottom-14 right-4 z-40 w-[430px] max-w-[94vw] p-3 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-2"
         >
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
-              <Palette className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Pilih Tema Wallpaper
+              <Palette className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Koleksi Tema ({LAUNCH_THEMES.length})
             </span>
             <button
               type="button"
@@ -826,25 +870,101 @@ export const WallpaperWindow: React.FC = () => {
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 max-h-60 overflow-y-auto mochi-scroll pr-0.5">
-            {LAUNCH_THEMES.map((t) => {
+
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <input
+              value={inlineThemeSearch}
+              onChange={(e) => setInlineThemeSearch(e.target.value)}
+              placeholder="Cari tema atau anime (misal: Naruto, Frieren, Cyber)..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-primary)]"
+            />
+          </div>
+
+          {/* Compact Category Filter Strip */}
+          <div className="flex items-center gap-1 overflow-x-auto mochi-scroll pb-0.5">
+            {(
+              [
+                { id: 'anime', label: '🎌 Anime' },
+                { id: 'all', label: 'Semua' },
+                { id: 'living', label: '🏠 Ruang' },
+                { id: 'cork_photo', label: '📌 Foto' },
+                { id: 'stationery', label: '✏️ Craft' },
+                { id: 'minimal_dark', label: '🌙 Gelap' },
+                { id: 'seasonal', label: '🎄 Musim' },
+                { id: 'favorites', label: '⭐ Favorit' },
+              ] as const
+            ).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setInlineThemeCat(cat.id)}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                  inlineThemeCat === cat.id
+                    ? 'bg-[var(--accent-primary)] text-white'
+                    : 'bg-[var(--surface-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 max-h-64 overflow-y-auto mochi-scroll pr-0.5">
+            {LAUNCH_THEMES.filter((t) => {
+              const q = inlineThemeSearch.trim().toLowerCase();
+              if (q) {
+                const match =
+                  t.name.toLowerCase().includes(q) ||
+                  (t.animeVibe ?? '').toLowerCase().includes(q) ||
+                  t.tagline.toLowerCase().includes(q);
+                if (!match) return false;
+              }
+              const cat = t.category ?? 'living';
+              if (inlineThemeCat === 'all') return true;
+              if (inlineThemeCat === 'favorites') {
+                return useMochiStore.getState().favoriteThemeIds.includes(t.id);
+              }
+              if (inlineThemeCat === 'minimal_dark') {
+                return cat === 'minimal_dark' || t.dayPalette.isDark;
+              }
+              return cat === inlineThemeCat;
+            }).map((t) => {
               const active = t.id === effectiveThemeId;
               return (
-                <button
+                <div
                   key={t.id}
-                  type="button"
                   onClick={() => void handleSelectThemeInline(t.id)}
-                  className={`flex items-center gap-2 p-1.5 rounded-xl text-left border transition-all cursor-pointer ${
+                  className={`group flex items-center gap-2 p-1.5 rounded-xl text-left border transition-all cursor-pointer ${
                     active
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 ring-1 ring-[var(--accent-primary)]'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-interactive)]/60 hover:bg-[var(--surface-interactive)]'
                   }`}
                 >
-                  <span className="w-14 h-9 rounded-lg shrink-0 border border-black/10 overflow-hidden">
+                  <span className="w-14 h-9 rounded-lg shrink-0 border border-black/10 overflow-hidden relative">
                     <ThemeDesktopMiniPreview theme={t} compact />
                   </span>
-                  <span className="text-[11px] font-bold truncate leading-tight flex-1">{t.name}</span>
-                </button>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[10.5px] font-bold truncate leading-tight">{t.name}</div>
+                    <div className="text-[9.5px] text-[var(--text-muted)] truncate">
+                      {t.animeVibe ?? t.styleLabel}
+                    </div>
+                  </div>
+                  {t.category === 'anime' && (
+                    <button
+                      type="button"
+                      title="Dengar preview suara tema anime"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void commands.playAnimeCue(t.id, 'pomo_start');
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-1 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white shrink-0 cursor-pointer"
+                    >
+                      <Play className="w-2.5 h-2.5 fill-current" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>

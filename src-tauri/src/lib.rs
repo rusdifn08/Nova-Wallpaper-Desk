@@ -3,6 +3,7 @@ pub mod commands_apps;
 pub mod commands_v2;
 pub mod commands_v3;
 pub mod commands_v5;
+pub mod commands_v6;
 pub mod protocol;
 pub mod state;
 pub mod tray;
@@ -164,6 +165,13 @@ pub fn build_specta_builder() -> Builder<tauri::Wry> {
             commands_v5::get_today_intention,
             commands_v5::upsert_today_intention,
             commands_v5::spawn_sticky_note_at,
+            // v6.0 Anime Universe Audio Director & Windows EcoQoS
+            commands_v6::play_anime_cue,
+            commands_v6::activate_anime_theme_audio,
+            commands_v6::set_theme_custom_audio_file,
+            commands_v6::clear_theme_custom_audio_file,
+            commands_v6::get_power_eco_settings,
+            commands_v6::update_power_eco_settings,
         ])
         .events(collect_events![
             mochi_core::PomodoroTickEvent,
@@ -224,6 +232,8 @@ pub fn run() {
         .unwrap_or_default();
     let initial_rules = tauri::async_runtime::block_on(repos::list_distraction_rules(&db.pool))
         .unwrap_or_default();
+    let initial_power_eco = tauri::async_runtime::block_on(mochi_db::repos_v6::get_power_eco_settings(&db.pool))
+        .unwrap_or_default();
 
     let audio = Arc::new(AudioEngine::start());
     audio.set_master_volume(initial_settings.audio.master_volume);
@@ -238,6 +248,7 @@ pub fn run() {
     let settings_lock = Arc::new(RwLock::new(initial_settings));
     let rules_lock = Arc::new(RwLock::new(initial_rules));
     let perf_mode = Arc::new(RwLock::new(PerformanceMode::High60));
+    let power_eco_lock = Arc::new(RwLock::new(initial_power_eco));
     let guard_state = Arc::new(FocusGuardState::new());
     let cancel_token = CancellationToken::new();
 
@@ -250,6 +261,7 @@ pub fn run() {
         settings: Arc::clone(&settings_lock),
         rules: Arc::clone(&rules_lock),
         perf_mode: Arc::clone(&perf_mode),
+        power_eco: Arc::clone(&power_eco_lock),
         guard_state: Arc::clone(&guard_state),
     };
 
@@ -406,6 +418,7 @@ pub fn run() {
                 let rules_lock = Arc::clone(&rules_lock);
                 let pomodoro = Arc::clone(&pomodoro);
                 let perf_mode = Arc::clone(&perf_mode);
+                let power_eco_lock = Arc::clone(&power_eco_lock);
                 let guard_state = Arc::clone(&guard_state);
                 let audio = Arc::clone(&audio);
                 let cancel = cancel_token.clone();
@@ -414,6 +427,7 @@ pub fn run() {
                     perf::spawn_performance_guardian(
                         handle.clone(),
                         Arc::clone(&settings_lock),
+                        power_eco_lock,
                         perf_mode,
                         cancel.clone(),
                     );

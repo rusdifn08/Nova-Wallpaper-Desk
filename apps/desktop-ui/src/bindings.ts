@@ -991,6 +991,54 @@ async spawnStickyNoteAt(x: number, y: number, paperStyle: string) : Promise<Resu
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async playAnimeCue(themeId: string, cueKind: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("play_anime_cue", { themeId, cueKind }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async activateAnimeThemeAudio(themeId: string) : Promise<Result<AudioEngineSnapshot, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("activate_anime_theme_audio", { themeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setThemeCustomAudioFile(input: SetThemeCustomAudioInput) : Promise<Result<ThemeAudioOverride, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_theme_custom_audio_file", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async clearThemeCustomAudioFile(themeId: string) : Promise<Result<null, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("clear_theme_custom_audio_file", { themeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getPowerEcoSettings() : Promise<Result<PowerEcoSettings, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_power_eco_settings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updatePowerEcoSettings(input: UpdatePowerEcoSettingsInput) : Promise<Result<PowerEcoSettings, DomainError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_power_eco_settings", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1049,7 +1097,7 @@ export type AppShortcut = { id: string; folder_id: string; name: string; target_
 export type AudioEngineSnapshot = { master_volume: number; sfx_volume: number; tracks: SoundTrackConfig[]; local_playing: boolean; local_current_track: string | null; local_playlist: LocalAudioTrack[] }
 export type AudioSettings = { master_volume: number; sfx_volume: number; sfx_enabled: boolean; auto_duck_on_break: boolean; auto_play_with_pomodoro: boolean; local_music_folder: string | null }
 export type AutoBackupStatus = { is_active: boolean; backups_dir: string; last_backup_at: number | null; last_backup_size_bytes: number; backup_count: number }
-export type BootstrapPayload = { profile: UserProfile; inventory: CompanionInventoryItem[]; shop_catalog: ShopCatalogItem[]; achievements: Achievement[]; settings: AppSettings; projects: Project[]; tasks: Task[]; habits: Habit[]; notes: Note[]; checkin: DailyCheckin; wellness: WellnessSummary; countdowns: Countdown[]; profiles: WorkspaceProfile[]; widgets: WidgetInstance[]; sound_presets: SoundscapePreset[]; distraction_rules: DistractionRule[]; pomodoro: PomodoroState; performance_mode: PerformanceMode; audio: AudioEngineSnapshot; monitors: MonitorInfo[]; custom_themes: ThemeManifest[]; roaming_pet: RoamingPetConfig; today_journal: JournalPage; monthly_note: JournalMonthlyNote; calendar_sources: CalendarSource[]; calendar_events: CalendarEvent[]; poster_quotes: PosterQuote[]; daily_progress: DailyProgressStats; work_area: WorkAreaBounds; user_photos: UserPhoto[]; photo_slots: PhotoFrameSlot[]; decorative_stickers: DecorativeSticker[]; calendar_subcalendars: CalendarSubcalendar[]; favorite_theme_ids: string[]; dismissed_seasons: string[]; auto_backup_status: AutoBackupStatus; app_folders: AppFolder[]; app_shortcuts: AppShortcut[]; pomodoro_presets?: PomodoroPreset[]; wellness_rituals?: WellnessRitualToday[]; card_visual_prefs?: CardVisualPref[]; today_intention?: TodayIntentionState }
+export type BootstrapPayload = { profile: UserProfile; inventory: CompanionInventoryItem[]; shop_catalog: ShopCatalogItem[]; achievements: Achievement[]; settings: AppSettings; projects: Project[]; tasks: Task[]; habits: Habit[]; notes: Note[]; checkin: DailyCheckin; wellness: WellnessSummary; countdowns: Countdown[]; profiles: WorkspaceProfile[]; widgets: WidgetInstance[]; sound_presets: SoundscapePreset[]; distraction_rules: DistractionRule[]; pomodoro: PomodoroState; performance_mode: PerformanceMode; audio: AudioEngineSnapshot; monitors: MonitorInfo[]; custom_themes: ThemeManifest[]; roaming_pet: RoamingPetConfig; today_journal: JournalPage; monthly_note: JournalMonthlyNote; calendar_sources: CalendarSource[]; calendar_events: CalendarEvent[]; poster_quotes: PosterQuote[]; daily_progress: DailyProgressStats; work_area: WorkAreaBounds; user_photos: UserPhoto[]; photo_slots: PhotoFrameSlot[]; decorative_stickers: DecorativeSticker[]; calendar_subcalendars: CalendarSubcalendar[]; favorite_theme_ids: string[]; dismissed_seasons: string[]; auto_backup_status: AutoBackupStatus; app_folders: AppFolder[]; app_shortcuts: AppShortcut[]; pomodoro_presets?: PomodoroPreset[]; wellness_rituals?: WellnessRitualToday[]; card_visual_prefs?: CardVisualPref[]; today_intention?: TodayIntentionState; theme_audio_overrides?: ThemeAudioOverride[]; power_eco_settings?: PowerEcoSettings }
 export type CalendarEvent = { id: string; source_id: string; external_uid: string | null; title: string; description: string; location: string; start_at: number; end_at: number; is_all_day: boolean; local_date_key: string; reminder_minutes_before: number | null; status: string; updated_at: number }
 export type CalendarReminderEvent = { event_id: string; title: string; start_at: number; minutes_until: number }
 export type CalendarSource = { id: string; provider: string; display_name: string; source_uri: string | null; color_hex: string; sync_token: string | null; last_synced_at: number | null; is_enabled: boolean; created_at: number; updated_at: number }
@@ -1092,11 +1140,13 @@ export type PomodoroSettings = { work_minutes: number; short_break_minutes: numb
 export type PomodoroState = { is_running: boolean; is_paused: boolean; mode: PomodoroMode; phase_label: string; remaining_sec: number; elapsed_sec: number; planned_sec: number; linked_task_id: string | null; linked_task_title: string | null; cycle_count: number; started_at: number | null }
 export type PomodoroTickEvent = { state: PomodoroState }
 export type PosterQuote = { id: string; quote_text: string; author_label: string; is_pinned: boolean; created_at: number }
+export type PowerEcoSettings = { eco_profile: string; enable_windows_eco_qos: boolean; ac_max_fps: number; battery_max_fps: number; battery_static_threshold_pct: number; disable_blur_on_battery: boolean; pause_on_window_occluded: boolean; pause_on_fullscreen_app: boolean; suspend_idle_audio_sec: number; updated_at: number }
 export type ProfileUpdatedEvent = { profile: UserProfile }
 export type Project = { id: string; name: string; description: string | null; color_hex: string; icon_name: string; sort_order: number; is_archived: boolean; created_at: number; updated_at: number }
 export type ProjectTimeSlice = { project_id: string | null; project_name: string; color_hex: string; minutes: number }
 export type RoamingPetConfig = { id: string; is_enabled: boolean; pet_species: string; pet_name: string; scale: number; roam_speed: number; interact_with_cursor: boolean; sleep_during_focus: boolean; show_emote_bubbles?: boolean; emote_frequency?: string; updated_at: number }
 export type SearchResult = { entity_type: string; entity_id: string; title: string; snippet: string; rank: number }
+export type SetThemeCustomAudioInput = { theme_id: string; custom_bgm_path: string | null; custom_pomo_start_path: string | null; custom_pomo_finish_path: string | null; custom_break_start_path: string | null; custom_task_done_path: string | null; bgm_volume: number | null; sfx_volume: number | null; auto_play_bgm_on_focus: boolean | null; duck_bgm_on_break: boolean | null }
 export type SettingsUpdatedEvent = { settings: AppSettings }
 export type ShopCatalogItem = { item_key: string; name: string; description: string; category: string; slot: string | null; price_coins: number; icon: string; accent_hex: string }
 export type SoundTrackConfig = { track_id: string; vol: number; pan: number; lowpass: boolean }
@@ -1105,6 +1155,7 @@ export type SystemMetrics = { cpu_percent: number; ram_used_mb: number; ram_tota
 export type SystemMetricsEvent = { metrics: SystemMetrics }
 export type Task = { id: string; project_id: string | null; parent_task_id: string | null; title: string; description_md: string; status: string; priority: number; quest_type: string; estimated_pomodoros: number; completed_pomodoros: number; due_at: number | null; scheduled_start_at: number | null; scheduled_end_at: number | null; recurrence_rule: string | null; sort_order: number; completed_at: number | null; created_at: number; updated_at: number; tags: string[] }
 export type TasksUpdatedEvent = { reason: string; completed_task: Task | null }
+export type ThemeAudioOverride = { theme_id: string; custom_bgm_path: string | null; custom_pomo_start_path: string | null; custom_pomo_finish_path: string | null; custom_break_start_path: string | null; custom_task_done_path: string | null; bgm_volume: number; sfx_volume: number; auto_play_bgm_on_focus: boolean; duck_bgm_on_break: boolean; updated_at: number }
 export type ThemeHotspot = { id: string; label: string; x: number; y: number; radius: number; sfx_cue: string }
 export type ThemeManifest = { id: string; name: string; version: string; author: string; description: string; default_companion: string; default_sound_preset: string | null; ui_palette: string; weather_default: string; palettes: ThemePalettes; interactive_hotspots: ThemeHotspot[] }
 export type ThemePalettePair = { sky_top: string; sky_bottom: string; accent: string; desk: string }
@@ -1113,6 +1164,7 @@ export type TodayIntentionState = { checkin_date: string; morning_intention: str
 export type UpdateHabitInput = { id: string; title: string | null; icon_name: string | null; color_hex: string | null; habit_type: string | null; target_value: number | null; unit_label: string | null }
 export type UpdatePersonalizationInput = { display_name: string | null; poster_quote: string | null; poster_quote_line_2?: string | null; poster_image_path: string | null; icon_safe_zone: string | null; icon_safe_margin_px: number | null; animations_enabled: boolean | null; onboarding_completed: boolean | null; show_greeting_pill?: boolean | null }
 export type UpdatePhotoSlotCropInput = { slot_id: string; crop_offset_x: number; crop_offset_y: number; zoom_scale: number; caption_override: string | null }
+export type UpdatePowerEcoSettingsInput = { eco_profile: string | null; enable_windows_eco_qos: boolean | null; ac_max_fps: number | null; battery_max_fps: number | null; battery_static_threshold_pct: number | null; disable_blur_on_battery: boolean | null; pause_on_window_occluded: boolean | null; pause_on_fullscreen_app: boolean | null; suspend_idle_audio_sec: number | null }
 export type UpdateTaskInput = { id: string; title: string | null; project_id: string | null; description_md: string | null; status: string | null; priority: number | null; quest_type: string | null; estimated_pomodoros: number | null; due_at: number | null; scheduled_start_at: number | null; scheduled_end_at: number | null; recurrence_rule: string | null; sort_order: number | null }
 export type UpsertJournalPageInput = { entry_date: string; mood_score: number | null; mood_sticker: string | null; gratitude_1: string; gratitude_2: string; gratitude_3: string; story_content: string; ribbon_color_hex: string | null }
 export type UpsertNoteInput = { id: string | null; title: string; content_md: string; note_type: string; paper_style: string; is_pinned: boolean; pos_x: number | null; pos_y: number | null; width: number | null; height: number | null; rotation_deg: number | null }

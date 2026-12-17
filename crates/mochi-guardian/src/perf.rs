@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use mochi_core::{
-    AppSettings, PerformanceMode, PerformanceModeChangedEvent, SystemMetrics, SystemMetricsEvent,
+    AppSettings, PerformanceMode, PerformanceModeChangedEvent, PowerEcoSettings, SystemMetrics,
+    SystemMetricsEvent,
 };
 use parking_lot::RwLock;
 use sysinfo::System;
@@ -123,22 +124,59 @@ pub fn get_battery_status() -> (Option<i64>, Option<bool>) {
     (None, None)
 }
 
+#[cfg(target_os = "windows")]
+pub fn set_process_eco_qos(enable_eco: bool) -> bool {
+    use std::mem::size_of;
+    use windows::Win32::System::Threading::{
+        GetCurrentProcess, ProcessPowerThrottling, SetProcessInformation,
+        PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        PROCESS_POWER_THROTTLING_STATE,
+    };
+
+    let state = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: if enable_eco {
+            PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+        } else {
+            0
+        },
+    };
+
+    unsafe {
+        SetProcessInformation(
+            GetCurrentProcess(),
+            ProcessPowerThrottling,
+            &state as *const _ as *const core::ffi::c_void,
+            size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+        )
+        .is_ok()
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn set_process_eco_qos(_enable_eco: bool) -> bool {
+    false
+}
+
 pub fn spawn_performance_guardian(
     app_handle: tauri::AppHandle,
     settings_lock: Arc<RwLock<AppSettings>>,
+    power_eco_lock: Arc<RwLock<PowerEcoSettings>>,
     current_mode: Arc<RwLock<PerformanceMode>>,
     cancel: CancellationToken,
 ) {
     tokio::spawn(async move {
-        let mut sys = System::new_all();
-        let mut interval = tokio::time::interval(Duration::from_millis(1500));
+        let mut sys = System::new();
+        let mut interval = tokio::time::interval(Duration::from_millis(2500));
         let mut high_cpu_streak = 0_u32;
+        let mut last_eco_qos: Option<bool> = None;
 
         loop {
             tokio::select! {
                 _ = cancel.cancelled() => break,
                 _ = interval.tick() => {
-                    sys.refresh_cpu_all();
+                    sys.refresh_cpu_usage();
                     sys.refresh_memory();
                     let cpu_pct = sys.global_cpu_usage() as f64;
                     let ram_used_mb = (sys.used_memory() / (1024 * 1024)) as i64;
@@ -147,6 +185,7 @@ pub fn spawn_performance_guardian(
                     let (proc_name, win_title, is_fullscreen) = get_active_window_info();
 
                     let cfg = settings_lock.read().clone();
+                    let eco = power_eco_lock.read().clone();
 
                     if cpu_pct > cfg.performance.cpu_throttle_threshold as f64 {
                         high_cpu_streak = high_cpu_streak.saturating_add(1);
@@ -154,19 +193,42 @@ pub fn spawn_performance_guardian(
                         high_cpu_streak = 0;
                     }
 
-                    let (next_mode, reason) = if cfg.wallpaper.layer_mode == "paused" {
-                        (PerformanceMode::Paused0, "wallpaper_paused".to_string())
-                    } else if cfg.performance.pause_on_fullscreen && is_fullscreen {
+                    let on_battery = matches!(is_charging, Some(false));
+                    let wants_eco_qos = eco.enable_windows_eco_qos
+                        && (eco.eco_profile == "ultra_battery" || (eco.eco_profile == "smart_auto" && on_battery));
+                    if last_eco_qos != Some(wants_eco_qos) {
+                        let _ = set_process_eco_qos(wants_eco_qos);
+                        last_eco_qos = Some(wants_eco_qos);
+                    }
+
+                    let (next_mode, reason) = if cfg.wallpaper.layer_mode == "paused"
+                        || eco.eco_profile == "ultra_battery"
+                    {
+                        (PerformanceMode::Paused0, "ultra_battery_or_paused".to_string())
+                    } else if (cfg.performance.pause_on_fullscreen || eco.pause_on_fullscreen_app)
+                        && is_fullscreen
+                    {
                         (PerformanceMode::Paused0, format!("fullscreen_app:{proc_name}"))
-                    } else if let (Some(bat), Some(false)) = (battery_pct, is_charging) {
-                        if bat < cfg.performance.eco_on_battery_below {
-                            (PerformanceMode::Eco15, format!("low_battery:{bat}%"))
-                        } else if cfg.performance.fps_cap <= 15 {
-                            (PerformanceMode::Eco15, "user_fps_cap".into())
-                        } else if cfg.performance.fps_cap <= 30 || high_cpu_streak >= 6 {
-                            (PerformanceMode::Balanced30, "balanced_or_cpu".into())
+                    } else if let (Some(bat), true) = (battery_pct, on_battery) {
+                        if bat <= eco.battery_static_threshold_pct {
+                            (PerformanceMode::Paused0, format!("low_battery_static:{bat}%"))
+                        } else if eco.eco_profile == "smart_auto"
+                            || bat < cfg.performance.eco_on_battery_below
+                            || eco.battery_max_fps <= 15
+                        {
+                            (PerformanceMode::Eco15, format!("battery_eco:{bat}%"))
+                        } else if eco.battery_max_fps <= 30 || cfg.performance.fps_cap <= 30 || high_cpu_streak >= 6 {
+                            (PerformanceMode::Balanced30, "battery_balanced".into())
                         } else {
-                            (PerformanceMode::High60, "normal_ac".into())
+                            (PerformanceMode::High60, "battery_perf".into())
+                        }
+                    } else if eco.eco_profile == "smart_auto" {
+                        if eco.ac_max_fps <= 15 {
+                            (PerformanceMode::Eco15, "ac_eco_cap".into())
+                        } else if eco.ac_max_fps <= 30 || high_cpu_streak >= 6 {
+                            (PerformanceMode::Balanced30, "ac_smart_30fps".into())
+                        } else {
+                            (PerformanceMode::High60, "ac_smooth".into())
                         }
                     } else if cfg.performance.fps_cap <= 15 {
                         (PerformanceMode::Eco15, "user_fps_cap".into())

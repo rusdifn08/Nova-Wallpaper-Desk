@@ -4,6 +4,7 @@ pub mod repos_apps;
 pub mod repos_v2;
 pub mod repos_v3;
 pub mod repos_v5;
+pub mod repos_v6;
 pub mod vault;
 
 pub use pool::MochiDb;
@@ -12,9 +13,10 @@ pub use pool::MochiDb;
 mod tests {
     use super::*;
     use mochi_core::{
-        CreateAppFolderInput, CreateLocalEventInput, CreateTaskInput, UpdateHabitInput,
-        UpdatePhotoSlotCropInput, UpsertJournalPageInput, UpsertPomodoroPresetInput,
-        UpsertStickerInput, UpsertWellnessRitualInput,
+        CreateAppFolderInput, CreateLocalEventInput, CreateTaskInput, SetThemeCustomAudioInput,
+        UpdateHabitInput, UpdatePhotoSlotCropInput, UpdatePowerEcoSettingsInput,
+        UpsertJournalPageInput, UpsertPomodoroPresetInput, UpsertStickerInput,
+        UpsertWellnessRitualInput,
     };
 
     #[tokio::test]
@@ -350,5 +352,70 @@ mod tests {
             .expect("intention");
         assert!(intent.intention_completed);
         assert_eq!(coins, 20);
+    }
+
+    #[tokio::test]
+    async fn test_v6_anime_audio_overrides_and_eco_settings() {
+        use sqlx::Row;
+        let db = MochiDb::connect_in_memory().await.expect("in-memory db");
+
+        let count_row = sqlx::query("SELECT COUNT(*) as cnt FROM anime_theme_packs")
+            .fetch_one(&db.pool)
+            .await
+            .expect("count anime packs");
+        assert_eq!(count_row.get::<i64, _>("cnt"), 25);
+
+        let ov = repos_v6::upsert_theme_audio_override(
+            &db.pool,
+            SetThemeCustomAudioInput {
+                theme_id: "anime_konoha_sunset".into(),
+                custom_bgm_path: Some("C:\\Music\\naruto_lofi.ogg".into()),
+                custom_pomo_start_path: None,
+                custom_pomo_finish_path: None,
+                custom_break_start_path: None,
+                custom_task_done_path: None,
+                bgm_volume: Some(0.55),
+                sfx_volume: Some(0.8),
+                auto_play_bgm_on_focus: Some(true),
+                duck_bgm_on_break: Some(true),
+            },
+        )
+        .await
+        .expect("upsert theme audio override");
+        assert_eq!(ov.theme_id, "anime_konoha_sunset");
+        assert_eq!(ov.custom_bgm_path.as_deref(), Some("C:\\Music\\naruto_lofi.ogg"));
+
+        let list = repos_v6::list_theme_audio_overrides(&db.pool)
+            .await
+            .expect("list overrides");
+        assert_eq!(list.len(), 1);
+
+        repos_v6::clear_theme_audio_override(&db.pool, "anime_konoha_sunset")
+            .await
+            .expect("clear override");
+        assert!(repos_v6::list_theme_audio_overrides(&db.pool)
+            .await
+            .expect("list after clear")
+            .is_empty());
+
+        let eco = repos_v6::update_power_eco_settings(
+            &db.pool,
+            UpdatePowerEcoSettingsInput {
+                eco_profile: Some("ultra_battery".into()),
+                enable_windows_eco_qos: Some(true),
+                ac_max_fps: Some(30),
+                battery_max_fps: Some(15),
+                battery_static_threshold_pct: Some(30),
+                disable_blur_on_battery: Some(true),
+                pause_on_window_occluded: None,
+                pause_on_fullscreen_app: None,
+                suspend_idle_audio_sec: Some(20),
+            },
+        )
+        .await
+        .expect("update eco");
+        assert_eq!(eco.eco_profile, "ultra_battery");
+        assert_eq!(eco.battery_static_threshold_pct, 30);
+        assert_eq!(eco.suspend_idle_audio_sec, 20);
     }
 }

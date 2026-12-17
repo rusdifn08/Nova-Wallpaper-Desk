@@ -52,6 +52,7 @@ const ArcGauge: React.FC<{
 export const TelemetryMonitorCard: React.FC = () => {
   const metrics = useMochiStore((s) => s.systemMetrics);
   const perf = useMochiStore((s) => s.performanceMode);
+  const powerEco = useMochiStore((s) => s.powerEcoSettings);
 
   const cpu = metrics?.cpu_percent ?? 0;
   const ramTotal = Math.max(1, metrics?.ram_total_mb ?? 16384);
@@ -66,19 +67,30 @@ export const TelemetryMonitorCard: React.FC = () => {
       ? '30 FPS'
       : perf === 'eco_15'
       ? '15 FPS'
-      : 'ECO';
+      : '0 FPS';
+  const ecoBadge =
+    powerEco?.eco_profile === 'ultra_battery'
+      ? 'Ultra Hemat'
+      : powerEco?.enable_windows_eco_qos
+      ? 'EcoQoS'
+      : 'Perf';
 
   return (
     <div className="h-full w-full p-3 flex flex-col justify-between gap-2 text-slate-100">
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-sky-300">
           <Cpu className="w-3.5 h-3.5" />
-          <span>Telemetri Sistem</span>
+          <span>Telemetri</span>
         </span>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/18 text-sky-300 font-mono text-[10px] font-bold">
-          <Activity className="w-2.5 h-2.5" />
-          {fpsLabel}
-        </span>
+        <div className="flex items-center gap-1">
+          <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9.5px] font-bold">
+            {ecoBadge}
+          </span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/18 text-sky-300 font-mono text-[10px] font-bold">
+            <Activity className="w-2.5 h-2.5" />
+            {fpsLabel}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2">

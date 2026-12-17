@@ -11,14 +11,18 @@ import {
   LayoutGrid,
   Lock,
   Monitor,
+  Music,
   Palette,
+  Play,
   Plus,
   Search,
   Shield,
   ShoppingBag,
   Sparkles,
+  Star,
   Trash2,
   Upload,
+  Volume2,
   Wand2,
 } from 'lucide-react';
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
@@ -42,16 +46,26 @@ export const ThemesAndProfilesSection: React.FC = () => {
     settings,
     profiles,
     customThemes,
+    favoriteThemeIds,
+    themeAudioOverrides,
     updateSettings,
     refreshBootstrap,
   } = useMochiStore();
   const [newProfileName, setNewProfileName] = useState('');
+  const [themeSearch, setThemeSearch] = useState('');
   const [themeCategory, setThemeCategory] = useState<
-    'all' | 'cork_photo' | 'stationery' | 'living' | 'minimal_dark' | 'seasonal'
+    'all' | 'anime' | 'living' | 'cork_photo' | 'stationery' | 'minimal_dark' | 'seasonal' | 'favorites'
+  >('all');
+  const [animeSubgenre, setAnimeSubgenre] = useState<
+    'all' | 'shonen' | 'cozy_ghibli' | 'cyber_dark' | 'retro_classic'
   >('all');
   const [msg, setMsg] = useState<string | null>(null);
 
   if (!settings) return null;
+
+  const activeThemeDef =
+    LAUNCH_THEMES.find((t) => t.id === settings.wallpaper.theme_id) ?? LAUNCH_THEMES[0];
+  const activeOverride = themeAudioOverrides.find((o) => o.theme_id === activeThemeDef.id);
 
   const setTheme = async (themeId: string) => {
     const def = LAUNCH_THEMES.find((t) => t.id === themeId);
@@ -64,12 +78,39 @@ export const ThemesAndProfilesSection: React.FC = () => {
         ...settings.wallpaper,
         theme_id: themeId,
         base_theme_id: themeId,
-        ui_palette: 'auto',
-        ui_skin_pack: 'auto',
+        ui_palette: def ? def.uiPalette : 'auto',
+        ui_skin_pack: def?.skinPack ?? 'auto',
         weather_override: 'theme_default',
       },
     });
+    if (def?.category === 'anime') {
+      void commands.activateAnimeThemeAudio(themeId);
+    }
     await refreshBootstrap();
+  };
+
+  const pickCustomBgmForActive = async () => {
+    const selected = await openDialog({
+      multiple: false,
+      title: `Pilih OST / BGM Lokal untuk ${activeThemeDef.name}`,
+      filters: [{ name: 'Audio', extensions: ['mp3', 'ogg', 'flac', 'wav'] }],
+    });
+    if (typeof selected === 'string' && selected.length > 0) {
+      await commands.setThemeCustomAudioFile({
+        theme_id: activeThemeDef.id,
+        custom_bgm_path: selected,
+        custom_pomo_start_path: null,
+        custom_pomo_finish_path: null,
+        custom_break_start_path: null,
+        custom_task_done_path: null,
+        bgm_volume: null,
+        sfx_volume: null,
+        auto_play_bgm_on_focus: true,
+        duck_bgm_on_break: true,
+      });
+      setMsg(`OST lokal terpasang untuk ${activeThemeDef.name}!`);
+      await refreshBootstrap();
+    }
   };
 
   const importThemeFile = async () => {
@@ -238,29 +279,80 @@ export const ThemesAndProfilesSection: React.FC = () => {
         </div>
       </div>
 
-      {/* Category Filter Pills & Preserve Layout Toggle */}
-      <div className="flex items-center justify-between flex-wrap gap-2">
+      {/* Professional Categorized Theme Explorer + Search */}
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <input
+              value={themeSearch}
+              onChange={(e) => setThemeSearch(e.target.value)}
+              placeholder="Cari tema, nuansa anime (Naruto, One Piece, Frieren, Cyber), atau gaya..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)] text-xs outline-none focus:border-[var(--accent-primary)]"
+            />
+          </div>
+
+          <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.wallpaper.preserve_layout_on_switch}
+              onChange={(e) =>
+                updateSettings({
+                  ...settings,
+                  wallpaper: {
+                    ...settings.wallpaper,
+                    preserve_layout_on_switch: e.target.checked,
+                  },
+                })
+              }
+            />
+            Pertahankan tata letak saat ganti tema
+          </label>
+        </div>
+
+        {/* Structured Category Filter Tabs */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          {[
-            { id: 'all', label: `Semua (${LAUNCH_THEMES.length})` },
-            { id: 'cork_photo', label: 'Papan Gabus & Foto' },
-            { id: 'stationery', label: 'Stationery' },
-            { id: 'living', label: 'Living Rooms' },
-            { id: 'minimal_dark', label: 'Minimal & Dark' },
-            { id: 'seasonal', label: 'Musiman' },
-          ].map((c) => (
+          {(
+            [
+              { id: 'all', label: `Semua (${LAUNCH_THEMES.length})` },
+              {
+                id: 'anime',
+                label: `🎌 Anime Universe (${LAUNCH_THEMES.filter((t) => t.category === 'anime').length})`,
+              },
+              {
+                id: 'living',
+                label: `🏠 Ruang & Kafe (${LAUNCH_THEMES.filter((t) => (t.category ?? 'living') === 'living').length})`,
+              },
+              {
+                id: 'cork_photo',
+                label: `📌 Papan Gabus & Foto (${LAUNCH_THEMES.filter((t) => t.category === 'cork_photo').length})`,
+              },
+              {
+                id: 'stationery',
+                label: `✏️ Stationery & Craft (${LAUNCH_THEMES.filter((t) => t.category === 'stationery').length})`,
+              },
+              {
+                id: 'minimal_dark',
+                label: `🌙 Minimal & Dark`,
+              },
+              {
+                id: 'seasonal',
+                label: `🎄 Musiman`,
+              },
+              {
+                id: 'favorites',
+                label: `⭐ Favorit (${favoriteThemeIds.length})`,
+              },
+            ] as const
+          ).map((c) => (
             <button
               key={c.id}
               type="button"
-              onClick={() =>
-                setThemeCategory(
-                  c.id as 'all' | 'cork_photo' | 'stationery' | 'living' | 'minimal_dark' | 'seasonal',
-                )
-              }
-              className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+              onClick={() => setThemeCategory(c.id)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
                 themeCategory === c.id
-                  ? 'bg-[var(--accent-primary)] text-white'
-                  : 'bg-[var(--surface-interactive)]'
+                  ? 'bg-[var(--accent-primary)] text-white shadow-xs'
+                  : 'bg-[var(--surface-interactive)] hover:bg-[var(--surface-interactive)]/80'
               }`}
             >
               {c.label}
@@ -268,58 +360,159 @@ export const ThemesAndProfilesSection: React.FC = () => {
           ))}
         </div>
 
-        <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-          <input
-            type="checkbox"
-            checked={settings.wallpaper.preserve_layout_on_switch}
-            onChange={(e) =>
-              updateSettings({
-                ...settings,
-                wallpaper: {
-                  ...settings.wallpaper,
-                  preserve_layout_on_switch: e.target.checked,
-                },
-              })
-            }
-          />
-          Pertahankan tata letak saat ganti tema
-        </label>
+        {/* Anime Subgenre Filter + Direct Theme Audio & Custom OST Bar */}
+        {(themeCategory === 'anime' || activeThemeDef.category === 'anime') && (
+          <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between flex-wrap gap-2">
+            {themeCategory === 'anime' ? (
+              <div className="flex items-center gap-1 flex-wrap">
+                {(
+                  [
+                    { id: 'all', label: 'Semua Anime (25)' },
+                    { id: 'shonen', label: '⚔️ Shonen & Aksi' },
+                    { id: 'cozy_ghibli', label: '🍃 Cozy & Ghibli' },
+                    { id: 'cyber_dark', label: '⚡ Cyber & Gelap' },
+                    { id: 'retro_classic', label: '📻 Retro & Klasik' },
+                  ] as const
+                ).map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setAnimeSubgenre(sub.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                      animeSubgenre === sub.id
+                        ? 'bg-[var(--accent-secondary)] text-white'
+                        : 'bg-[var(--surface-interactive)]/70 hover:bg-[var(--surface-interactive)]'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="text-xs font-semibold flex items-center gap-1.5">
+                <Music className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>Audio Tema Aktif: {activeThemeDef.animeVibe ?? activeThemeDef.name}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => void commands.playAnimeCue(activeThemeDef.id, 'pomo_start')}
+                className="px-2.5 py-1 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-[var(--accent-primary)] hover:text-white transition-colors"
+              >
+                <Volume2 className="w-3 h-3" /> Test Chime
+              </button>
+              <button
+                type="button"
+                onClick={() => void pickCustomBgmForActive()}
+                className="px-2.5 py-1 rounded-xl bg-[var(--surface-interactive)] text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:border-[var(--accent-primary)] border border-[var(--border-subtle)]"
+              >
+                <Upload className="w-3 h-3" />{' '}
+                {activeOverride?.custom_bgm_path ? 'Ganti OST Lokal' : 'Pakai OST Lokal (MP3/OGG)'}
+              </button>
+              {activeOverride && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await commands.clearThemeCustomAudioFile(activeThemeDef.id);
+                    await refreshBootstrap();
+                  }}
+                  className="px-2 py-1 rounded-xl bg-rose-500/12 text-rose-500 text-[11px] font-bold cursor-pointer"
+                >
+                  Reset Audio
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* All 38 Built-In Launch Themes Grid */}
+      {/* Categorized Built-In Themes Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {LAUNCH_THEMES.filter((t) => {
+          const q = themeSearch.trim().toLowerCase();
+          if (q) {
+            const matched =
+              t.name.toLowerCase().includes(q) ||
+              (t.animeVibe ?? '').toLowerCase().includes(q) ||
+              t.styleLabel.toLowerCase().includes(q) ||
+              t.tagline.toLowerCase().includes(q);
+            if (!matched) return false;
+          }
           const cat = t.category ?? 'living';
           if (themeCategory === 'all') return true;
+          if (themeCategory === 'favorites') return favoriteThemeIds.includes(t.id);
           if (themeCategory === 'minimal_dark') return cat === 'minimal_dark' || t.dayPalette.isDark;
+          if (themeCategory === 'anime') {
+            if (cat !== 'anime') return false;
+            return animeSubgenre === 'all' || t.animeSubgenre === animeSubgenre;
+          }
           return cat === themeCategory;
         }).map((t) => {
           const active = settings.wallpaper.theme_id === t.id;
+          const isFav = favoriteThemeIds.includes(t.id);
           return (
-            <button
+            <div
               key={t.id}
-              type="button"
-              onClick={() => setTheme(t.id)}
-              className={`mochi-widget-surface overflow-hidden text-left transition-all cursor-pointer hover:scale-[1.01] ${
+              onClick={() => void setTheme(t.id)}
+              className={`group mochi-widget-surface overflow-hidden text-left transition-all cursor-pointer hover:scale-[1.01] ${
                 active ? 'ring-2 ring-[var(--accent-primary)]' : ''
               }`}
             >
               <div className="aspect-[16/9] w-full relative overflow-hidden">
                 <ThemeDesktopMiniPreview theme={t} />
-                <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/55 text-white backdrop-blur-sm">
-                  {t.styleLabel}
+                <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 text-white backdrop-blur-sm">
+                  {t.animeVibe ?? t.styleLabel}
                 </span>
-                {active && (
-                  <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-primary)] text-white flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Aktif
-                  </span>
-                )}
+
+                <div className="absolute top-2 right-2 flex items-center gap-1">
+                  {t.category === 'anime' && (
+                    <button
+                      type="button"
+                      title={`Preview suara Pomodoro ${t.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void commands.playAnimeCue(t.id, 'pomo_start');
+                      }}
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 hover:bg-[var(--accent-primary)] text-white flex items-center gap-1 cursor-pointer backdrop-blur-sm transition-colors"
+                    >
+                      <Play className="w-2.5 h-2.5 fill-current" /> Chime
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    title={isFav ? 'Hapus dari favorit' : 'Tandai tema favorit'}
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      await commands.toggleFavoriteTheme(t.id);
+                      await refreshBootstrap();
+                    }}
+                    className={`p-1 rounded-full backdrop-blur-sm cursor-pointer transition-colors ${
+                      isFav ? 'bg-amber-400 text-slate-950' : 'bg-black/45 text-white/85 hover:bg-black/70'
+                    }`}
+                  >
+                    <Star className={`w-3 h-3 ${isFav ? 'fill-current' : ''}`} />
+                  </button>
+                  {active && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-primary)] text-white flex items-center gap-1">
+                      <Check className="w-3 h-3" /> Aktif
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="p-3">
-                <div className="text-sm font-bold">{t.name}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-sm font-bold truncate">{t.name}</div>
+                  {t.animeUiFamily && (
+                    <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-[var(--surface-interactive)] text-[var(--text-secondary)] shrink-0">
+                      {t.animeUiFamily}
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-[var(--text-secondary)] mt-0.5">{t.tagline}</div>
               </div>
-            </button>
+            </div>
           );
         })}
 
@@ -1607,6 +1800,71 @@ export const CompleteSettingsSection: React.FC = () => {
 
       {tab === 'fokus' && (
       <div className="flex flex-col gap-4">
+        <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="text-sm font-bold">Mode Hemat Baterai (Windows EcoQoS)</div>
+            <span className="text-[11px] font-semibold text-emerald-500">
+              {useMochiStore.getState().powerEcoSettings?.eco_profile === 'ultra_battery'
+                ? '🔋 Statis 0 FPS'
+                : useMochiStore.getState().powerEcoSettings?.eco_profile === 'performance'
+                ? '⚡ Performa Penuh'
+                : '🌿 Otomatis Cerdas (E-Core)'}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            {(
+              [
+                {
+                  id: 'performance',
+                  title: '⚡ Performa (30–60 FPS)',
+                  desc: 'Animasi mulus penuh saat tersambung listrik',
+                },
+                {
+                  id: 'smart_auto',
+                  title: '🌿 Otomatis (EcoQoS)',
+                  desc: 'Pin ke E-Core saat baterai & matikan blur berat',
+                },
+                {
+                  id: 'ultra_battery',
+                  title: '🔋 Ultra Hemat (0 FPS)',
+                  desc: 'Wallpaper statis tanpa loop partikel (daya terendah)',
+                },
+              ] as const
+            ).map((opt) => {
+              const cur = useMochiStore.getState().powerEcoSettings?.eco_profile ?? 'smart_auto';
+              const active = cur === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={async () => {
+                    await commands.updatePowerEcoSettings({
+                      eco_profile: opt.id,
+                      enable_windows_eco_qos: opt.id !== 'performance',
+                      ac_max_fps: opt.id === 'performance' ? 60 : 30,
+                      battery_max_fps: opt.id === 'ultra_battery' ? 0 : 20,
+                      battery_static_threshold_pct: null,
+                      disable_blur_on_battery: opt.id !== 'performance',
+                      pause_on_window_occluded: true,
+                      pause_on_fullscreen_app: true,
+                      suspend_idle_audio_sec: null,
+                    });
+                    await refreshBootstrap();
+                  }}
+                  className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                    active
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/12 ring-1 ring-[var(--accent-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-interactive)]/60 hover:bg-[var(--surface-interactive)]'
+                  }`}
+                >
+                  <div className="font-bold">{opt.title}</div>
+                  <div className="text-[10.5px] text-[var(--text-secondary)] mt-0.5">{opt.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="mochi-widget-surface p-4 flex flex-col gap-3">
           <div className="text-sm font-bold">Performance Guardian, Timer &amp; Accessibility</div>
           <div className="grid grid-cols-3 gap-2 text-xs">

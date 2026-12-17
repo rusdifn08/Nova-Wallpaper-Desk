@@ -24,10 +24,29 @@ type Centerpiece =
   | 'smiley_crt'
   | 'cork'
   | 'coquette'
-  | 'window';
+  | 'window'
+  | 'anime_shrine'
+  | 'anime_porthole'
+  | 'anime_system'
+  | 'anime_comet'
+  | 'anime_bathhouse'
+  | 'anime_island';
 
 function pickCenterpiece(theme: ThemeDef): Centerpiece {
   const id = theme.id;
+  if (id === 'anime_konoha_sunset' || id === 'anime_wisteria_taisho' || id === 'anime_soul_moonlight')
+    return 'anime_shrine';
+  if (id === 'anime_grand_line_cabin') return 'anime_porthole';
+  if (id === 'anime_monarch_system' || id === 'anime_jujutsu_domain') return 'anime_system';
+  if (id === 'anime_twilight_comet' || id === 'anime_frieren_meadow' || id === 'anime_silver_moon')
+    return 'anime_comet';
+  if (id === 'anime_spirit_bathhouse' || id === 'anime_hunter_diner') return 'anime_bathhouse';
+  if (id === 'anime_kame_island' || id === 'anime_whale_island' || id === 'anime_pallet_lab')
+    return 'anime_island';
+  if (id === 'anime_neon_edgerunner' || id === 'anime_midnight_desk') return 'neon';
+  if (id === 'anime_starry_guitar') return 'guitar_studio';
+  if (id === 'anime_alchemy_library') return 'vintage_library';
+  if (id === 'anime_bebop_lounge') return 'speakers';
   const scene = theme.sceneType as string;
   if (id === 'tahun_baru' || scene === 'craft_new_year') return 'newyear';
   if (id === 'retro_70an' || scene === 'craft_retro_70s') return 'retro70';
@@ -103,6 +122,56 @@ export const ThemeDesktopMiniPreview: React.FC<{ theme: ThemeDef; compact?: bool
         </g>
       )}
 
+      {cp === 'anime_shrine' && (
+        <g>
+          <circle cx="80" cy="30" r="14" fill="#FDE68A" opacity="0.82" />
+          <rect x="52" y="34" width="56" height="4" rx="1.5" fill="#991B1B" />
+          <rect x="58" y="42" width="44" height="3" rx="1" fill="#B91C1C" />
+          <rect x="62" y="38" width="4" height="30" fill="#7F1D1D" />
+          <rect x="94" y="38" width="4" height="30" fill="#7F1D1D" />
+          <ellipse cx="118" cy="34" rx="4" ry="5.5" fill={accent} />
+        </g>
+      )}
+      {cp === 'anime_porthole' && (
+        <g>
+          <circle cx="80" cy="38" r="22" fill="#B45309" stroke="#78350F" strokeWidth="3" />
+          <circle cx="80" cy="38" r="18" fill="#BAE6FD" />
+          <path d="M62 42 Q71 38 80 42 T98 41 V56 H62 Z" fill="#0284C7" />
+        </g>
+      )}
+      {cp === 'anime_system' && (
+        <g>
+          <rect x="44" y="18" width="72" height="42" rx="4" fill="rgba(10,16,32,0.85)" stroke={accent} strokeWidth="1.3" />
+          <text x="80" y="39" textAnchor="middle" fontSize="8" fontFamily="monospace" fontWeight="bold" fill="#60A5FA">
+            [SYSTEM]
+          </text>
+          <circle cx="80" cy="48" r="5" fill="none" stroke="#38BDF8" strokeWidth="0.9" opacity="0.8" />
+        </g>
+      )}
+      {cp === 'anime_comet' && (
+        <g>
+          <path d="M48 16 Q78 26 112 36" stroke="#FDE047" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+          <circle cx="112" cy="36" r="2.8" fill="#FEF08A" />
+          <path d="M36 62 L66 40 L84 52 L104 38 L126 62Z" fill="#4C1D95" opacity="0.7" />
+        </g>
+      )}
+      {cp === 'anime_bathhouse' && (
+        <g>
+          <rect x="54" y="20" width="52" height="36" rx="3" fill="#7C2D12" />
+          <path d="M48 22 L80 12 L112 22Z" fill="#991B1B" />
+          <rect x="62" y="28" width="12" height="16" rx="1.5" fill="#FDE68A" />
+          <rect x="86" y="28" width="12" height="16" rx="1.5" fill="#FDE68A" />
+          <rect x="34" y="56" width="92" height="3" fill="#B91C1C" />
+        </g>
+      )}
+      {cp === 'anime_island' && (
+        <g>
+          <ellipse cx="80" cy="60" rx="44" ry="8" fill="#FDE68A" />
+          <rect x="64" y="38" width="32" height="20" rx="2" fill="#FFF7ED" />
+          <path d="M60 40 Q80 26 100 40Z" fill={accent} />
+          <circle cx="48" cy="54" r="3" fill="#F59E0B" />
+        </g>
+      )}
       {cp === 'pegboard' && (
         <g>
           <rect x="46" y="8" width="68" height="58" rx="3" fill="#E69F22" opacity="0.35" stroke="#B87D3B" strokeWidth="0.8" />

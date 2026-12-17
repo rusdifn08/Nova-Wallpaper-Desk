@@ -1,0 +1,55 @@
+/* ==========================================================================
+   NovaUI v6.0 — 5 Anime Visual Families & Ultra-Low-Power Blur Stripping
+   ========================================================================== */
+
+/* Strip expensive backdrop-filter blur automatically on battery/EcoQoS mode */
+html[data-eco-no-blur='true'] .mochi-widget-surface,
+html[data-eco-no-blur='true'] .nova-artifact-chrome {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 1. ukiyo-e-scroll: Naruto, Kimetsu no Yaiba, Bleach */
+html[data-anime-family='ukiyo-e-scroll'] .mochi-widget-surface {
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent-primary) 42%, rgba(82, 54, 34, 0.35));
+  box-shadow:
+    0 12px 26px -12px rgba(24, 16, 12, 0.32),
+    inset 0 0 0 1px rgba(255, 248, 232, 0.22);
+}
+
+/* 2. ghibli-watercolor: Spirited Away, Frieren, Your Name, Violet Evergarden, Sailor Moon */
+html[data-anime-family='ghibli-watercolor'] .mochi-widget-surface {
+  border-radius: 20px !important;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 28%, rgba(255, 255, 255, 0.45));
+  box-shadow:
+    0 14px 30px -12px color-mix(in srgb, var(--accent-primary) 28%, rgba(30, 41, 59, 0.22)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* 3. shonen-manga-pop: One Piece, Haikyuu, Dragon Ball, Pokemon, HxH, MHA, Bocchi, Mob Psycho */
+html[data-anime-family='shonen-manga-pop'] .mochi-widget-surface {
+  border-width: 2px;
+  border-color: color-mix(in srgb, var(--accent-primary) 58%, #1e293b);
+  box-shadow:
+    3px 3px 0 color-mix(in srgb, var(--accent-primary) 38%, rgba(15, 23, 42, 0.28)),
+    0 12px 24px -10px rgba(15, 23, 42, 0.26);
+}
+
+/* 4. cyber-holo-system: Solo Leveling, Cyberpunk: Edgerunners, Jujutsu Kaisen */
+html[data-anime-family='cyber-holo-system'] .mochi-widget-surface {
+  border-radius: 12px !important;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 55%, rgba(56, 189, 248, 0.35));
+  box-shadow:
+    0 0 14px -4px color-mix(in srgb, var(--accent-primary) 35%, transparent),
+    0 14px 28px -12px rgba(0, 0, 0, 0.65);
+}
+
+/* 5. vintage-analog-noir: Spy x Family, Cowboy Bebop, Chainsaw Man, Death Note, AOT, FMA */
+html[data-anime-family='vintage-analog-noir'] .mochi-widget-surface {
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 34%, rgba(120, 92, 62, 0.35));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 224, 0.2),
+    0 14px 28px -12px rgba(18, 12, 8, 0.42);
+}
