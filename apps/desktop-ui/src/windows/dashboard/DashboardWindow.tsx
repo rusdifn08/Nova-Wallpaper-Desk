@@ -139,27 +139,29 @@ export const DashboardWindow: React.FC = () => {
     <div className="w-full h-full flex bg-[var(--surface-canvas)] text-[var(--text-primary)] overflow-hidden">
       {/* Sidebar */}
       <aside className="w-60 shrink-0 border-r border-[var(--border-subtle)] p-4 flex flex-col gap-3 bg-[var(--surface-widget)]">
-        <div className="flex items-center gap-2.5 px-2 py-1">
-          <div className="w-9 h-9 rounded-2xl bg-[var(--accent-primary)] text-white flex items-center justify-center text-lg shadow-sm">
+        <div className="flex items-center gap-3 px-2 py-1.5 rounded-2xl bg-gradient-to-r from-[var(--accent-primary)]/12 to-transparent border border-[var(--border-subtle)]/60">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white flex items-center justify-center text-lg shadow-md">
             🍡
           </div>
-          <div>
-            <div className="text-sm font-bold" style={{ fontFamily: 'var(--font-display)' }}>
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold truncate" style={{ fontFamily: 'var(--font-display)' }}>
               NovaWalldesk
             </div>
-            <div className="text-[10px] text-[var(--text-secondary)]">Supernova Labs Studio</div>
+            <div className="text-[10px] font-semibold text-[var(--text-secondary)] truncate">
+              Supernova Labs Studio
+            </div>
           </div>
         </div>
 
         {/* Profile & Coins Pill */}
-        <div className="p-3 rounded-2xl bg-[var(--surface-interactive)] flex flex-col gap-1.5">
+        <div className="p-3 rounded-2xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)]/70 flex flex-col gap-1.5 shadow-xs">
           <div className="flex items-center justify-between text-xs font-bold">
             <span>{profile?.display_name ?? 'Mochi Friend'}</span>
             <span className="text-[var(--accent-primary)] tabular-nums">Lv.{profile?.level ?? 1}</span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-[var(--surface-canvas)] overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-[var(--surface-canvas)] overflow-hidden p-0.5">
             <div
-              className="h-full bg-[var(--accent-primary)]"
+              className="h-full rounded-full bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] transition-all"
               style={{ width: `${((profile?.total_xp ?? 0) % 100)}%` }}
             />
           </div>
@@ -217,10 +219,10 @@ export const DashboardWindow: React.FC = () => {
                   overlay: { ...settings.overlay, enabled: !settings.overlay.enabled },
                 })
               }
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer border transition-all shadow-xs ${
                 settings.overlay.enabled
-                  ? 'bg-[var(--accent-secondary)] text-white'
-                  : 'bg-[var(--surface-interactive)]'
+                  ? 'bg-[var(--accent-secondary)] text-white border-[var(--accent-secondary)]'
+                  : 'bg-[var(--surface-widget)] border-[var(--border-subtle)] hover:border-[var(--accent-primary)]'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -238,16 +240,16 @@ export const DashboardWindow: React.FC = () => {
                   },
                 })
               }
-              className="px-3 py-1.5 rounded-full bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
             >
-              <Layers className="w-3.5 h-3.5" />
+              <Layers className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
               Wallpaper: {settings.wallpaper.layer_mode === 'paused' ? 'Paused' : 'Active'}
             </button>
 
             <button
               type="button"
               onClick={() => setJournalOpen(true)}
-              className="px-3 py-1.5 rounded-full bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
             >
               <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
               Jurnal ✎
@@ -256,7 +258,7 @@ export const DashboardWindow: React.FC = () => {
             <button
               type="button"
               onClick={() => setSettingsStudioOpen(true)}
-              className="px-3 py-1.5 rounded-full bg-[var(--surface-interactive)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
             >
               <Settings className="w-3.5 h-3.5" />
               Pengaturan Cepat
@@ -265,7 +267,7 @@ export const DashboardWindow: React.FC = () => {
             <button
               type="button"
               onClick={() => setOnboardingOpen(true)}
-              className="px-3 py-1.5 rounded-full bg-[var(--surface-interactive)] text-xs font-semibold cursor-pointer"
+              className="px-3 py-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)] text-xs font-bold cursor-pointer shadow-xs transition-all"
             >
               Wizard
             </button>
@@ -273,7 +275,7 @@ export const DashboardWindow: React.FC = () => {
             <button
               type="button"
               onClick={() => setTab('settings')}
-              className="px-3 py-1.5 rounded-full bg-[var(--accent-primary)] text-white text-xs font-semibold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--accent-primary)] text-white text-xs font-bold cursor-pointer shadow-sm hover:brightness-110 transition-all"
             >
               Configure Display Matrix
             </button>

@@ -179,7 +179,8 @@ pub fn run() {
         return;
     }
 
-    // Panic safety hook: never leave Windows desktop icons hidden on unexpected crash
+    // Install Windows Console Ctrl+C handler & panic hook so desktop icons ALWAYS return on any exit
+    mochi_wallpaper::install_console_ctrl_handler();
     let prev_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         mochi_wallpaper::restore_desktop_icons_emergency();
@@ -479,7 +480,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building NovaWalldesk")
         .run(|_app_handle, event| {
-            if let tauri::RunEvent::Exit = event {
+            if matches!(
+                event,
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+            ) {
                 mochi_wallpaper::restore_desktop_icons_emergency();
             }
         });

@@ -308,14 +308,16 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
             fontFamily: designKit.fontDisplay,
           }}
         >
-          <div className="flex items-center gap-1.5 min-w-0">
-            <GripVertical className="w-3.5 h-3.5 opacity-60 shrink-0" />
-            <ThemeWidgetIcon
-              widgetType={widget.widget_type}
-              kitId={designKit.id}
-              className="w-3.5 h-3.5 shrink-0"
-            />
-            <span className="tracking-wide uppercase truncate">{title}</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <GripVertical className="w-3.5 h-3.5 opacity-55 shrink-0" />
+            <span className="w-5 h-5 rounded-md bg-[var(--accent-primary)]/14 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+              <ThemeWidgetIcon
+                widgetType={widget.widget_type}
+                kitId={designKit.id}
+                className="w-3.5 h-3.5 shrink-0"
+              />
+            </span>
+            <span className="font-bold tracking-wider text-[10.5px] uppercase truncate">{title}</span>
           </div>
           <div
             className="mochi-widget-chrome-actions flex items-center gap-1 shrink-0"

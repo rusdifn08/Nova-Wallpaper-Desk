@@ -675,8 +675,8 @@ export const WallpaperWindow: React.FC = () => {
         </div>
       )}
 
-      {/* Subtle Bottom-Right Grounding Ledge Actions: Jurnal + Foto + Tema + Sticky + Edit + Studio */}
-      <div className="fixed bottom-1.5 right-4 z-30 flex items-center gap-1.5">
+      {/* Unified Studio Pro Floating Glass Action Dock */}
+      <div className="fixed bottom-1.5 right-4 z-30 flex items-center gap-1 p-1 rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-xl">
         <button
           type="button"
           data-hitbox-id="wallpaper_journal_btn"
@@ -684,32 +684,34 @@ export const WallpaperWindow: React.FC = () => {
             void commands.playUiSfx('page_flip');
             setJournalOpen(true);
           }}
-          className="px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-bold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+          className="px-2.5 py-1 rounded-xl hover:bg-[var(--surface-interactive)] text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
           title="Buka Jurnal 2 Halaman langsung di desktop (Ctrl+J)"
         >
-          <BookOpen className="w-3 h-3 text-[var(--accent-primary)]" /> Jurnal ✎
+          <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Jurnal
         </button>
 
         <button
           type="button"
           data-hitbox-id="wallpaper_photo_btn"
           onClick={() => void handleQuickAddPhoto()}
-          className="px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-bold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+          className="px-2.5 py-1 rounded-xl hover:bg-[var(--surface-interactive)] text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
           title="Tambah Foto langsung ke bingkai Polaroid desktop"
         >
-          <Camera className="w-3 h-3 text-[var(--accent-secondary)]" /> + Foto
+          <Camera className="w-3.5 h-3.5 text-[var(--accent-secondary)]" /> + Foto
         </button>
 
         <button
           type="button"
           data-hitbox-id="wallpaper_theme_btn"
           onClick={() => setThemePickerOpen((v) => !v)}
-          className={`px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-bold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer ${
-            themePickerOpen ? 'ring-2 ring-[var(--accent-primary)]' : ''
+          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            themePickerOpen
+              ? 'bg-[var(--accent-primary)]/18 text-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
+              : 'hover:bg-[var(--surface-interactive)]'
           }`}
           title="Ganti tema langsung di wallpaper tanpa membuka Settings"
         >
-          <Palette className="w-3 h-3 text-[var(--accent-primary)]" /> Tema
+          <Palette className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Tema
         </button>
 
         {vis.sticky_spawner && (
@@ -717,21 +719,27 @@ export const WallpaperWindow: React.FC = () => {
             type="button"
             data-hitbox-id="wallpaper_sticky_spawner"
             onClick={() => void handleSpawnSticky()}
-            className="mochi-tactile-btn px-2.5 py-1 rounded-full bg-[var(--accent-primary)] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            className="mochi-tactile-btn px-2.5 py-1 rounded-xl bg-[var(--accent-primary)] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
             title="Tambah Sticky Note Baru"
           >
-            <StickyNote className="w-3 h-3" /> + sticky
+            <StickyNote className="w-3.5 h-3.5" /> + Sticky
           </button>
         )}
+
+        <span className="h-4 w-px bg-[var(--border-subtle)] mx-0.5" />
 
         <button
           type="button"
           data-hitbox-id="wallpaper_edit_layout_btn"
           onClick={() => setEditLayoutMode(!editLayoutMode)}
-          className="px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-semibold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            editLayoutMode
+              ? 'bg-[var(--status-success)]/15 text-[var(--status-success)]'
+              : 'hover:bg-[var(--surface-interactive)]'
+          }`}
           title="Edit Tata Letak & Ukuran Kartu"
         >
-          {editLayoutMode ? <Check className="w-3 h-3 text-[var(--status-success)]" /> : <LayoutGrid className="w-3 h-3" />}
+          {editLayoutMode ? <Check className="w-3.5 h-3.5" /> : <LayoutGrid className="w-3.5 h-3.5" />}
           {editLayoutMode ? 'Selesai' : 'Edit'}
         </button>
 
@@ -739,9 +747,9 @@ export const WallpaperWindow: React.FC = () => {
           type="button"
           data-hitbox-id="wallpaper_studio_btn"
           onClick={() => void commands.openDashboardWithView('overview')}
-          className="px-2.5 py-1 rounded-full mochi-widget-surface text-[11px] font-semibold flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+          className="px-2.5 py-1 rounded-xl hover:bg-[var(--surface-interactive)] text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
-          <Sparkles className="w-3 h-3 text-[var(--accent-primary)]" /> Studio
+          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Studio
         </button>
       </div>
 

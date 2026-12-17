@@ -62,20 +62,40 @@ export const AppTile: React.FC<{
   app: AppShortcut;
   folder?: AppFolder;
   compact?: boolean;
+  selected?: boolean;
+  launching?: boolean;
+  onSelect?: (id: string) => void;
   onLaunch: (id: string) => void;
-}> = ({ app, folder, compact = false, onLaunch }) => {
+}> = ({
+  app,
+  folder,
+  compact = false,
+  selected = false,
+  launching = false,
+  onSelect,
+  onLaunch,
+}) => {
   const refreshBootstrap = useMochiStore((s) => s.refreshBootstrap);
 
   return (
     <div
       data-hitbox-id={`app_launch_${app.id}`}
+      data-selected={selected || launching ? 'true' : 'false'}
       onClick={(e) => {
         e.stopPropagation();
+        onSelect?.(app.id);
         onLaunch(app.id);
       }}
       title={`Buka ${app.name}\n${app.target_path}`}
-      className="mochi-app-tile group relative flex flex-col items-center justify-start gap-1 p-2 rounded-xl bg-[var(--surface-interactive)]/70 hover:bg-[var(--surface-interactive)] border border-transparent hover:border-[var(--accent-primary)]/50 cursor-pointer transition-all hover:-translate-y-0.5 text-center select-none"
+      className={`mochi-app-tile group relative flex flex-col items-center justify-start gap-1 p-2 rounded-xl border cursor-pointer transition-all hover:-translate-y-0.5 active:scale-95 text-center select-none ${
+        selected || launching
+          ? 'bg-sky-500/22 border-sky-400 ring-2 ring-sky-400/80 shadow-md'
+          : 'bg-[var(--surface-interactive)]/70 hover:bg-[var(--surface-interactive)] border-transparent hover:border-sky-400/50'
+      }`}
     >
+      {(selected || launching) && (
+        <span className="w-2 h-2 rounded-full bg-sky-400 ring-2 ring-white absolute top-1 left-1 shadow-xs" />
+      )}
       <button
         type="button"
         onClick={async (e) => {
@@ -103,6 +123,12 @@ export const AppTile: React.FC<{
       <span className="text-[10px] font-semibold leading-tight line-clamp-2 w-full break-words">
         {app.name}
       </span>
+
+      {launching && (
+        <span className="px-1.5 py-0.5 rounded-full bg-sky-500 text-white text-[9px] font-bold shadow-xs">
+          Membuka...
+        </span>
+      )}
     </div>
   );
 };
@@ -118,6 +144,8 @@ export const AppGenreFoldersWidget: React.FC<{
   const [scanning, setScanning] = useState(false);
   const [packing, setPacking] = useState(false);
   const [desktopIconsVisible, setDesktopIconsVisible] = useState<boolean | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [launchingId, setLaunchingId] = useState<string | null>(null);
 
   const selectedFolder: AppFolder | undefined = useMemo(() => {
     if (activeFolderId) return appFolders.find((f) => f.id === activeFolderId);
@@ -171,9 +199,14 @@ export const AppGenreFoldersWidget: React.FC<{
   };
 
   const handleLaunch = async (shortcutId: string) => {
-    await commands.launchAppShortcut(shortcutId);
-    await refreshBootstrap();
-    onLaunched?.();
+    setSelectedId(shortcutId);
+    setLaunchingId(shortcutId);
+    setTimeout(async () => {
+      await commands.launchAppShortcut(shortcutId);
+      await refreshBootstrap();
+      setLaunchingId(null);
+      onLaunched?.();
+    }, 180);
   };
 
   return (
@@ -287,6 +320,9 @@ export const AppGenreFoldersWidget: React.FC<{
               app={app}
               folder={folderMap.get(app.folder_id)}
               compact={compact}
+              selected={selectedId === app.id}
+              launching={launchingId === app.id}
+              onSelect={setSelectedId}
               onLaunch={(id) => void handleLaunch(id)}
             />
           ))
@@ -302,6 +338,8 @@ export const AppGenreFoldersWidget: React.FC<{
 export const AppGenreFenceCardBody: React.FC<{ folderId: string }> = ({ folderId }) => {
   const { appFolders, appShortcuts, refreshBootstrap } = useMochiStore();
   const [filter, setFilter] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [launchingId, setLaunchingId] = useState<string | null>(null);
 
   const folder = appFolders.find((f) => f.id === folderId);
   const apps = useMemo(() => {
@@ -312,8 +350,13 @@ export const AppGenreFenceCardBody: React.FC<{ folderId: string }> = ({ folderId
   }, [appShortcuts, folderId, filter]);
 
   const handleLaunch = async (shortcutId: string) => {
-    await commands.launchAppShortcut(shortcutId);
-    await refreshBootstrap();
+    setSelectedId(shortcutId);
+    setLaunchingId(shortcutId);
+    setTimeout(async () => {
+      await commands.launchAppShortcut(shortcutId);
+      await refreshBootstrap();
+      setLaunchingId(null);
+    }, 180);
   };
 
   return (
@@ -358,6 +401,9 @@ export const AppGenreFenceCardBody: React.FC<{ folderId: string }> = ({ folderId
               app={app}
               folder={folder}
               compact
+              selected={selectedId === app.id}
+              launching={launchingId === app.id}
+              onSelect={setSelectedId}
               onLaunch={(id) => void handleLaunch(id)}
             />
           ))

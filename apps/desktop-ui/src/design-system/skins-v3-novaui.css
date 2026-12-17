@@ -221,6 +221,9 @@
 /* ==========================================================================
    v4.0 FULL THEME DESIGN KITS — ARCHITECTURAL CARD SURFACES, ASSETS & TILES
    ========================================================================== */
+.mochi-widget-surface {
+  transition: box-shadow 200ms ease, border-color 200ms ease, background-color 200ms ease;
+}
 
 /* 1. Cafe Storybook (Soft wood-warm ivory paper + pillow cards) */
 [data-design-kit="cafe_storybook"] .mochi-widget-surface {

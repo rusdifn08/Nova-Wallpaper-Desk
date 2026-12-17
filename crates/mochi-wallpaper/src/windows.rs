@@ -1,3 +1,4 @@
+use std::os::windows::process::CommandExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -9,25 +10,29 @@ use tauri_specta::Event;
 use tracing::info;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{
-    GetLastError, BOOL, ERROR_ALREADY_EXISTS, HWND, LPARAM, POINT, RECT, WPARAM,
+    CloseHandle, GetLastError, BOOL, ERROR_ALREADY_EXISTS, HWND, LPARAM, POINT, RECT, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
+    EnumDisplayMonitors, GetMonitorInfoW, InvalidateRect, HDC, HMONITOR, MONITORINFOEXW,
 };
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::System::Console::SetConsoleCtrlHandler;
+use windows::Win32::System::Threading::{
+    CreateMutexW, OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow,
     GetParent, GetWindow, GetWindowLongW, IsIconic, IsWindowVisible, SendMessageW,
     SetForegroundWindow, SetParent, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, ShowWindow,
     WindowFromPoint, GWL_EXSTYLE, GWL_STYLE, GWLP_HWNDPARENT, GW_OWNER, HWND_BOTTOM,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, SW_SHOW,
     SW_SHOWNOACTIVATE, WM_COMMAND, WS_BORDER, WS_CAPTION, WS_CHILD, WS_CLIPSIBLINGS,
     WS_DLGFRAME, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX,
     WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE,
 };
 
 static OS_ICONS_HIDDEN_BY_APP: AtomicBool = AtomicBool::new(false);
+static WATCHDOG_SPAWNED: AtomicBool = AtomicBool::new(false);
 
 unsafe fn find_shell_view_and_listview() -> Option<(HWND, HWND, Option<HWND>)> {
     unsafe {
@@ -70,17 +75,65 @@ unsafe fn find_shell_view_and_listview() -> Option<(HWND, HWND, Option<HWND>)> {
     }
 }
 
-pub fn restore_desktop_icons_emergency() {
-    if !OS_ICONS_HIDDEN_BY_APP.swap(false, Ordering::SeqCst) {
-        return;
-    }
+pub fn restore_desktop_icons_force() {
     unsafe {
-        if let Some((_host, sv, lv)) = find_shell_view_and_listview() {
+        if let Some((host, sv, lv)) = find_shell_view_and_listview() {
             let visible_now = lv.map(|h| IsWindowVisible(h).as_bool()).unwrap_or(true);
             if !visible_now {
                 let _ = SendMessageW(sv, WM_COMMAND, WPARAM(0x7402), LPARAM(0));
             }
+            if let Some(h) = lv {
+                if !IsWindowVisible(h).as_bool() {
+                    let _ = ShowWindow(h, SW_SHOW);
+                }
+            }
+            let _ = InvalidateRect(sv, None, true);
+            let _ = InvalidateRect(host, None, true);
         }
+    }
+}
+
+pub fn restore_desktop_icons_emergency() {
+    if !OS_ICONS_HIDDEN_BY_APP.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    restore_desktop_icons_force();
+}
+
+unsafe extern "system" fn console_ctrl_handler(_ctrl_type: u32) -> BOOL {
+    restore_desktop_icons_emergency();
+    BOOL(0)
+}
+
+pub fn install_console_ctrl_handler() {
+    unsafe {
+        let _ = SetConsoleCtrlHandler(Some(console_ctrl_handler), true);
+    }
+}
+
+pub fn watch_parent_and_restore_icons(parent_pid: u32) {
+    unsafe {
+        if let Ok(handle) = OpenProcess(PROCESS_SYNCHRONIZE, false, parent_pid) {
+            let _ = WaitForSingleObject(handle, INFINITE);
+            let _ = CloseHandle(handle);
+        }
+    }
+    std::thread::sleep(Duration::from_millis(150));
+    restore_desktop_icons_force();
+}
+
+fn spawn_icon_restore_watchdog() {
+    if WATCHDOG_SPAWNED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let pid = std::process::id().to_string();
+        // DETACHED_PROCESS (0x8) | CREATE_NEW_PROCESS_GROUP (0x200) | CREATE_NO_WINDOW (0x08000000)
+        const DETACHED_FLAGS: u32 = 0x0800_0208;
+        let _ = std::process::Command::new(exe)
+            .args(["--watch-restore-icons", &pid])
+            .creation_flags(DETACHED_FLAGS)
+            .spawn();
     }
 }
 
@@ -713,11 +766,22 @@ impl WallpaperHost for WindowsWallpaperHost {
 
     fn set_desktop_icons_visible(&self, visible: bool) -> Result<bool, DomainError> {
         unsafe {
-            let (_host, sv, lv) = find_shell_view_and_listview()
+            let (host, sv, lv) = find_shell_view_and_listview()
                 .ok_or_else(|| DomainError::Wallpaper("Desktop icon host tidak ditemukan".into()))?;
             let current = lv.map(|h| IsWindowVisible(h).as_bool()).unwrap_or(true);
             if current != visible {
                 let _ = SendMessageW(sv, WM_COMMAND, WPARAM(0x7402), LPARAM(0));
+            }
+            if visible {
+                if let Some(h) = lv {
+                    if !IsWindowVisible(h).as_bool() {
+                        let _ = ShowWindow(h, SW_SHOW);
+                    }
+                }
+                let _ = InvalidateRect(sv, None, true);
+                let _ = InvalidateRect(host, None, true);
+            } else {
+                spawn_icon_restore_watchdog();
             }
             OS_ICONS_HIDDEN_BY_APP.store(!visible, Ordering::SeqCst);
             info!(

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { commands } from '../../bindings';
 import { useMochiStore } from '../../store/useMochiStore';
@@ -114,25 +114,37 @@ export const PostageStampSticker: React.FC<{
 
 export const GreetingBubblePill: React.FC = () => {
   const { profile, settings } = useMochiStore();
-  if (!settings?.visibility.wallpaper.greeting_pill) return null;
-  if (profile && profile.show_greeting_pill === false) return null;
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const greetingText = useMemo(() => {
-    const h = new Date().getHours();
+    const h = now.getHours();
     const isEn = settings?.accessibility.language === 'en';
     const name = profile?.display_name || 'Teman';
     if (h >= 5 && h < 11) return isEn ? `good morning, ${name} ☀️` : `selamat pagi, ${name} ☀️`;
     if (h >= 11 && h < 15) return isEn ? `good afternoon, ${name} 🌤️` : `selamat siang, ${name} 🌤️`;
     if (h >= 15 && h < 19) return isEn ? `good evening, ${name} 🌇` : `selamat sore, ${name} 🌇`;
     return isEn ? `cozy night, ${name} 🌙` : `selamat malam, ${name} 🌙`;
-  }, [profile?.display_name, settings?.accessibility.language]);
+  }, [now, profile?.display_name, settings?.accessibility.language]);
+
+  if (!settings?.visibility.wallpaper.greeting_pill) return null;
+  if (profile && profile.show_greeting_pill === false) return null;
+
+  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   return (
     <div
       data-hitbox-id="wallpaper_greeting_pill"
-      className="px-3.5 py-1.5 rounded-full mochi-widget-surface text-xs font-bold flex items-center gap-1.5 shadow-sm"
+      className="px-3.5 py-1.5 rounded-full mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] text-xs font-bold flex items-center gap-2 shadow-lg"
     >
+      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 shadow-xs" />
       <span>{greetingText}</span>
+      <span className="h-3 w-px bg-[var(--border-subtle)]" />
+      <span className="tabular-nums font-extrabold text-[var(--accent-primary)]">{hhmm}</span>
     </div>
   );
 };

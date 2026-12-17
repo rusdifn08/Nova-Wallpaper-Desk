@@ -156,6 +156,23 @@ pub fn restore_desktop_icons_emergency() {
     windows::restore_desktop_icons_emergency();
 }
 
+pub fn restore_desktop_icons_force() {
+    #[cfg(target_os = "windows")]
+    windows::restore_desktop_icons_force();
+}
+
+pub fn install_console_ctrl_handler() {
+    #[cfg(target_os = "windows")]
+    windows::install_console_ctrl_handler();
+}
+
+pub fn watch_parent_and_restore_icons(parent_pid: u32) {
+    #[cfg(target_os = "windows")]
+    windows::watch_parent_and_restore_icons(parent_pid);
+    #[cfg(not(target_os = "windows"))]
+    let _ = parent_pid;
+}
+
 pub fn acquire_single_instance_or_focus() -> bool {
     #[cfg(target_os = "windows")]
     {

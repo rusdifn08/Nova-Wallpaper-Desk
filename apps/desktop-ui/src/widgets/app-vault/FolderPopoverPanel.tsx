@@ -33,17 +33,23 @@ export const FolderPopoverPanel: React.FC<{
   const [sortBy, setSortBy] = useState<'frequent' | 'az'>('frequent');
   const [scanning, setScanning] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [launchingId, setLaunchingId] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (ctxMenu) setCtxMenu(null);
         else onClose();
+      } else if (e.key === 'Enter' && selectedAppId && document.activeElement?.tagName !== 'INPUT') {
+        e.preventDefault();
+        setLaunchingId(selectedAppId);
+        setTimeout(() => void launch(selectedAppId, false), 160);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ctxMenu, onClose]);
+  }, [ctxMenu, onClose, selectedAppId]);
 
   const filteredApps = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -66,7 +72,11 @@ export const FolderPopoverPanel: React.FC<{
   return (
     <div
       data-overlay-hitbox="vault_popover"
-      onClick={() => setCtxMenu(null)}
+      data-hitbox-id="vault_popover"
+      onClick={() => {
+        setCtxMenu(null);
+        setSelectedAppId(null);
+      }}
       className="pointer-events-auto relative w-[430px] max-w-[92vw] rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl p-3.5 flex flex-col gap-2.5 animate-in fade-in zoom-in-95 duration-150"
     >
       {/* Header */}
@@ -139,37 +149,64 @@ export const FolderPopoverPanel: React.FC<{
             Tidak ada aplikasi cocok.
           </div>
         ) : (
-          filteredApps.map((app) => (
-            <div
-              key={app.id}
-              onClick={() => {
-                if (singleClickLaunch) void launch(app.id, false);
-              }}
-              onDoubleClick={() => {
-                if (!singleClickLaunch) void launch(app.id, false);
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setCtxMenu({ app, x: Math.min(220, e.nativeEvent.offsetX + 12), y: Math.min(180, e.nativeEvent.offsetY + 24) });
-              }}
-              title={`${app.name}\n${app.target_path}\n(Klik kanan untuk opsi)`}
-              className="mochi-app-tile group relative flex flex-col items-center gap-1.5 p-2 rounded-xl bg-[var(--surface-interactive)]/65 hover:bg-[var(--surface-interactive)] border border-transparent hover:border-[var(--accent-primary)]/45 cursor-pointer transition-all hover:-translate-y-0.5 text-center select-none"
-            >
-              {app.is_pinned && (
-                <Star className="w-2.5 h-2.5 text-amber-500 fill-current absolute top-1 right-1" />
-              )}
-              <AppIconBadge
-                app={app}
-                genreEmoji={folder.icon_emoji}
-                accentHex={folder.accent_hex}
-                size="lg"
-              />
-              <span className="text-[10px] font-semibold leading-tight line-clamp-2 w-full break-words">
-                {app.name}
-              </span>
-            </div>
-          ))
+          filteredApps.map((app) => {
+            const isSelected = selectedAppId === app.id;
+            const isLaunching = launchingId === app.id;
+            return (
+              <div
+                key={app.id}
+                data-selected={isSelected || isLaunching ? 'true' : 'false'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCtxMenu(null);
+                  setSelectedAppId(app.id);
+                  if (singleClickLaunch) {
+                    setLaunchingId(app.id);
+                    setTimeout(() => void launch(app.id, false), 200);
+                  }
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedAppId(app.id);
+                  setLaunchingId(app.id);
+                  setTimeout(() => void launch(app.id, false), 150);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSelectedAppId(app.id);
+                  setCtxMenu({ app, x: Math.min(220, e.nativeEvent.offsetX + 12), y: Math.min(180, e.nativeEvent.offsetY + 24) });
+                }}
+                title={`${app.name}\n${app.target_path}\n(Klik untuk pilih, klik kanan untuk opsi)`}
+                className={`mochi-app-tile group relative flex flex-col items-center gap-1.5 p-2 rounded-xl border cursor-pointer transition-all hover:-translate-y-0.5 active:scale-95 text-center select-none ${
+                  isSelected || isLaunching
+                    ? 'bg-sky-500/22 border-sky-400 ring-2 ring-sky-400/80 shadow-md'
+                    : 'bg-[var(--surface-interactive)]/65 hover:bg-[var(--surface-interactive)] border-transparent hover:border-sky-400/45'
+                }`}
+              >
+                {(isSelected || isLaunching) && (
+                  <span className="w-2.5 h-2.5 rounded-full bg-sky-400 ring-2 ring-white absolute top-1 left-1 shadow-xs" />
+                )}
+                {app.is_pinned && (
+                  <Star className="w-2.5 h-2.5 text-amber-500 fill-current absolute top-1 right-1" />
+                )}
+                <AppIconBadge
+                  app={app}
+                  genreEmoji={folder.icon_emoji}
+                  accentHex={folder.accent_hex}
+                  size="lg"
+                />
+                <span className="text-[10px] font-semibold leading-tight line-clamp-2 w-full break-words">
+                  {app.name}
+                </span>
+                {isLaunching && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-sky-500 text-white text-[9px] font-bold shadow-xs">
+                    Membuka...
+                  </span>
+                )}
+              </div>
+            );
+          })
         )}
       </div>
 
