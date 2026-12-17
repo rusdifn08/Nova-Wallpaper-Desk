@@ -288,13 +288,19 @@ export const WallpaperWindow: React.FC = () => {
       let changed = false;
       let healedSlots: GridRect[] | null = null;
       const fitApplied = localStorage.getItem('novadesk_fit_v42_applied') === 'true';
-      if (!fitApplied || detectLegacyOverlaps(widgets)) {
+      const hasAnyVisibleCard = widgets.some(
+        (w) => w.is_visible && (settings.visibility.wallpaper as unknown as Record<string, boolean | undefined>)[w.widget_type] !== false,
+      );
+      if (!fitApplied || !hasAnyVisibleCard || detectLegacyOverlaps(widgets)) {
         await autoHealLayoutV4(themeDef, widgets, workArea);
         healedSlots = buildCuratedV4Slots(themeDef, workArea).map((s) => s.rect);
         localStorage.setItem('novadesk_fit_v42_applied', 'true');
-        // Keep Settings checkboxes truthful: uncheck modules that were tucked away
         const keep = new Set(['calendar_agenda', 'daily_progress', 'todo', 'fokus_fm', 'poster_quote']);
         const wp = { ...settings.visibility.wallpaper } as Record<string, boolean>;
+        for (const k of keep) {
+          wp[k] = k === 'poster_quote' ? Boolean(themeDef.hasPoster) : true;
+        }
+        wp.pomodoro = false;
         for (const w of widgets) {
           if (!w.widget_type.startsWith('app_fence:') && !keep.has(w.widget_type)) {
             wp[w.widget_type] = false;
@@ -453,6 +459,9 @@ export const WallpaperWindow: React.FC = () => {
   );
   const vpW = Math.max(640, window.innerWidth || 1280);
   const vpH = Math.max(480, window.innerHeight || 720);
+  const wallBottomY = themeDef.has3dDeskPlane
+    ? Math.round(vpH * (1 - (themeDef.deskPlaneHeightPct ?? 28) / 100))
+    : vpH - 44;
   const fokusFmActive = widgets.some(
     (w) => w.widget_type === 'fokus_fm' && w.is_visible && isWidgetVisibleByMatrix('fokus_fm'),
   );
@@ -463,11 +472,15 @@ export const WallpaperWindow: React.FC = () => {
       if (w.widget_type === 'pomodoro' && fokusFmActive) return false;
       return true;
     })
-    .map((w) => ({
-      ...w,
-      pos_x: Math.max(8, Math.min(w.pos_x, Math.max(8, vpW - w.width - 8))),
-      pos_y: Math.max(8, Math.min(w.pos_y, Math.max(8, vpH - w.height - 54))),
-    }));
+    .map((w) => {
+      const clampedH = Math.min(w.height, Math.max(112, wallBottomY - 56));
+      return {
+        ...w,
+        height: clampedH,
+        pos_x: Math.max(8, Math.min(w.pos_x, Math.max(8, vpW - w.width - 8))),
+        pos_y: Math.max(12, Math.min(w.pos_y, Math.max(12, wallBottomY - clampedH - 8))),
+      };
+    });
   const pinnedNotes = vis.sticky_notes ? notes.filter((n) => n.is_pinned_to_wallpaper).slice(0, 8) : [];
   const dimmedForFocus = settings.wallpaper.dim_during_focus && Boolean(pomodoro?.is_running && !pomodoro.is_paused);
 
@@ -601,6 +614,7 @@ export const WallpaperWindow: React.FC = () => {
 
     if (nextVisible) {
       const targetSize = DEFAULT_WIDGET_SIZES[widgetType] ?? { w: 280, h: 204 };
+      const maxSpotH = Math.min(targetSize.h, Math.max(120, wallBottomY - 64));
       const obstacles: GridRect[] = [
         ...activeWidgets
           .filter((w) => w.widget_type !== widgetType)
@@ -608,11 +622,11 @@ export const WallpaperWindow: React.FC = () => {
         ...pinnedNotes.map((n) => ({ x: n.pos_x, y: n.pos_y, w: n.width, h: n.height })),
       ];
       const spot = findSmartFreeSlot(
-        targetSize,
+        { w: targetSize.w, h: maxSpotH },
         obstacles,
-        { width: vpW, height: vpH },
+        { width: vpW, height: Math.max(360, wallBottomY + 40) },
         14,
-        [{ x: vpW * 0.3, y: vpH * 0.45, w: vpW * 0.4, h: vpH * 0.38 }],
+        [{ x: vpW * 0.3, y: vpH * 0.4, w: vpW * 0.4, h: vpH * 0.34 }],
       );
       if (existing) {
         await commands.upsertWidgetInstance({
@@ -697,11 +711,24 @@ export const WallpaperWindow: React.FC = () => {
   const handleSelectThemeInline = async (themeId: string) => {
     const t = getThemeDef(themeId);
     await commands.playUiSfx('radio_click');
+    const keepVis = {
+      ...settings.visibility.wallpaper,
+      calendar_agenda: true,
+      daily_progress: true,
+      todo: true,
+      fokus_fm: true,
+      poster_quote: Boolean(t.hasPoster),
+      pomodoro: false,
+    };
     await updateSettings({
       ...settings,
       animals: {
         ...settings.animals,
         primary_companion: t.defaultCompanion,
+      },
+      visibility: {
+        ...settings.visibility,
+        wallpaper: keepVis,
       },
       wallpaper: {
         ...settings.wallpaper,
@@ -712,6 +739,9 @@ export const WallpaperWindow: React.FC = () => {
         weather_override: t.defaultWeather,
       },
     });
+    if (!settings.wallpaper.preserve_layout_on_switch) {
+      await autoHealLayoutV4(t, widgets, workArea);
+    }
     if (t.category === 'anime') {
       void commands.activateAnimeThemeAudio(t.id);
     }

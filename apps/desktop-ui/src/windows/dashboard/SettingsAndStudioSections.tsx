@@ -39,93 +39,14 @@ import {
 import { ThemeDesktopMiniPreview } from '../../themes/ThemeDesktopMiniPreview';
 
 // ============================================================================
-// 8. THEMES UNIVERSE, TIME/WEATHER, PROFILES & THEME SDK
+// 8A. WORKSPACE PROFILES & ATMOSPHERE QUICK CONTROLS (DEDICATED SIDEBAR TAB)
 // ============================================================================
-export const ThemesAndProfilesSection: React.FC = () => {
-  const {
-    settings,
-    profiles,
-    customThemes,
-    favoriteThemeIds,
-    themeAudioOverrides,
-    updateSettings,
-    refreshBootstrap,
-  } = useMochiStore();
+export const ProfilesAndAtmosphereSection: React.FC = () => {
+  const { settings, profiles, updateSettings } = useMochiStore();
   const [newProfileName, setNewProfileName] = useState('');
-  const [themeSearch, setThemeSearch] = useState('');
-  const [themeCategory, setThemeCategory] = useState<
-    | 'all'
-    | 'pegboard_wall'
-    | 'pegboard_3d_desk'
-    | 'kawaii_pastel'
-    | 'modular_shelf'
-    | 'craft_pixel'
-    | 'aero_scenic'
-    | 'editorial_bento'
-    | 'anime'
-    | 'living'
-    | 'cork_photo'
-    | 'stationery'
-    | 'minimal_dark'
-    | 'seasonal'
-    | 'favorites'
-  >('all');
-  const [animeSubgenre, setAnimeSubgenre] = useState<
-    'all' | 'shonen' | 'cozy_ghibli' | 'cyber_dark' | 'retro_classic'
-  >('all');
   const [msg, setMsg] = useState<string | null>(null);
 
   if (!settings) return null;
-
-  const activeThemeDef =
-    LAUNCH_THEMES.find((t) => t.id === settings.wallpaper.theme_id) ?? LAUNCH_THEMES[0];
-  const activeOverride = themeAudioOverrides.find((o) => o.theme_id === activeThemeDef.id);
-
-  const setTheme = async (themeId: string) => {
-    const def = LAUNCH_THEMES.find((t) => t.id === themeId);
-    await updateSettings({
-      ...settings,
-      animals: def
-        ? { ...settings.animals, primary_companion: def.defaultCompanion }
-        : settings.animals,
-      wallpaper: {
-        ...settings.wallpaper,
-        theme_id: themeId,
-        base_theme_id: themeId,
-        ui_palette: def ? def.uiPalette : 'auto',
-        ui_skin_pack: def?.skinPack ?? 'auto',
-        weather_override: 'theme_default',
-      },
-    });
-    if (def?.category === 'anime') {
-      void commands.activateAnimeThemeAudio(themeId);
-    }
-    await refreshBootstrap();
-  };
-
-  const pickCustomBgmForActive = async () => {
-    const selected = await openDialog({
-      multiple: false,
-      title: `Pilih OST / BGM Lokal untuk ${activeThemeDef.name}`,
-      filters: [{ name: 'Audio', extensions: ['mp3', 'ogg', 'flac', 'wav'] }],
-    });
-    if (typeof selected === 'string' && selected.length > 0) {
-      await commands.setThemeCustomAudioFile({
-        theme_id: activeThemeDef.id,
-        custom_bgm_path: selected,
-        custom_pomo_start_path: null,
-        custom_pomo_finish_path: null,
-        custom_break_start_path: null,
-        custom_task_done_path: null,
-        bgm_volume: null,
-        sfx_volume: null,
-        auto_play_bgm_on_focus: true,
-        duck_bgm_on_break: true,
-      });
-      setMsg(`OST lokal terpasang untuk ${activeThemeDef.name}!`);
-      await refreshBootstrap();
-    }
-  };
 
   const importThemeFile = async () => {
     const p = await openDialog({
@@ -292,6 +213,104 @@ export const ThemesAndProfilesSection: React.FC = () => {
           />
         </div>
       </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// 8. THEMES UNIVERSE GALLERY (CLEAN SEARCH + CATEGORY TABS + VISUAL PREVIEWS)
+// ============================================================================
+export const ThemesAndProfilesSection: React.FC = () => {
+  const {
+    settings,
+    customThemes,
+    favoriteThemeIds,
+    themeAudioOverrides,
+    updateSettings,
+    refreshBootstrap,
+  } = useMochiStore();
+  const [themeSearch, setThemeSearch] = useState('');
+  const [themeCategory, setThemeCategory] = useState<
+    | 'all'
+    | 'pegboard_wall'
+    | 'pegboard_3d_desk'
+    | 'kawaii_pastel'
+    | 'modular_shelf'
+    | 'craft_pixel'
+    | 'aero_scenic'
+    | 'editorial_bento'
+    | 'anime'
+    | 'living'
+    | 'cork_photo'
+    | 'stationery'
+    | 'minimal_dark'
+    | 'seasonal'
+    | 'favorites'
+  >('all');
+  const [animeSubgenre, setAnimeSubgenre] = useState<
+    'all' | 'shonen' | 'cozy_ghibli' | 'cyber_dark' | 'retro_classic'
+  >('all');
+  const [msg, setMsg] = useState<string | null>(null);
+
+  if (!settings) return null;
+
+  const activeThemeDef =
+    LAUNCH_THEMES.find((t) => t.id === settings.wallpaper.theme_id) ?? LAUNCH_THEMES[0];
+  const activeOverride = themeAudioOverrides.find((o) => o.theme_id === activeThemeDef.id);
+
+  const setTheme = async (themeId: string) => {
+    const def = LAUNCH_THEMES.find((t) => t.id === themeId);
+    await updateSettings({
+      ...settings,
+      animals: def
+        ? { ...settings.animals, primary_companion: def.defaultCompanion }
+        : settings.animals,
+      wallpaper: {
+        ...settings.wallpaper,
+        theme_id: themeId,
+        base_theme_id: themeId,
+        ui_palette: def ? def.uiPalette : 'auto',
+        ui_skin_pack: def?.skinPack ?? 'auto',
+        weather_override: 'theme_default',
+      },
+    });
+    if (def?.category === 'anime') {
+      void commands.activateAnimeThemeAudio(themeId);
+    }
+    await refreshBootstrap();
+  };
+
+  const pickCustomBgmForActive = async () => {
+    const selected = await openDialog({
+      multiple: false,
+      title: `Pilih OST / BGM Lokal untuk ${activeThemeDef.name}`,
+      filters: [{ name: 'Audio', extensions: ['mp3', 'ogg', 'flac', 'wav'] }],
+    });
+    if (typeof selected === 'string' && selected.length > 0) {
+      await commands.setThemeCustomAudioFile({
+        theme_id: activeThemeDef.id,
+        custom_bgm_path: selected,
+        custom_pomo_start_path: null,
+        custom_pomo_finish_path: null,
+        custom_break_start_path: null,
+        custom_task_done_path: null,
+        bgm_volume: null,
+        sfx_volume: null,
+        auto_play_bgm_on_focus: true,
+        duck_bgm_on_break: true,
+      });
+      setMsg(`OST lokal terpasang untuk ${activeThemeDef.name}!`);
+      await refreshBootstrap();
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      {msg && (
+        <div className="mochi-widget-surface px-4 py-2 text-xs text-[var(--accent-primary)] font-semibold">
+          {msg}
+        </div>
+      )}
 
       {/* Professional Categorized Theme Explorer + Search */}
       <div className="mochi-widget-surface p-4 flex flex-col gap-3">

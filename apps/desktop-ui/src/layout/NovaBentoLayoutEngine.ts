@@ -463,17 +463,19 @@ export function buildCuratedV4Slots(
 
   const sideMargin = 18;
   const topY = 50;
-  const bottomReserve = 66; // Desk Ledge + compact controls
-  const availH = Math.max(420, vpH - topY - bottomReserve);
+  const deskReserve = themeDef.has3dDeskPlane
+    ? Math.round(vpH * ((themeDef.deskPlaneHeightPct ?? 28) / 100)) + 14
+    : 66;
+  const availH = Math.max(340, vpH - topY - deskReserve);
   const sideW = Math.round(Math.max(272, Math.min(296, vpW * 0.22)));
   const rightX = vpW - sideMargin - sideW;
+  const stackGap = 12;
 
-  // Fit-content heights (exact heights for card contents, no dead vertical space)
-  const calH = Math.min(296, Math.max(264, Math.round(availH * 0.56)));
-  const progH = 148;
-  const todoH = Math.min(268, Math.max(236, Math.round(availH * 0.49)));
-  const pomoH = 210;
-  const stackGap = 14;
+  // Dual-plane safe fit-content heights (fit comfortably above 3D Desk Plane when enabled)
+  const progH = themeDef.has3dDeskPlane ? Math.min(138, Math.round(availH * 0.34)) : 148;
+  const calH = Math.min(296, Math.max(210, availH - progH - stackGap));
+  const pomoH = themeDef.has3dDeskPlane ? Math.min(194, Math.round(availH * 0.45)) : 210;
+  const todoH = Math.min(268, Math.max(190, availH - pomoH - stackGap));
 
   const slots: CuratedSlotDef[] = [
     {
@@ -502,13 +504,13 @@ export function buildCuratedV4Slots(
     },
   ];
 
-  // Compact Center-Top Poster Quote fit-content card on >=1200px logical screens
-  if (themeDef.hasPoster && vpW >= 1200) {
+  // Compact Center-Top Poster Quote fit-content card on >=1120px logical screens
+  if (themeDef.hasPoster && vpW >= 1120) {
     slots.push({
       slotCode: 'SLOT_F',
       widgetType: 'poster_quote',
       label: 'Poster Kutipan',
-      rect: { x: sideMargin + sideW + 20, y: topY, w: 248, h: 104 },
+      rect: { x: sideMargin + sideW + 20, y: topY, w: 256, h: 112 },
     });
   }
 

@@ -38,6 +38,7 @@ import {
 import {
   CompanionsAndShopSection,
   CompleteSettingsSection,
+  ProfilesAndAtmosphereSection,
   ThemesAndProfilesSection,
 } from './SettingsAndStudioSections';
 
@@ -51,6 +52,7 @@ type NavTab =
   | 'wellness'
   | 'audio'
   | 'themes'
+  | 'profiles_atmosphere'
   | 'companions'
   | 'analytics'
   | 'settings';
@@ -120,7 +122,8 @@ export const DashboardWindow: React.FC = () => {
   const navItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: 'Overview', icon: <Home className="w-4 h-4" /> },
     { id: 'apps', label: 'App Folders & Launcher', icon: <AppWindow className="w-4 h-4" /> },
-    { id: 'themes', label: `${LAUNCH_THEMES.length} Tema & Profil`, icon: <Palette className="w-4 h-4" /> },
+    { id: 'themes', label: `Koleksi Tema (${LAUNCH_THEMES.length})`, icon: <Palette className="w-4 h-4" /> },
+    { id: 'profiles_atmosphere', label: 'Profil & Atmosfer', icon: <Layers className="w-4 h-4" /> },
     { id: 'companions', label: 'Pets, Animals & Shop', icon: <Heart className="w-4 h-4" /> },
     { id: 'settings', label: 'Display & Settings', icon: <Settings className="w-4 h-4" /> },
     { id: 'tasks', label: 'Tasks & Kanban', icon: <CheckSquare className="w-4 h-4" /> },
@@ -370,6 +373,7 @@ export const DashboardWindow: React.FC = () => {
           {tab === 'wellness' && <WellnessJournalSection />}
           {tab === 'audio' && <AudioStudioSection />}
           {tab === 'themes' && <ThemesAndProfilesSection />}
+          {tab === 'profiles_atmosphere' && <ProfilesAndAtmosphereSection />}
           {tab === 'companions' && <CompanionsAndShopSection />}
           {tab === 'analytics' && <AnalyticsSection />}
           {tab === 'settings' && <CompleteSettingsSection />}

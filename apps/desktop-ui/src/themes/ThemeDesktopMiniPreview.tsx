@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ThemeDef } from './themeCatalog';
+import { AnimeHeroScenesSvg, WEBP_ANIME_THEME_IDS } from './anime/AnimeHeroScenesSvg';
 
 function hex(n: number): string {
   return `#${n.toString(16).padStart(6, '0')}`;
@@ -112,6 +113,64 @@ export const ThemeDesktopMiniPreview: React.FC<{ theme: ThemeDef; compact?: bool
   const ink = dark ? 'rgba(248,250,252,0.78)' : 'rgba(36,30,27,0.58)';
   const cp = pickCenterpiece(theme);
 
+  // Authentic Anime Theme Cards: render the EXACT character artwork / cel-shaded vector scene
+  // matching the full desktop room, with miniature translucent widget overlay cards.
+  if (theme.category === 'anime') {
+    const hasWebp = WEBP_ANIME_THEME_IDS.has(theme.id);
+    return (
+      <div
+        className="relative w-full h-full overflow-hidden select-none"
+        role="img"
+        aria-label={`Pratinjau desktop ${theme.name}`}
+      >
+        {hasWebp ? (
+          <img
+            src={`/anime-scenes/${theme.id}.webp`}
+            alt={theme.name}
+            draggable={false}
+            loading="lazy"
+            className="w-full h-full object-cover object-center block"
+          />
+        ) : (
+          <AnimeHeroScenesSvg theme={theme} compact />
+        )}
+
+        <svg
+          viewBox="0 0 160 90"
+          preserveAspectRatio="none"
+          className="absolute inset-0 w-full h-full pointer-events-none"
+        >
+          {/* Mini translucent widget cards on left & right mirroring the real desktop layout */}
+          <rect x="4" y="6" width="34" height="30" rx="3" fill={card} />
+          <rect x="7" y="9" width="12" height="2.2" rx="1" fill={accent} />
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => (
+            <circle
+              key={i}
+              cx={8 + (i % 4) * 6.5}
+              cy={16 + Math.floor(i / 4) * 5.2}
+              r="1"
+              fill={i === 5 ? accent : ink}
+            />
+          ))}
+          <rect x="4" y="39" width="34" height="19" rx="3" fill={card} />
+          <rect x="7" y="50" width="28" height="4.5" rx="1.5" fill={accent} />
+
+          <rect x="122" y="6" width="34" height="30" rx="3" fill={card} />
+          <rect x="125" y="9" width="14" height="2.2" rx="1" fill={accent} />
+          {[0, 1, 2].map((i) => (
+            <rect key={i} x="126" y={15 + i * 6} width={22 - i * 3} height="2" rx="1" fill={ink} />
+          ))}
+          <rect x="122" y="39" width="34" height="19" rx="3" fill={card} />
+          <circle cx="148" cy="48.5" r="2.6" fill={accent} />
+
+          {/* Coordinated bottom desk bar */}
+          <rect x="0" y="81" width="160" height="9" fill={desk} />
+          <rect x="0" y="81" width="160" height="1.2" fill={accent} opacity="0.8" />
+        </svg>
+      </div>
+    );
+  }
+
   return (
     <svg
       viewBox="0 0 160 90"
@@ -127,8 +186,12 @@ export const ThemeDesktopMiniPreview: React.FC<{ theme: ThemeDef; compact?: bool
         </linearGradient>
       </defs>
       <rect width="160" height="90" fill={`url(#bg-${theme.id})`} />
-      <path d="M0 62 Q40 46 80 58 T160 54 L160 90 L0 90Z" fill={far} opacity="0.88" />
-      <path d="M0 68 Q50 56 100 66 T160 62 L160 90 L0 90Z" fill={mid} />
+      {cp !== 'v7_pegboard' && cp !== 'v7_pegdesk_3d' && cp !== 'v7_bento' && (
+        <>
+          <path d="M0 62 Q40 46 80 58 T160 54 L160 90 L0 90Z" fill={far} opacity="0.88" />
+          <path d="M0 68 Q50 56 100 66 T160 62 L160 90 L0 90Z" fill={mid} />
+        </>
+      )}
 
       {dark && (
         <g fill="#fff" opacity="0.65">

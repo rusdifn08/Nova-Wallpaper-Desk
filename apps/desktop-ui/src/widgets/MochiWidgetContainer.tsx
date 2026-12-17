@@ -372,11 +372,12 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
           : ''
       }`}
       style={{
+        position: 'absolute',
         left: `${r.x}px`,
         top: `${r.y}px`,
         width: `${r.w}px`,
         height: `${r.h}px`,
-        zIndex: activeOp ? Math.max(widget.z_index, 48) : widget.z_index,
+        zIndex: activeOp ? Math.max(widget.z_index, 48) : Math.max(20, widget.z_index),
         opacity: effectiveOpacity,
         transform:
           activeOp === 'drag'

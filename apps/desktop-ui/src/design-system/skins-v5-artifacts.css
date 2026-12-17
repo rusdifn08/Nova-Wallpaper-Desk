@@ -2,9 +2,8 @@
    NovaWalldesk v5.0 — Bespoke Physical Artifact Card System & Zero-Chrome Idle
    ========================================================================== */
 
-/* Zero-Chrome Artifact Container Base */
+/* Zero-Chrome Artifact Container Base (inherits Tailwind .absolute positioning cleanly) */
 .nova-artifact {
-  position: relative;
   transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
 }
 
