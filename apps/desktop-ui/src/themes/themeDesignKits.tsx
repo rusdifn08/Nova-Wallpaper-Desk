@@ -198,6 +198,12 @@ const THEME_ID_TO_KIT: Record<string, ThemeDesignKitId> = {
   kafe_lampu_gantung: 'cafe_storybook',
   perpustakaan_vintage: 'cork_scrapbook',
   studio_gitar_gelap: 'minimal_obsidian_crt',
+  // v7.0 Kawaii & Pastel — 5 bespoke design kits for structural diversity
+  kawaii_bunnerflies_lavender: 'coquette_pastel',
+  kawaii_sunny_sofa_room: 'botanical_zen',
+  kawaii_cat_plant_gamer: 'retro_bauhaus',
+  kawaii_sakura_dragon: 'cafe_storybook',
+  kawaii_blue_cats_plants: 'cork_scrapbook',
 };
 
 export function resolveThemeDesignKit(theme: ThemeDef): ThemeDesignKit {

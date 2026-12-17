@@ -230,3 +230,110 @@
 [data-calm-mode="true"] .nova-3d-lantern-sway {
   animation: none !important;
 }
+
+/* 9. BESPOKE KAWAII & PASTEL CARD ARCHITECTURES (GEOMETRY + SURFACE TEXTURE + HARDWARE) */
+/* 9A. Bunnerflies Pastel Grid — Pearl Lace Silk Card w/ 18px Pastel Graph Texture */
+html[data-surface-mode="light"][data-theme-id="kawaii_bunnerflies_lavender"] .mochi-widget-surface {
+  --surface-widget: #FFFBFD;
+  --surface-widget-elevated: #FFFFFF;
+  --surface-interactive: rgba(244, 224, 250, 0.85);
+  --border-subtle: rgba(236, 72, 153, 0.32);
+  --text-primary: #2D162C;
+  --text-secondary: #683A64;
+  --text-muted: #84587F;
+  background-color: #FFFBFD;
+  background-image:
+    linear-gradient(to right, rgba(236, 72, 153, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(192, 132, 252, 0.075) 1px, transparent 1px);
+  background-size: 18px 18px;
+  border-radius: 24px !important;
+  border: 1.5px solid rgba(236, 72, 153, 0.44);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.96),
+    0 14px 28px -10px rgba(192, 132, 252, 0.28);
+}
+
+/* 9B. Ruang Sofa Jendela Cerah — Sunlit Olive-Cream Woven Linen Card */
+html[data-surface-mode="light"][data-theme-id="kawaii_sunny_sofa_room"] .mochi-widget-surface {
+  --surface-widget: #FFFCF5;
+  --surface-widget-elevated: #FFFFFF;
+  --surface-interactive: rgba(236, 243, 218, 0.85);
+  --border-subtle: rgba(101, 163, 13, 0.30);
+  --text-primary: #1F2614;
+  --text-secondary: #4B5B32;
+  --text-muted: #68784E;
+  background-color: #FFFCF5;
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(101, 163, 13, 0.03) 0px,
+    rgba(101, 163, 13, 0.03) 2px,
+    transparent 2px,
+    transparent 10px
+  );
+  border-radius: 16px !important;
+  border: 1.5px solid rgba(101, 163, 13, 0.36);
+  box-shadow:
+    inset 0 2px 0 rgba(254, 243, 199, 0.95),
+    0 14px 26px -10px rgba(77, 124, 15, 0.20);
+}
+
+/* 9C. Cat Plant Cozy Gamer — Tactile Console Bezel Card w/ Berry 3D Bottom Lip & Blush Dots */
+html[data-surface-mode="light"][data-theme-id="kawaii_cat_plant_gamer"] .mochi-widget-surface {
+  --surface-widget: #FFF8FA;
+  --surface-widget-elevated: #FFFFFF;
+  --surface-interactive: rgba(255, 224, 232, 0.88);
+  --border-subtle: rgba(244, 63, 94, 0.35);
+  --text-primary: #271219;
+  --text-secondary: #683344;
+  --text-muted: #844D5E;
+  background-color: #FFF8FA;
+  background-image: radial-gradient(rgba(244, 63, 94, 0.09) 1.4px, transparent 1.4px);
+  background-size: 12px 12px;
+  border-radius: 14px !important;
+  border: 2px solid rgba(244, 63, 94, 0.48);
+  border-bottom: 4px solid rgba(225, 29, 72, 0.60);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 14px 26px -8px rgba(244, 63, 94, 0.22);
+}
+
+/* 9D. Sakura Dragon Musim Semi — Frosted Blossom Cloud Glass Card w/ Gold Double Rim */
+html[data-surface-mode="light"][data-theme-id="kawaii_sakura_dragon"] .mochi-widget-surface {
+  --surface-widget: rgba(255, 252, 255, 0.94);
+  --surface-widget-elevated: #FFFFFF;
+  --surface-interactive: rgba(252, 231, 243, 0.86);
+  --border-subtle: rgba(244, 114, 182, 0.36);
+  --text-primary: #2B1523;
+  --text-secondary: #6A3A58;
+  --text-muted: #875674;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(253, 242, 248, 0.94) 100%);
+  border-radius: 22px !important;
+  border: 1.5px solid rgba(244, 114, 182, 0.48);
+  box-shadow:
+    inset 0 0 0 1px rgba(251, 191, 36, 0.42),
+    0 16px 30px -10px rgba(244, 114, 182, 0.26);
+}
+
+/* 9E. Jendela Biru Kucing & Tanaman — Crisp Porcelain Notebook Card w/ Cobalt Top Accent & Ruled Lines */
+html[data-surface-mode="light"][data-theme-id="kawaii_blue_cats_plants"] .mochi-widget-surface {
+  --surface-widget: #FFFFFF;
+  --surface-widget-elevated: #FFFFFF;
+  --surface-interactive: rgba(219, 234, 254, 0.85);
+  --border-subtle: rgba(37, 99, 235, 0.28);
+  --text-primary: #0F2342;
+  --text-secondary: #344D73;
+  --text-muted: #546D92;
+  background-color: #FFFFFF;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 23px,
+    rgba(37, 99, 235, 0.085) 24px
+  );
+  border-radius: 12px !important;
+  border: 1.5px solid rgba(37, 99, 235, 0.34);
+  border-top: 3.5px solid #2563EB;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 14px 26px -10px rgba(37, 99, 235, 0.22);
+}

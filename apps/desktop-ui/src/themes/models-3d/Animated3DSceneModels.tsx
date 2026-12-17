@@ -18,6 +18,12 @@ type ModelArchetype =
   | 'aero_sphere';
 
 function resolveArchetype(theme: ThemeDef): ModelArchetype {
+  if (theme.id === 'kawaii_cat_plant_gamer') return 'holo_cube';
+  if (theme.id === 'kawaii_sakura_dragon') return 'collectible_orb';
+  if (theme.id === 'kawaii_blue_cats_plants') return 'aero_sphere';
+  if (theme.id === 'kawaii_bunnerflies_lavender' || theme.id === 'kawaii_sunny_sofa_room') {
+    return 'astrolabe_crystal';
+  }
   if (theme.animeUiFamily === 'cyber-holo-system') return 'holo_cube';
   if (theme.animeUiFamily === 'ukiyo-e-scroll') return 'chochin_lantern';
   if (theme.animeUiFamily === 'shonen-manga-pop') return 'collectible_orb';
@@ -33,6 +39,21 @@ function resolveArchetype(theme: ThemeDef): ModelArchetype {
 }
 
 function getModelTooltip(theme: ThemeDef, kind: ModelArchetype): { title: string; reaction: string } {
+  if (theme.id === 'kawaii_bunnerflies_lavender') {
+    return { title: 'Prisma Kristal Kupu-kupu 3D', reaction: 'Kristal lavender berkilau lembut bersama sayap Bunnerflies ✨' };
+  }
+  if (theme.id === 'kawaii_sunny_sofa_room') {
+    return { title: 'Prisma Emas Ruang Tamu 3D', reaction: 'Pantulan hangat sinar pagi menari di ruang tamu pastel ☀️' };
+  }
+  if (theme.id === 'kawaii_cat_plant_gamer') {
+    return { title: 'Kubus Hati Piksel 3D', reaction: 'Power-Up! Kubus gamer pastel berputar mengisi energi fokus 🎮' };
+  }
+  if (theme.id === 'kawaii_sakura_dragon') {
+    return { title: 'Bola Mutiara Sakura 3D', reaction: 'Bola mutiara naga musim semi menebarkan kelopak sakura 🌸' };
+  }
+  if (theme.id === 'kawaii_blue_cats_plants') {
+    return { title: 'Bola Kaca Porselen 3D', reaction: 'Bola kaca biru sejuk menjaga kejernihan suasana belajar 🫧' };
+  }
   if (theme.id === 'anime_kame_island') {
     return { title: 'Bola Bintang 4 3D', reaction: 'Kilau Bola Naga bintang 4 berputar memberi semangat!' };
   }
@@ -93,7 +114,7 @@ export const Animated3DSceneModels: React.FC<Animated3DSceneModelsProps> = ({
   // Keep center showcase clear: on 3D desk themes place gently higher in upper-center wall zone
   const anchorClass = theme.has3dDeskPlane
     ? 'top-[13%] left-1/2 -translate-x-1/2'
-    : theme.category === 'anime'
+    : theme.category === 'anime' || theme.category === 'kawaii_pastel'
     ? 'bottom-[114px] left-1/2 -translate-x-1/2'
     : 'bottom-[68px] left-1/2 -translate-x-1/2';
 
@@ -138,20 +159,35 @@ export const Animated3DSceneModels: React.FC<Animated3DSceneModelsProps> = ({
                   transform: bursting ? 'rotateX(22deg) rotateY(225deg)' : undefined,
                 }}
               >
-                {[
-                  { tf: 'translateZ(20px)', label: '◈' },
-                  { tf: 'rotateY(180deg) translateZ(20px)', label: 'SYS' },
-                  { tf: 'rotateY(90deg) translateZ(20px)', label: '⚡' },
-                  { tf: 'rotateY(-90deg) translateZ(20px)', label: '◆' },
-                  { tf: 'rotateX(90deg) translateZ(20px)', label: '✦' },
-                  { tf: 'rotateX(-90deg) translateZ(20px)', label: '' },
-                ].map((f, idx) => (
+                {(theme.id === 'kawaii_cat_plant_gamer'
+                  ? [
+                      { tf: 'translateZ(20px)', label: '♥' },
+                      { tf: 'rotateY(180deg) translateZ(20px)', label: '★' },
+                      { tf: 'rotateY(90deg) translateZ(20px)', label: '🐾' },
+                      { tf: 'rotateY(-90deg) translateZ(20px)', label: '🌱' },
+                      { tf: 'rotateX(90deg) translateZ(20px)', label: '✦' },
+                      { tf: 'rotateX(-90deg) translateZ(20px)', label: '' },
+                    ]
+                  : [
+                      { tf: 'translateZ(20px)', label: '◈' },
+                      { tf: 'rotateY(180deg) translateZ(20px)', label: 'SYS' },
+                      { tf: 'rotateY(90deg) translateZ(20px)', label: '⚡' },
+                      { tf: 'rotateY(-90deg) translateZ(20px)', label: '◆' },
+                      { tf: 'rotateX(90deg) translateZ(20px)', label: '✦' },
+                      { tf: 'rotateX(-90deg) translateZ(20px)', label: '' },
+                    ]
+                ).map((f, idx) => (
                   <div
                     key={idx}
-                    className="absolute inset-0 rounded-lg border flex items-center justify-center text-[10px] font-mono font-black text-white backdrop-blur-xs"
+                    className={`absolute inset-0 rounded-lg border flex items-center justify-center text-[10px] font-mono font-black backdrop-blur-xs ${
+                      theme.id === 'kawaii_cat_plant_gamer' ? 'text-rose-700' : 'text-white'
+                    }`}
                     style={{
                       transform: f.tf,
-                      background: `color-mix(in srgb, ${accent} 24%, rgba(12, 16, 30, 0.72))`,
+                      background:
+                        theme.id === 'kawaii_cat_plant_gamer'
+                          ? 'linear-gradient(145deg, rgba(255, 241, 242, 0.92), rgba(253, 224, 234, 0.88))'
+                          : `color-mix(in srgb, ${accent} 24%, rgba(12, 16, 30, 0.72))`,
                       borderColor: `${accent}CC`,
                       boxShadow: `inset 0 0 10px ${accent}55`,
                     }}

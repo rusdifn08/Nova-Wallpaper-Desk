@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { commands } from '../../bindings';
 import { PegboardWallSurface } from '../../engine/pegboard/PegboardWallSurface';
 import type { ThemeDef } from '../themeCatalog';
+import { KawaiiRoomIllustration } from './KawaiiRoomIllustrations';
 
 const V7_CATEGORIES = new Set([
   'pegboard_wall',
@@ -31,6 +32,7 @@ export const V7RoomScenes: React.FC<{
   const [impastoVariant, setImpastoVariant] = useState<'snowy' | 'valley'>('snowy');
   const [propPop, setPropPop] = useState(false);
   const [kallaxLampOn, setKallaxLampOn] = useState(true);
+  const [vinylSpinning, setVinylSpinning] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
   if (theme.category === 'pegboard_wall' || theme.category === 'pegboard_3d_desk') {
@@ -73,12 +75,25 @@ export const V7RoomScenes: React.FC<{
         />
       )}
 
-      {/* Center Illustrated World SVG */}
-      <svg
-        viewBox="0 0 800 460"
-        preserveAspectRatio="xMidYMid meet"
-        className="hidden md:block absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[min(680px,60vw)] h-[min(410px,56vh)] opacity-92"
-      >
+      {/* Kawaii & Pastel Rooms — 5 bespoke full-bleed architectural room illustrations */}
+      {theme.category === 'kawaii_pastel' ? (
+        <div
+          className="absolute inset-0 w-full h-full"
+          style={{ transform: 'scale(1.012)' }}
+        >
+          <KawaiiRoomIllustration
+            theme={theme}
+            vinylSpinning={vinylSpinning}
+            anim={anim}
+          />
+        </div>
+      ) : (
+        /* Center Illustrated World SVG for Shelf, Felt, Pixel Pond & Frutiger Aero */
+        <svg
+          viewBox="0 0 800 460"
+          preserveAspectRatio="xMidYMid meet"
+          className="hidden md:block absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[min(680px,60vw)] h-[min(410px,56vh)] opacity-92"
+        >
         {theme.id === 'aero_aqua_globe_3d' && (
           <g>
             {/* Sunny Hills + Glossy Frutiger Aero Glass Aquarium Orb */}
@@ -146,26 +161,12 @@ export const V7RoomScenes: React.FC<{
           </g>
         )}
 
-        {theme.category === 'kawaii_pastel' && (
-          <g>
-            {/* Pastel Picture Frame + Bunny / Stars / Clouds */}
-            <rect x="210" y="88" width="380" height="240" rx="28" fill="rgba(255,255,255,0.42)" stroke={theme.accentHex} strokeWidth="4" />
-            <circle cx="400" cy="212" r="56" fill="#FFFFFF" opacity="0.9" />
-            <ellipse cx="378" cy="144" rx="14" ry="38" fill="#FFF1F2" stroke="#F472B6" strokeWidth="2.5" />
-            <ellipse cx="422" cy="144" rx="14" ry="38" fill="#FFF1F2" stroke="#F472B6" strokeWidth="2.5" />
-            <circle cx="386" cy="206" r="4" fill="#334155" />
-            <circle cx="414" cy="206" r="4" fill="#334155" />
-            <ellipse cx="400" cy="214" rx="4" ry="3" fill="#FB7185" />
-          </g>
-        )}
-
         {![
           'aero_aqua_globe_3d',
           'craft_handmade_felt_world',
           'craft_ducky_frog_pixel_pond',
           'shelf_kallax_botanical',
-        ].includes(theme.id) &&
-          theme.category !== 'kawaii_pastel' && (
+        ].includes(theme.id) && (
             <g>
               {/* Crisp Framed Window / Gallery Canvas for remaining shelf/scenic/bento rooms */}
               <rect
@@ -189,7 +190,8 @@ export const V7RoomScenes: React.FC<{
               <path d="M210 318 Q340 245 450 286 T595 274 V324 H210Z" fill={hex(p.midLayer)} opacity="0.8" />
             </g>
           )}
-      </svg>
+        </svg>
+      )}
 
       {/* Interactive Theme Center Prop Pill (Zero Overlap along Bottom Center) */}
       <div className="pointer-events-auto fixed left-1/2 bottom-[62px] -translate-x-1/2 z-[14] flex flex-col items-center gap-2">
@@ -281,15 +283,92 @@ export const V7RoomScenes: React.FC<{
             <button
               type="button"
               onClick={() => fireReaction('sparkle_chime_soft', 'Kepakan sayap kupu-kupu menebarkan kilau bintang ✨')}
-              className={`px-3 py-1.5 rounded-2xl border shadow-md backdrop-blur-md text-[11px] font-bold cursor-pointer transition-transform ${
+              className={`px-3.5 py-1.5 rounded-2xl border shadow-lg backdrop-blur-md text-[11px] font-bold cursor-pointer transition-transform ${
                 propPop ? 'scale-110' : 'hover:scale-105'
               }`}
               style={{
-                background: 'var(--surface-widget, rgba(255,245,250,0.9))',
-                borderColor: '#F472B6',
+                background: 'var(--surface-widget-elevated, #FFFFFF)',
+                borderColor: '#EC4899',
+                color: 'var(--text-primary, #2D1822)',
               }}
             >
-              🦋 Klik Kelinci Bunnerflies
+              🦋 Sentuh Sayap Bunnerflies
+            </button>
+          )}
+
+          {theme.id === 'kawaii_sunny_sofa_room' && (
+            <button
+              type="button"
+              onClick={() => {
+                setVinylSpinning((v) => !v);
+                fireReaction(
+                  'radio_click',
+                  !vinylSpinning
+                    ? 'Piringan hitam kembali berputar hangat di ruang tamu 🎶'
+                    : 'Piringan hitam dijeda — nikmati suara kicau taman 🌿',
+                );
+              }}
+              className={`px-3.5 py-1.5 rounded-2xl border shadow-lg backdrop-blur-md text-[11px] font-bold cursor-pointer transition-transform ${
+                propPop ? 'scale-110' : 'hover:scale-105'
+              }`}
+              style={{
+                background: 'var(--surface-widget-elevated, #FFFFFF)',
+                borderColor: '#65A30D',
+                color: 'var(--text-primary, #1C1714)',
+              }}
+            >
+              📀 {vinylSpinning ? 'Jeda Vinyl Ruang Tamu' : 'Putar Vinyl Ruang Tamu'}
+            </button>
+          )}
+
+          {theme.id === 'kawaii_cat_plant_gamer' && (
+            <button
+              type="button"
+              onClick={() => fireReaction('mechanical_key', 'Meow! Gamepad pastel menyala — siap tuntaskan quest hari ini! 🎮')}
+              className={`px-3.5 py-1.5 rounded-2xl border shadow-lg backdrop-blur-md text-[11px] font-bold cursor-pointer transition-transform ${
+                propPop ? 'scale-110' : 'hover:scale-105'
+              }`}
+              style={{
+                background: 'var(--surface-widget-elevated, #FFFFFF)',
+                borderColor: '#F43F5E',
+                color: 'var(--text-primary, #1C1714)',
+              }}
+            >
+              🎮 Klik Gamepad &amp; Kucing
+            </button>
+          )}
+
+          {theme.id === 'kawaii_sakura_dragon' && (
+            <button
+              type="button"
+              onClick={() => fireReaction('sparkle_chime_soft', 'Hembusan angin naga Sakura membawa kelopak keberuntungan 🌸')}
+              className={`px-3.5 py-1.5 rounded-2xl border shadow-lg backdrop-blur-md text-[11px] font-bold cursor-pointer transition-transform ${
+                propPop ? 'scale-110' : 'hover:scale-105'
+              }`}
+              style={{
+                background: 'var(--surface-widget-elevated, #FFFFFF)',
+                borderColor: '#F472B6',
+                color: 'var(--text-primary, #1C1714)',
+              }}
+            >
+              🐉 Tiup Angin Kelopak Sakura
+            </button>
+          )}
+
+          {theme.id === 'kawaii_blue_cats_plants' && (
+            <button
+              type="button"
+              onClick={() => fireReaction('water_bloop_8bit', 'Segar! Tanaman gantung tersiram & kucing jendela mendengkur 🪴')}
+              className={`px-3.5 py-1.5 rounded-2xl border shadow-lg backdrop-blur-md text-[11px] font-bold cursor-pointer transition-transform ${
+                propPop ? 'scale-110' : 'hover:scale-105'
+              }`}
+              style={{
+                background: 'var(--surface-widget-elevated, #FFFFFF)',
+                borderColor: '#2563EB',
+                color: 'var(--text-primary, #0F2342)',
+              }}
+            >
+              🪴 Siram Tanaman &amp; Sapa Kucing
             </button>
           )}
 
