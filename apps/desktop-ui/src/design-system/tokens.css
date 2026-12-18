@@ -155,6 +155,11 @@ body.window-dashboard #root {
   background: var(--surface-canvas);
 }
 
+body.window-wallpaper,
+body.window-wallpaper #root {
+  background: var(--surface-canvas, #151921);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

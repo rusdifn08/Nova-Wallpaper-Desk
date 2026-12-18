@@ -224,69 +224,83 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
   lastCompletedTaskStamp: 0,
 
   refreshBootstrap: async () => {
-    const res = await commands.getBootstrapState();
-    if (res.status === 'ok') {
-      const d: BootstrapPayload = res.data;
-      set({
-        ready: true,
-        loading: false,
-        error: null,
-        profile: d.profile,
-        inventory: d.inventory,
-        shopCatalog: d.shop_catalog,
-        achievements: d.achievements,
-        settings: d.settings,
-        projects: d.projects,
-        tasks: d.tasks,
-        habits: d.habits,
-        notes: d.notes,
-        checkin: d.checkin,
-        wellness: d.wellness,
-        countdowns: d.countdowns,
-        profiles: d.profiles,
-        widgets: d.widgets,
-        soundPresets: d.sound_presets,
-        distractionRules: d.distraction_rules,
-        pomodoro: d.pomodoro,
-        performanceMode: d.performance_mode,
-        audio: d.audio,
-        monitors: d.monitors,
-        customThemes: d.custom_themes,
-        roamingPet: d.roaming_pet,
-        todayJournal: d.today_journal,
-        monthlyNote: d.monthly_note,
-        calendarSources: d.calendar_sources,
-        calendarEvents: d.calendar_events,
-        posterQuotes: d.poster_quotes,
-        dailyProgress: d.daily_progress,
-        workArea: d.work_area,
-        userPhotos: d.user_photos ?? [],
-        photoSlots: d.photo_slots ?? [],
-        decorativeStickers: d.decorative_stickers ?? [],
-        calendarSubcalendars: d.calendar_subcalendars ?? [],
-        favoriteThemeIds: d.favorite_theme_ids ?? [],
-        dismissedSeasons: d.dismissed_seasons ?? [],
-        autoBackupStatus: d.auto_backup_status ?? null,
-        appFolders: d.app_folders ?? [],
-        appShortcuts: d.app_shortcuts ?? [],
-        pomodoroPresets: d.pomodoro_presets ?? [],
-        wellnessRituals: d.wellness_rituals ?? [],
-        cardVisualPrefs: d.card_visual_prefs ?? [],
-        todayIntention: d.today_intention ?? null,
-        themeAudioOverrides: d.theme_audio_overrides ?? [],
-        powerEcoSettings: d.power_eco_settings ?? null,
-        desk3dProps: d.desk_3d_props ?? [],
-        dragPhysicsPrefs: d.drag_physics_prefs ?? null,
-      });
-    } else {
-      set({ loading: false, error: res.error.message });
+    try {
+      const res = await commands.getBootstrapState();
+      if (res.status === 'ok') {
+        const d: BootstrapPayload = res.data;
+        set({
+          ready: true,
+          loading: false,
+          error: null,
+          profile: d.profile,
+          inventory: d.inventory,
+          shopCatalog: d.shop_catalog,
+          achievements: d.achievements,
+          settings: d.settings,
+          projects: d.projects,
+          tasks: d.tasks,
+          habits: d.habits,
+          notes: d.notes,
+          checkin: d.checkin,
+          wellness: d.wellness,
+          countdowns: d.countdowns,
+          profiles: d.profiles,
+          widgets: d.widgets,
+          soundPresets: d.sound_presets,
+          distractionRules: d.distraction_rules,
+          pomodoro: d.pomodoro,
+          performanceMode: d.performance_mode,
+          audio: d.audio,
+          monitors: d.monitors,
+          customThemes: d.custom_themes,
+          roamingPet: d.roaming_pet,
+          todayJournal: d.today_journal,
+          monthlyNote: d.monthly_note,
+          calendarSources: d.calendar_sources,
+          calendarEvents: d.calendar_events,
+          posterQuotes: d.poster_quotes,
+          dailyProgress: d.daily_progress,
+          workArea: d.work_area,
+          userPhotos: d.user_photos ?? [],
+          photoSlots: d.photo_slots ?? [],
+          decorativeStickers: d.decorative_stickers ?? [],
+          calendarSubcalendars: d.calendar_subcalendars ?? [],
+          favoriteThemeIds: d.favorite_theme_ids ?? [],
+          dismissedSeasons: d.dismissed_seasons ?? [],
+          autoBackupStatus: d.auto_backup_status ?? null,
+          appFolders: d.app_folders ?? [],
+          appShortcuts: d.app_shortcuts ?? [],
+          pomodoroPresets: d.pomodoro_presets ?? [],
+          wellnessRituals: d.wellness_rituals ?? [],
+          cardVisualPrefs: d.card_visual_prefs ?? [],
+          todayIntention: d.today_intention ?? null,
+          themeAudioOverrides: d.theme_audio_overrides ?? [],
+          powerEcoSettings: d.power_eco_settings ?? null,
+          desk3dProps: d.desk_3d_props ?? [],
+          dragPhysicsPrefs: d.drag_physics_prefs ?? null,
+        });
+      } else {
+        set({ loading: false, error: res.error.message });
+      }
+    } catch (err) {
+      set({ loading: false, error: String(err) });
     }
   },
 
   init: async () => {
     if (get().loading) return;
     set({ loading: true });
-    await get().refreshBootstrap();
+    try {
+      await get().refreshBootstrap();
+      for (let attempt = 0; attempt < 6 && !get().ready; attempt++) {
+        await new Promise((r) => setTimeout(r, 500));
+        await get().refreshBootstrap();
+      }
+    } finally {
+      if (!get().ready) {
+        set({ loading: false });
+      }
+    }
 
     if (!listenersBound) {
       listenersBound = true;

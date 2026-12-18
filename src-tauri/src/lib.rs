@@ -223,11 +223,26 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     {
-        if let Err(err) = specta_builder.export(
+        let tmp_path = std::env::temp_dir().join("novawalldesk_bindings_export.ts");
+        match specta_builder.export(
             Typescript::default().bigint(BigIntExportBehavior::Number),
-            "../apps/desktop-ui/src/bindings.ts",
+            &tmp_path,
         ) {
-            warn!("Failed to export TypeScript bindings on startup: {err}");
+            Ok(()) => {
+                if let Ok(generated) = std::fs::read_to_string(&tmp_path) {
+                    let target_path = std::path::Path::new("../apps/desktop-ui/src/bindings.ts");
+                    let existing = std::fs::read_to_string(target_path).unwrap_or_default();
+                    if existing.replace("\r\n", "\n") != generated.replace("\r\n", "\n") {
+                        if let Err(err) = std::fs::write(target_path, generated) {
+                            warn!("Failed to update TypeScript bindings on startup: {err}");
+                        }
+                    }
+                }
+                let _ = std::fs::remove_file(&tmp_path);
+            }
+            Err(err) => {
+                warn!("Failed to export TypeScript bindings on startup: {err}");
+            }
         }
     }
 

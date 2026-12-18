@@ -22,13 +22,14 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow,
-    GetParent, GetWindow, GetWindowLongW, IsIconic, IsWindowVisible, SendMessageW,
+    GetParent, GetWindow, GetWindowLongW, GetWindowRect, IsIconic, IsWindowVisible, SendMessageW,
     SetForegroundWindow, SetParent, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, ShowWindow,
-    WindowFromPoint, GWL_EXSTYLE, GWL_STYLE, GWLP_HWNDPARENT, GW_OWNER, HWND_BOTTOM,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, SW_SHOW,
-    SW_SHOWNOACTIVATE, WM_COMMAND, WS_BORDER, WS_CAPTION, WS_CHILD, WS_CLIPSIBLINGS,
-    WS_DLGFRAME, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX,
-    WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE,
+    WindowFromPoint, GWL_EXSTYLE, GWL_STYLE, GWLP_HWNDPARENT, GW_HWNDNEXT, GW_HWNDPREV, GW_OWNER,
+    HWND_BOTTOM, HWND_TOP, SET_WINDOW_POS_FLAGS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, SW_SHOW, SW_SHOWNOACTIVATE, WM_COMMAND, WS_BORDER,
+    WS_CAPTION, WS_CHILD, WS_CLIPSIBLINGS, WS_DLGFRAME, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX, WS_MINIMIZE, WS_MINIMIZEBOX, WS_POPUP,
+    WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE,
 };
 
 static OS_ICONS_HIDDEN_BY_APP: AtomicBool = AtomicBool::new(false);
@@ -72,6 +73,109 @@ unsafe fn find_shell_view_and_listview() -> Option<(HWND, HWND, Option<HWND>)> {
             .ok()
             .filter(|h| !h.0.is_null());
         Some((host, sv, lv))
+    }
+}
+
+unsafe fn is_window_below_target(hwnd: HWND, target: HWND) -> bool {
+    unsafe {
+        let mut cur = GetWindow(target, GW_HWNDNEXT).unwrap_or_default();
+        for _ in 0..48 {
+            if cur.0.is_null() {
+                return false;
+            }
+            if cur == hwnd {
+                return true;
+            }
+            cur = GetWindow(cur, GW_HWNDNEXT).unwrap_or_default();
+        }
+        false
+    }
+}
+
+unsafe fn ensure_frameless_and_above_desktop(
+    wp_hwnd: HWND,
+    desktop_host: HWND,
+    bounds: Option<(i32, i32, i32, i32)>,
+    force_frame: bool,
+) {
+    unsafe {
+        if IsIconic(wp_hwnd).as_bool() {
+            let _ = ShowWindow(wp_hwnd, SW_RESTORE);
+        }
+
+        let cur_style = GetWindowLongW(wp_hwnd, GWL_STYLE);
+        let strip_chrome = (WS_CAPTION.0 as i32)
+            | (WS_THICKFRAME.0 as i32)
+            | (WS_BORDER.0 as i32)
+            | (WS_DLGFRAME.0 as i32)
+            | (WS_SYSMENU.0 as i32)
+            | (WS_MINIMIZEBOX.0 as i32)
+            | (WS_MAXIMIZEBOX.0 as i32)
+            | (WS_CHILD.0 as i32)
+            | (WS_MINIMIZE.0 as i32);
+        let clean_style = (cur_style & !strip_chrome)
+            | (WS_POPUP.0 as i32)
+            | (WS_VISIBLE.0 as i32)
+            | (WS_CLIPSIBLINGS.0 as i32);
+        let style_changed = clean_style != cur_style;
+        if style_changed {
+            SetWindowLongW(wp_hwnd, GWL_STYLE, clean_style);
+        }
+
+        let cur_owner = GetWindow(wp_hwnd, GW_OWNER).unwrap_or_default();
+        if cur_owner != desktop_host {
+            let _ = SetWindowLongPtrW(wp_hwnd, GWLP_HWNDPARENT, desktop_host.0 as isize);
+        }
+
+        let prev = GetWindow(desktop_host, GW_HWNDPREV).unwrap_or_default();
+        let insert_after: Option<HWND> = if prev == wp_hwnd {
+            None
+        } else if prev.0.is_null()
+            || (GetWindowLongW(prev, GWL_EXSTYLE) & (WS_EX_TOPMOST.0 as i32)) != 0
+        {
+            Some(HWND_TOP)
+        } else {
+            Some(prev)
+        };
+
+        let mut flags = SWP_NOACTIVATE
+            | if force_frame || style_changed {
+                SWP_FRAMECHANGED
+            } else {
+                SET_WINDOW_POS_FLAGS(0)
+            };
+
+        if let Some((wx, wy, ww, wh)) = bounds {
+            if insert_after.is_none() {
+                flags |= SWP_NOZORDER;
+            }
+            let _ = SetWindowPos(
+                wp_hwnd,
+                insert_after.unwrap_or(HWND_TOP),
+                wx,
+                wy,
+                ww.max(320),
+                wh.max(240),
+                flags,
+            );
+        } else if insert_after.is_some() || style_changed || force_frame {
+            if insert_after.is_none() {
+                flags |= SWP_NOZORDER;
+            }
+            let _ = SetWindowPos(
+                wp_hwnd,
+                insert_after.unwrap_or(HWND_TOP),
+                0,
+                0,
+                0,
+                0,
+                flags | SWP_NOMOVE | SWP_NOSIZE,
+            );
+        }
+
+        if !IsWindowVisible(wp_hwnd).as_bool() {
+            let _ = ShowWindow(wp_hwnd, SW_SHOWNOACTIVATE);
+        }
     }
 }
 
@@ -387,13 +491,6 @@ impl WallpaperHost for WindowsWallpaperHost {
         *self.last_attached_hwnd.lock() = Some(hwnd.0 as isize);
 
         unsafe {
-            let current_style = GetWindowLongW(hwnd, GWL_STYLE);
-            let mut orig = self.original_style.lock();
-            if orig.is_none() {
-                *orig = Some(current_style);
-            }
-            drop(orig);
-
             if mode == WallpaperAttachMode::Paused {
                 let _ = window.hide();
                 return Ok("paused".into());
@@ -401,31 +498,18 @@ impl WallpaperHost for WindowsWallpaperHost {
 
             let _ = window.set_decorations(false);
             let _ = window.set_shadow(false);
+            let _ = window.unminimize();
             let _ = window.show();
 
-            let strip_chrome = (WS_CAPTION.0 as i32)
-                | (WS_THICKFRAME.0 as i32)
-                | (WS_BORDER.0 as i32)
-                | (WS_DLGFRAME.0 as i32)
-                | (WS_SYSMENU.0 as i32)
-                | (WS_MINIMIZEBOX.0 as i32)
-                | (WS_MAXIMIZEBOX.0 as i32);
+            let current_style = GetWindowLongW(hwnd, GWL_STYLE);
+            let mut orig = self.original_style.lock();
+            if orig.is_none() {
+                *orig = Some(current_style);
+            }
+            drop(orig);
 
             let (wx, wy, ww, wh) = get_work_area_for_monitor(monitor);
             let _ = SetParent(hwnd, None);
-            let clean_style = (current_style & !strip_chrome & !(WS_CHILD.0 as i32))
-                | (WS_POPUP.0 as i32)
-                | (WS_VISIBLE.0 as i32)
-                | (WS_CLIPSIBLINGS.0 as i32);
-            SetWindowLongW(hwnd, GWL_STYLE, clean_style);
-
-            // Bind Win32 owner (GWLP_HWNDPARENT) to desktop_host_hwnd (Progman/WorkerW):
-            // 1) Owned top-level windows are NEVER minimized on Show Desktop / Win+D,
-            //    so clicking bottom-right Show Desktop displays NovaWalldesk instead of vanilla Windows!
-            // 2) Removing WS_EX_NOACTIVATE / WS_EX_TRANSPARENT keeps clicks & typing 100% interactive.
-            if let Some((desktop_host, _, _)) = find_shell_view_and_listview() {
-                let _ = SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, desktop_host.0 as isize);
-            }
 
             let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
             SetWindowLongW(
@@ -437,16 +521,38 @@ impl WallpaperHost for WindowsWallpaperHost {
             );
             let _ = window.set_skip_taskbar(true);
             let _ = window.set_ignore_cursor_events(false);
-            let _ = SetWindowPos(
-                hwnd,
-                HWND_BOTTOM,
-                wx,
-                wy,
-                ww.max(320),
-                wh.max(240),
-                SWP_NOACTIVATE | SWP_FRAMECHANGED,
-            );
-            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+
+            // Bind Win32 owner (GWLP_HWNDPARENT) to desktop_host (Progman/WorkerW) and position
+            // strictly above desktop_host (below all user windows) without ever clipping or
+            // letting DWM minimize/frame-corrupt the frameless surface.
+            if let Some((desktop_host, _, _)) = find_shell_view_and_listview() {
+                ensure_frameless_and_above_desktop(hwnd, desktop_host, Some((wx, wy, ww, wh)), true);
+            } else {
+                let strip_chrome = (WS_CAPTION.0 as i32)
+                    | (WS_THICKFRAME.0 as i32)
+                    | (WS_BORDER.0 as i32)
+                    | (WS_DLGFRAME.0 as i32)
+                    | (WS_SYSMENU.0 as i32)
+                    | (WS_MINIMIZEBOX.0 as i32)
+                    | (WS_MAXIMIZEBOX.0 as i32)
+                    | (WS_CHILD.0 as i32)
+                    | (WS_MINIMIZE.0 as i32);
+                let clean_style = (current_style & !strip_chrome)
+                    | (WS_POPUP.0 as i32)
+                    | (WS_VISIBLE.0 as i32)
+                    | (WS_CLIPSIBLINGS.0 as i32);
+                SetWindowLongW(hwnd, GWL_STYLE, clean_style);
+                let _ = SetWindowPos(
+                    hwnd,
+                    HWND_BOTTOM,
+                    wx,
+                    wy,
+                    ww.max(320),
+                    wh.max(240),
+                    SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            }
 
             let label = if mode == WallpaperAttachMode::BottomWindow {
                 "bottom_window"
@@ -585,37 +691,52 @@ impl WallpaperHost for WindowsWallpaperHost {
                 loop {
                     std::thread::sleep(Duration::from_millis(16));
 
-                    // Lightweight Show-Desktop & Owner Sync Guard (~150ms):
-                    // Keeps `wallpaper-primary` owned by desktop_host (Progman/WorkerW) and restored on Win+D / Show Desktop.
+                    // Lightweight Show-Desktop, Un-Minimize & Owner/Z-Order Guard (~150ms):
+                    // Keeps `wallpaper-primary` frameless, un-minimized, owned by desktop_host (Progman/WorkerW),
+                    // and seated strictly above desktop_host (below normal app windows).
                     if last_desktop_guard.elapsed() >= Duration::from_millis(150) {
                         last_desktop_guard = Instant::now();
-                        if hitboxes.wallpaper_mode() != WallpaperAttachMode::Paused {
+                        if hitboxes.wallpaper_mode() != WallpaperAttachMode::Paused
+                            && !hitboxes.is_wallpaper_interactive()
+                        {
                             if let Some(wp) = app_handle.get_webview_window("wallpaper-primary") {
                                 if let Ok(raw_hwnd) = wp.hwnd() {
                                     let wp_hwnd = HWND(raw_hwnd.0);
                                     unsafe {
                                         if let Some((desktop_host, _, _)) = find_shell_view_and_listview() {
-                                            let cur_owner = GetWindow(wp_hwnd, GW_OWNER).unwrap_or_default();
-                                            if cur_owner != desktop_host {
-                                                let _ = SetWindowLongPtrW(
-                                                    wp_hwnd,
-                                                    GWLP_HWNDPARENT,
-                                                    desktop_host.0 as isize,
-                                                );
-                                            }
-                                            if IsIconic(wp_hwnd).as_bool()
-                                                || !IsWindowVisible(wp_hwnd).as_bool()
-                                                || GetForegroundWindow() == desktop_host
+                                            let iconic = IsIconic(wp_hwnd).as_bool();
+                                            let hidden = !IsWindowVisible(wp_hwnd).as_bool();
+                                            let owner_mismatch = GetWindow(wp_hwnd, GW_OWNER).unwrap_or_default() != desktop_host;
+                                            let below_desktop = is_window_below_target(wp_hwnd, desktop_host);
+                                            let desktop_raised = GetForegroundWindow() == desktop_host
+                                                && GetWindow(desktop_host, GW_HWNDPREV).unwrap_or_default() != wp_hwnd;
+                                            let mut rc = RECT::default();
+                                            let rect_mismatch = if GetWindowRect(wp_hwnd, &mut rc).is_ok() {
+                                                let (wx, wy, ww, wh) = last_work_area;
+                                                rc.left != wx
+                                                    || rc.top != wy
+                                                    || (rc.right - rc.left) != ww.max(320)
+                                                    || (rc.bottom - rc.top) != wh.max(240)
+                                            } else {
+                                                false
+                                            };
+                                            let regressed_style = (GetWindowLongW(wp_hwnd, GWL_STYLE)
+                                                & ((WS_CAPTION.0 as i32) | (WS_MINIMIZE.0 as i32)))
+                                                != 0;
+
+                                            if iconic
+                                                || hidden
+                                                || owner_mismatch
+                                                || below_desktop
+                                                || desktop_raised
+                                                || rect_mismatch
+                                                || regressed_style
                                             {
-                                                let _ = ShowWindow(wp_hwnd, SW_SHOWNOACTIVATE);
-                                                let _ = SetWindowPos(
+                                                ensure_frameless_and_above_desktop(
                                                     wp_hwnd,
-                                                    HWND_BOTTOM,
-                                                    last_work_area.0,
-                                                    last_work_area.1,
-                                                    last_work_area.2.max(320),
-                                                    last_work_area.3.max(240),
-                                                    SWP_NOACTIVATE,
+                                                    desktop_host,
+                                                    Some(last_work_area),
+                                                    false,
                                                 );
                                             }
                                         }
@@ -797,15 +918,19 @@ impl WallpaperHost for WindowsWallpaperHost {
         if let Ok(raw_hwnd) = window.hwnd() {
             let hwnd = HWND(raw_hwnd.0);
             unsafe {
-                let _ = SetWindowPos(
-                    hwnd,
-                    HWND_BOTTOM,
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                );
+                if let Some((desktop_host, _, _)) = find_shell_view_and_listview() {
+                    ensure_frameless_and_above_desktop(hwnd, desktop_host, None, false);
+                } else {
+                    let _ = SetWindowPos(
+                        hwnd,
+                        HWND_BOTTOM,
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                    );
+                }
             }
         }
     }

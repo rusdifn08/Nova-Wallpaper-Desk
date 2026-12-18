@@ -396,7 +396,7 @@ export const WallpaperWindow: React.FC = () => {
   }, [widgets, notes, settings?.visibility.wallpaper, editLayoutMode]);
 
   if (!ready || !settings) {
-    return <div className="w-full h-full" />;
+    return <div className="w-full h-full bg-[var(--surface-canvas,#151921)]" />;
   }
 
   const vis = settings.visibility.wallpaper;

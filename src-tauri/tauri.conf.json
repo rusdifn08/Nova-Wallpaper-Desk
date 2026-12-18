@@ -24,7 +24,7 @@
         "x": 0,
         "y": 0,
         "decorations": false,
-        "transparent": true,
+        "transparent": false,
         "skipTaskbar": true,
         "resizable": false,
         "shadow": false,
