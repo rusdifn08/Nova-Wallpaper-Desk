@@ -27,6 +27,7 @@ import {
   type SearchResult,
   type SoundTrackConfig,
 } from '../../bindings';
+import { savePopupPrefs, usePopupPrefs } from '../../components/ui/AutoDismissToastCard';
 import { useMochiStore } from '../../store/useMochiStore';
 import { GuidedBreathingModal } from '../../widgets/WallpaperWidgets';
 
@@ -612,7 +613,8 @@ export const NotesScratchpadSection: React.FC = () => {
 // 5. WELLNESS, BREATHING & DAILY MICRO-JOURNAL
 // ============================================================================
 export const WellnessJournalSection: React.FC = () => {
-  const { wellness, checkin } = useMochiStore();
+  const { wellness, checkin, settings, updateSettings, triggerWellnessPreview } = useMochiStore();
+  const popupPrefs = usePopupPrefs();
   const [intention, setIntention] = useState(checkin?.morning_intention ?? '');
   const [reflection, setReflection] = useState(checkin?.evening_reflection ?? '');
   const [mood, setMood] = useState(checkin?.mood_code ?? 'calm');
@@ -685,6 +687,104 @@ export const WellnessJournalSection: React.FC = () => {
             Start Box Breathing
           </button>
         </div>
+      </div>
+
+      <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <div className="text-sm font-bold">Pengaturan Pop-up Pengingat Otomatis</div>
+            <div className="text-[11px] text-[var(--text-secondary)]">
+              Atur durasi auto-dismiss &amp; uji pop-up Hidrasi, Postur Stretch, serta Mata 20-20-20.
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {[5, 9, 15, 25].map((sec) => (
+              <button
+                key={sec}
+                type="button"
+                onClick={() => savePopupPrefs({ autoDismissSec: sec })}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold tabular-nums cursor-pointer ${
+                  popupPrefs.autoDismissSec === sec
+                    ? 'bg-[var(--accent-primary)] text-white'
+                    : 'bg-[var(--surface-interactive)]'
+                }`}
+              >
+                {sec}d
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => triggerWellnessPreview('water')}
+            className="px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold cursor-pointer hover:brightness-110"
+          >
+            Tes Pop-up Hidrasi
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerWellnessPreview('stretch')}
+            className="px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-bold cursor-pointer hover:brightness-110"
+          >
+            Tes Postur &amp; Stretch
+          </button>
+          <button
+            type="button"
+            onClick={() => triggerWellnessPreview('eye_care')}
+            className="px-3 py-1.5 rounded-xl bg-cyan-500 text-white text-xs font-bold cursor-pointer hover:brightness-110"
+          >
+            Tes Mata 20-20-20
+          </button>
+          {settings && (
+            <label className="ml-auto flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={popupPrefs.pauseOnHover}
+                onChange={(e) => savePopupPrefs({ pauseOnHover: e.target.checked })}
+              />
+              Jeda saat kursor di atas pop-up
+            </label>
+          )}
+        </div>
+        {settings && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-subtle)] text-xs">
+            <label className="flex flex-col gap-1">
+              <span className="font-semibold">Interval Hidrasi ({settings.wellness.water_interval_minutes} menit)</span>
+              <input
+                type="range"
+                min={15}
+                max={120}
+                step={5}
+                value={settings.wellness.water_interval_minutes}
+                onChange={(e) =>
+                  void updateSettings({
+                    ...settings,
+                    wellness: { ...settings.wellness, water_interval_minutes: Number(e.target.value) },
+                  })
+                }
+                className="accent-sky-500"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-semibold">Interval Postur Stretch ({settings.wellness.stretch_interval_minutes} menit)</span>
+              <input
+                type="range"
+                min={20}
+                max={120}
+                step={5}
+                value={settings.wellness.stretch_interval_minutes}
+                onChange={(e) =>
+                  void updateSettings({
+                    ...settings,
+                    wellness: { ...settings.wellness, stretch_interval_minutes: Number(e.target.value) },
+                  })
+                }
+                className="accent-emerald-500"
+              />
+            </label>
+          </div>
+        )}
       </div>
 
       <div className="mochi-widget-surface p-4 flex flex-col gap-3">

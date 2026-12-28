@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   AppWindow,
   BarChart3,
   BookOpen,
@@ -7,12 +8,14 @@ import {
   CheckSquare,
   Coins,
   Droplets,
+  Eye,
   Flame,
   Heart,
   Home,
   Layers,
   Music,
   Palette,
+  PawPrint,
   Settings,
   Sparkles,
   StickyNote,
@@ -65,11 +68,15 @@ export const DashboardWindow: React.FC = () => {
     settings,
     tasks,
     habits,
+    wellness,
+    pomodoro,
+    roamingPet,
     performanceMode,
     updateSettings,
     setJournalOpen,
     setSettingsStudioOpen,
     setOnboardingOpen,
+    triggerWellnessPreview,
     dashboardTargetView,
     clearDashboardTargetView,
   } = useMochiStore();
@@ -101,6 +108,10 @@ export const DashboardWindow: React.FC = () => {
       setTab('apps');
     } else if (dashboardTargetView === 'themes') {
       setTab('themes');
+    } else if (dashboardTargetView === 'companions') {
+      setTab('companions');
+    } else if (dashboardTargetView === 'wellness') {
+      setTab('wellness');
     } else {
       setTab('overview');
     }
@@ -120,24 +131,46 @@ export const DashboardWindow: React.FC = () => {
     );
   }
 
-  const navItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'Overview', icon: <Home className="w-4 h-4" /> },
-    { id: 'apps', label: 'App Folders & Launcher', icon: <AppWindow className="w-4 h-4" /> },
-    { id: 'themes', label: `Koleksi Tema (${LAUNCH_THEMES.length})`, icon: <Palette className="w-4 h-4" /> },
-    { id: 'profiles_atmosphere', label: 'Profil & Atmosfer', icon: <Layers className="w-4 h-4" /> },
-    { id: 'companions', label: 'Pets, Animals & Shop', icon: <Heart className="w-4 h-4" /> },
-    { id: 'settings', label: 'Display & Settings', icon: <Settings className="w-4 h-4" /> },
-    { id: 'tasks', label: 'Tasks & Kanban', icon: <CheckSquare className="w-4 h-4" /> },
-    { id: 'planner', label: 'Time-Blocking', icon: <CalendarClock className="w-4 h-4" /> },
-    { id: 'habits', label: 'Habits & Garden', icon: <Flame className="w-4 h-4" /> },
-    { id: 'notes', label: 'Sticky Notes & FTS5', icon: <StickyNote className="w-4 h-4" /> },
-    { id: 'wellness', label: 'Wellness & Journal', icon: <Droplets className="w-4 h-4" /> },
-    { id: 'audio', label: 'Audio Studio', icon: <Music className="w-4 h-4" /> },
-    { id: 'analytics', label: 'Deep Analytics', icon: <BarChart3 className="w-4 h-4" /> },
-  ];
-
   const openTasks = tasks.filter((t) => t.status !== 'done').length;
   const completedHabits = habits.filter((h) => h.today_completed).length;
+  const waterMl = wellness?.water_today_ml ?? 0;
+  const waterGoal = Math.max(500, wellness?.water_goal_ml ?? 2000);
+  const waterPct = Math.min(100, Math.round((waterMl / waterGoal) * 100));
+
+  const navGroups: {
+    groupLabel: string;
+    items: { id: NavTab; label: string; icon: React.ReactNode; badge?: string }[];
+  }[] = [
+    {
+      groupLabel: 'Ruang Kerja & Visual',
+      items: [
+        { id: 'overview', label: 'Overview', icon: <Home className="w-4 h-4" /> },
+        { id: 'themes', label: `Koleksi Tema (${LAUNCH_THEMES.length})`, icon: <Palette className="w-4 h-4" /> },
+        { id: 'profiles_atmosphere', label: 'Profil & Atmosfer', icon: <Layers className="w-4 h-4" /> },
+        { id: 'companions', label: 'Pet & Animasi', icon: <PawPrint className="w-4 h-4" /> },
+        { id: 'apps', label: 'App Folders', icon: <AppWindow className="w-4 h-4" /> },
+      ],
+    },
+    {
+      groupLabel: 'Produktivitas Harian',
+      items: [
+        { id: 'tasks', label: 'Tasks & Kanban', icon: <CheckSquare className="w-4 h-4" />, badge: openTasks > 0 ? String(openTasks) : undefined },
+        { id: 'planner', label: 'Time-Blocking', icon: <CalendarClock className="w-4 h-4" /> },
+        { id: 'habits', label: 'Habits & Garden', icon: <Flame className="w-4 h-4" />, badge: habits.length > 0 ? `${completedHabits}/${habits.length}` : undefined },
+        { id: 'notes', label: 'Sticky Notes & FTS5', icon: <StickyNote className="w-4 h-4" /> },
+      ],
+    },
+    {
+      groupLabel: 'Wellness, Suara & Sistem',
+      items: [
+        { id: 'wellness', label: 'Wellness & Jurnal', icon: <Droplets className="w-4 h-4" /> },
+        { id: 'audio', label: 'Audio Studio', icon: <Music className="w-4 h-4" /> },
+        { id: 'analytics', label: 'Deep Analytics', icon: <BarChart3 className="w-4 h-4" /> },
+        { id: 'settings', label: 'Display & Settings', icon: <Settings className="w-4 h-4" /> },
+      ],
+    },
+  ];
+  const navItems = navGroups.flatMap((g) => g.items);
 
   return (
     <div className="w-full h-full flex bg-[var(--surface-canvas)] text-[var(--text-primary)] overflow-hidden">
@@ -175,21 +208,41 @@ export const DashboardWindow: React.FC = () => {
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto mochi-scroll flex flex-col gap-1 pr-1">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-all cursor-pointer ${
-                tab === item.id
-                  ? 'bg-[var(--accent-primary)] text-white shadow-sm'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-interactive)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {item.icon}
-              <span className="truncate">{item.label}</span>
-            </button>
+        <nav className="flex-1 overflow-y-auto mochi-scroll flex flex-col gap-3 pr-1">
+          {navGroups.map((group) => (
+            <div key={group.groupLabel} className="flex flex-col gap-0.5">
+              <div className="px-2.5 pb-1 text-[9.5px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+                {group.groupLabel}
+              </div>
+              {group.items.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold text-left transition-all cursor-pointer ${
+                    tab === item.id
+                      ? 'bg-[var(--accent-primary)] text-white shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface-interactive)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    {item.icon}
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badge && (
+                    <span
+                      className={`text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums shrink-0 ${
+                        tab === item.id
+                          ? 'bg-white/25 text-white'
+                          : 'bg-[var(--surface-interactive)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
 
@@ -287,6 +340,103 @@ export const DashboardWindow: React.FC = () => {
         <div className="flex-1 overflow-y-auto mochi-scroll p-6">
           {tab === 'overview' && (
             <div className="flex flex-col gap-5">
+              {/* Live 4-Card KPI Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="mochi-widget-surface p-3.5 flex flex-col gap-1">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+                    Status Fokus
+                  </div>
+                  <div className="text-lg font-black tabular-nums text-[var(--accent-primary)]">
+                    {pomodoro?.is_running && !pomodoro.is_paused ? 'Sedang Fokus' : 'Siap Mulai'}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">
+                    {pomodoro?.phase_label ?? 'Pomodoro 25m'}
+                  </div>
+                </div>
+
+                <div className="mochi-widget-surface p-3.5 flex flex-col gap-1">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+                    Tugas Aktif
+                  </div>
+                  <div className="text-lg font-black tabular-nums text-[var(--text-primary)]">
+                    {openTasks} <span className="text-xs font-semibold text-[var(--text-muted)]">/ {tasks.length}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('tasks')}
+                    className="text-left text-[11px] font-bold text-[var(--accent-primary)] hover:underline cursor-pointer"
+                  >
+                    Buka Kanban →
+                  </button>
+                </div>
+
+                <div className="mochi-widget-surface p-3.5 flex flex-col gap-1">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+                    Target Hidrasi
+                  </div>
+                  <div className="text-lg font-black tabular-nums text-sky-500">
+                    {waterPct}% <span className="text-xs font-semibold text-[var(--text-muted)]">({waterMl}ml)</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[var(--surface-interactive)] overflow-hidden mt-0.5">
+                    <div
+                      className="h-full rounded-full bg-sky-500 transition-all"
+                      style={{ width: `${waterPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mochi-widget-surface p-3.5 flex flex-col gap-1">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)]">
+                    Pet Pendamping
+                  </div>
+                  <div className="text-lg font-black truncate text-[var(--text-primary)]">
+                    {roamingPet?.pet_name || 'Mochi'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('companions')}
+                    className="text-left text-[11px] font-bold text-[var(--accent-secondary)] hover:underline cursor-pointer"
+                  >
+                    Kustomisasi Pet →
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick 1-Click Test Bar for Auto-Dismissing Wellness Pop-ups */}
+              <div className="mochi-widget-surface p-4 flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <div className="text-xs font-extrabold text-[var(--text-primary)]">
+                    Tes Pop-up Pengingat Otomatis (Auto-Dismiss)
+                  </div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">
+                    Semua pop-up Hidrasi, Postur Stretch, dan Mata 20-20-20 kini menutup otomatis dengan progress bar &amp; jeda saat disentuh kursor.
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => triggerWellnessPreview('water')}
+                    className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/35 text-sky-600 dark:text-sky-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-sky-500 hover:text-white transition-colors"
+                  >
+                    <Droplets className="w-3.5 h-3.5" /> Tes Hidrasi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerWellnessPreview('stretch')}
+                    className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-600 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-emerald-500 hover:text-white transition-colors"
+                  >
+                    <Activity className="w-3.5 h-3.5" /> Tes Postur
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerWellnessPreview('eye_care')}
+                    className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-600 dark:text-cyan-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-cyan-500 hover:text-white transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Tes Mata
+                  </button>
+                </div>
+              </div>
+
               {/* Quick Highlights */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <div className="mochi-widget-surface p-4">

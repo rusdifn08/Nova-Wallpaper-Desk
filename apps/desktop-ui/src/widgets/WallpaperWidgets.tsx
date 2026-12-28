@@ -210,13 +210,14 @@ export const QuickTodoWidgetBody: React.FC = () => {
   const [quickInput, setQuickInput] = useState('');
   const [newPriority, setNewPriority] = useState<1 | 2 | 3>(2);
   const [popId, setPopId] = useState<string | null>(null);
-  const [showDone, setShowDone] = useState(false);
+  const [filterMode, setFilterMode] = useState<'active' | 'all' | 'done'>('active');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
 
   const activeTasks = tasks.filter((t) => t.status !== 'done').slice(0, 6);
-  const doneTasks = tasks.filter((t) => t.status === 'done').slice(0, 3);
+  const doneTasks = tasks.filter((t) => t.status === 'done').slice(0, 4);
   const doneCount = tasks.filter((t) => t.status === 'done').length;
+  const pctDone = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
 
   const submitQuick = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -311,19 +312,40 @@ export const QuickTodoWidgetBody: React.FC = () => {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]/70">
-        <span className="text-[11px] font-bold tracking-tight text-[var(--text-secondary)] tabular-nums">
-          To-Do • {doneCount}/{tasks.length} selesai
-        </span>
-        {doneTasks.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowDone((v) => !v)}
-            className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--surface-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-          >
-            {showDone ? 'Tutup riwayat' : `Selesai (${doneCount})`}
-          </button>
-        )}
+      <div className="flex flex-col gap-1.5 pb-1.5 border-b border-[var(--border-subtle)]/70">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold tracking-tight text-[var(--text-secondary)] tabular-nums">
+            To-Do · {doneCount}/{tasks.length} ({pctDone}%)
+          </span>
+          <div className="inline-flex rounded-lg bg-[var(--surface-interactive)] p-0.5 text-[9.5px] font-bold">
+            {(
+              [
+                { id: 'active', label: 'Aktif' },
+                { id: 'all', label: 'Semua' },
+                { id: 'done', label: 'Selesai' },
+              ] as const
+            ).map((fm) => (
+              <button
+                key={fm.id}
+                type="button"
+                onClick={() => setFilterMode(fm.id)}
+                className={`px-1.5 py-0.5 rounded-md cursor-pointer transition-colors ${
+                  filterMode === fm.id
+                    ? 'bg-[var(--surface-widget-elevated)] text-[var(--accent-primary)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {fm.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-[var(--surface-interactive)] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] transition-all duration-300"
+            style={{ width: `${pctDone}%` }}
+          />
+        </div>
       </div>
 
       <form onSubmit={submitQuick} className="flex items-center gap-1.5">
@@ -357,10 +379,11 @@ export const QuickTodoWidgetBody: React.FC = () => {
       </form>
 
       <div className="flex-1 overflow-y-auto mochi-scroll flex flex-col gap-1">
-        {activeTasks.length === 0 ? (
-          <div className="text-xs text-[var(--text-muted)] py-4 text-center">Semua tugas beres! ✨</div>
-        ) : (
-          activeTasks.map((t) => (
+        {filterMode !== 'done' && (
+          activeTasks.length === 0 ? (
+            <div className="text-xs text-[var(--text-muted)] py-4 text-center">Semua tugas hari ini selesai</div>
+          ) : (
+            activeTasks.map((t) => (
             <div
               key={t.id}
               className={`group flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[var(--surface-interactive)]/55 hover:bg-[var(--surface-interactive)] transition-all ${
@@ -438,12 +461,13 @@ export const QuickTodoWidgetBody: React.FC = () => {
               </button>
             </div>
           ))
+        )
         )}
 
-        {showDone && doneTasks.length > 0 && (
+        {filterMode !== 'active' && doneTasks.length > 0 && (
           <div className="mt-1 pt-1.5 border-t border-dashed border-[var(--border-subtle)] flex flex-col gap-1">
             {doneTasks.map((t) => (
-              <div key={t.id} className="group flex items-center gap-2 px-2 py-1 rounded-lg opacity-65">
+              <div key={t.id} className="group flex items-center gap-2 px-2 py-1 rounded-lg opacity-70">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[var(--status-success)]" />
                 <span className="text-[11px] flex-1 truncate line-through text-[var(--text-muted)]">{t.title}</span>
                 <button
@@ -457,6 +481,9 @@ export const QuickTodoWidgetBody: React.FC = () => {
               </div>
             ))}
           </div>
+        )}
+        {filterMode === 'done' && doneTasks.length === 0 && (
+          <div className="text-xs text-[var(--text-muted)] py-4 text-center">Belum ada tugas selesai</div>
         )}
       </div>
     </div>

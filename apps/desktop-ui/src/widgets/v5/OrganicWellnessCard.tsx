@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Droplets, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Activity, Droplets, Eye, Plus, Timer, Trash2 } from 'lucide-react';
 import { commands } from '../../bindings';
 import { useMochiStore } from '../../store/useMochiStore';
 
@@ -20,13 +20,32 @@ export const OrganicWellnessCard: React.FC = () => {
   const [goalDraft, setGoalDraft] = useState(String(wellness?.water_goal_ml ?? 2000));
   const [addingRitual, setAddingRitual] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
+  const [guided, setGuided] = useState<{ kind: 'stretch' | 'eye_care'; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!guided) return;
+    const timer = window.setInterval(() => {
+      setGuided((cur) => {
+        if (!cur) return null;
+        if (cur.left <= 1) {
+          void commands
+            .logWellness(cur.kind, cur.kind === 'stretch' ? 30 : 20)
+            .then(() => refreshBootstrap());
+          return null;
+        }
+        return { ...cur, left: cur.left - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [guided?.kind, refreshBootstrap]);
 
   const waterMl = wellness?.water_today_ml ?? 0;
   const goalMl = Math.max(500, wellness?.water_goal_ml ?? profile?.daily_water_goal_ml ?? 2000);
   const pct = Math.min(100, Math.round((waterMl / goalMl) * 100));
 
   const addWater = async (ml: number) => {
-    await commands.logWellness('water_ml', ml);
+    await commands.logWellness('water', ml);
+    await commands.playUiSfx('water_drop');
     await refreshBootstrap();
   };
 
@@ -139,23 +158,65 @@ export const OrganicWellnessCard: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => addWater(250)}
-            className="px-2 py-1 rounded-lg bg-sky-500 text-white text-[10.5px] font-bold shadow-xs hover:bg-sky-600 active:scale-95 cursor-pointer"
-          >
-            +250ml
-          </button>
+          {[150, 250, 500].map((ml) => (
+            <button
+              key={ml}
+              type="button"
+              onClick={() => void addWater(ml)}
+              className={`px-1.5 py-1 rounded-lg text-[10px] font-bold shadow-xs active:scale-95 cursor-pointer ${
+                ml === 250
+                  ? 'bg-sky-500 text-white hover:bg-sky-600'
+                  : 'bg-sky-500/15 text-sky-600 dark:text-sky-300 hover:bg-sky-500/25'
+              }`}
+              title={`Catat minum +${ml}ml`}
+            >
+              +{ml}
+            </button>
+          ))}
           <button
             type="button"
             onClick={() => setAddingRitual((v) => !v)}
             title="Tambah ritual sehat"
-            className="p-1.5 rounded-lg bg-[var(--surface-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="p-1 rounded-lg bg-[var(--surface-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
+
+      {/* Inline Quick Guided Stretch / Eye-Rest Bar */}
+      {guided ? (
+        <div className="relative z-10 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <Timer className="w-3.5 h-3.5 animate-pulse" />
+            {guided.kind === 'stretch' ? 'Peregangan Bahu' : 'Istirahat Mata 20-20-20'} · {guided.left}d
+          </span>
+          <button
+            type="button"
+            onClick={() => setGuided(null)}
+            className="px-1.5 py-0.5 rounded bg-[var(--surface-widget)] text-[9.5px] text-[var(--text-secondary)] cursor-pointer"
+          >
+            Batal
+          </button>
+        </div>
+      ) : (
+        <div className="relative z-10 grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setGuided({ kind: 'stretch', left: 20 })}
+            className="px-2 py-1 rounded-lg bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center justify-center gap-1 hover:bg-emerald-500/20 cursor-pointer"
+          >
+            <Activity className="w-3 h-3" /> Stretch 20d
+          </button>
+          <button
+            type="button"
+            onClick={() => setGuided({ kind: 'eye_care', left: 20 })}
+            className="px-2 py-1 rounded-lg bg-cyan-500/12 border border-cyan-500/25 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold flex items-center justify-center gap-1 hover:bg-cyan-500/20 cursor-pointer"
+          >
+            <Eye className="w-3 h-3" /> Mata 20d
+          </button>
+        </div>
+      )}
 
       {/* Custom & Preset Rituals Strip */}
       {addingRitual ? (

@@ -81,6 +81,26 @@ export const DesktopFolderDock: React.FC = () => {
     });
   }, [settings?.wallpaper.desktop_vault_hide_os_icons]);
 
+  // Auto-close expanded folder popover on outside click or Escape
+  useEffect(() => {
+    if (!openFolderId) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const el = dockRef.current;
+      if (el && !el.contains(e.target as Node)) {
+        setOpenFolderId(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenFolderId(null);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openFolderId]);
+
   // Keep custom position safely clamped inside viewport when resizing or toggling collapse
   useEffect(() => {
     const syncBounds = () => {

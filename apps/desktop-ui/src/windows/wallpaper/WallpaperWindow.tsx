@@ -9,6 +9,7 @@ import {
   EyeOff,
   LayoutGrid,
   Palette,
+  PawPrint,
   Play,
   Plus,
   Search,
@@ -21,6 +22,10 @@ import { commands, type HitboxRect, type Note, type WidgetInstance } from '../..
 import { RoamingAnimalsLayer } from '../../companions/RoamingAnimalsLayer';
 import { GreetingBubblePill } from '../../components/craft/CraftHardware';
 import { DecorativeStickerLayer } from '../../components/craft/DecorativeStickerLayer';
+import {
+  AutoDismissToastCard,
+  WellnessAndReminderStack,
+} from '../../components/ui/AutoDismissToastCard';
 import {
   CategorySvgIcon,
   THEME_CATEGORIES,
@@ -57,6 +62,7 @@ import { WallpaperCanvas } from '../../themes/WallpaperCanvas';
 import { DesktopFolderDock } from '../../widgets/app-vault/DesktopFolderDock';
 import { Desk3DSurface } from '../../widgets/desk-3d/Desk3DSurface';
 import { MochiWidgetContainer } from '../../widgets/MochiWidgetContainer';
+import { DesktopPetQuickPopover } from '../../widgets/roaming-pet/PetCustomizationStudio';
 import {
   getThemePhotoSlotSpecs,
   PhotoWallBoardLayer,
@@ -109,10 +115,47 @@ export const WallpaperWindow: React.FC = () => {
   const overlapFixingRef = useRef(false);
   const spawnStickyRef = useRef<() => Promise<void>>(async () => {});
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [petPopoverOpen, setPetPopoverOpen] = useState(false);
   const [inlineThemeCat, setInlineThemeCat] = useState<ThemeCategoryId>('all');
   const [inlineThemeSearch, setInlineThemeSearch] = useState('');
   const [addPopoverOpen, setAddPopoverOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [desktopToast, setDesktopToast] = useState<{ title: string; message: string } | null>(null);
+
+  const showDesktopToast = (title: string, message: string) => {
+    setDesktopToast({ title, message });
+  };
+
+  // Auto-close desktop popovers on outside click or Escape key
+  useEffect(() => {
+    if (!themePickerOpen && !addPopoverOpen && !petPopoverOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.closest('[data-wallpaper-popover="true"]') ||
+          target.closest('[data-wallpaper-dock-btn="true"]'))
+      ) {
+        return;
+      }
+      setThemePickerOpen(false);
+      setAddPopoverOpen(false);
+      setPetPopoverOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setThemePickerOpen(false);
+        setAddPopoverOpen(false);
+        setPetPopoverOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [themePickerOpen, addPopoverOpen, petPopoverOpen]);
 
   // Publish bottom-right dock bounds so ProPetCanvas Dynamic Safe Pet Corridor avoids it
   useEffect(() => {
@@ -578,9 +621,10 @@ export const WallpaperWindow: React.FC = () => {
   };
 
   const handleQuickWater = async () => {
-    await commands.logWellness('water_ml', 250);
+    await commands.logWellness('water', 250);
     await commands.playUiSfx('water_drop');
     await refreshBootstrap();
+    showDesktopToast('Hidrasi Tercatat', '+250ml air putih berhasil ditambahkan ke target harian.');
   };
 
   const handleToggleWidgetCard = async (widgetType: string) => {
@@ -736,8 +780,9 @@ export const WallpaperWindow: React.FC = () => {
     if (t.category === 'anime') {
       void commands.activateAnimeThemeAudio(t.id);
     }
-    setThemePickerOpen(false);
-    await refreshBootstrap();
+      setThemePickerOpen(false);
+      showDesktopToast('Tema Diterapkan', `Desktop sekarang memakai "${t.name}".`);
+      await refreshBootstrap();
   };
 
   return (
@@ -751,6 +796,7 @@ export const WallpaperWindow: React.FC = () => {
         e.preventDefault();
         setAddPopoverOpen(false);
         setThemePickerOpen(false);
+        setPetPopoverOpen(false);
         setContextMenu({ x: e.clientX, y: e.clientY });
       }}
       className={`relative w-full h-full overflow-hidden ${!settings.wallpaper.widget_blur ? 'mochi-no-blur' : ''}`}
@@ -912,6 +958,7 @@ export const WallpaperWindow: React.FC = () => {
       {themePickerOpen && (
         <div
           data-hitbox-id="wallpaper_theme_popover"
+          data-wallpaper-popover="true"
           className="fixed bottom-14 right-4 z-[65] w-[430px] max-w-[94vw] p-3 rounded-2xl mochi-widget-surface bg-[var(--surface-widget-elevated)] text-[var(--text-primary)] backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-2"
         >
           <div className="flex items-center justify-between gap-2">
@@ -1021,6 +1068,7 @@ export const WallpaperWindow: React.FC = () => {
       {addPopoverOpen && (
         <div
           data-hitbox-id="wallpaper_add_popover"
+          data-wallpaper-popover="true"
           className="fixed bottom-14 right-4 z-[65] w-[300px] max-w-[92vw] p-3 rounded-2xl mochi-widget-surface bg-[var(--surface-widget-elevated)] text-[var(--text-primary)] backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl flex flex-col gap-2"
         >
           <div className="flex items-center justify-between">
@@ -1090,6 +1138,32 @@ export const WallpaperWindow: React.FC = () => {
         </div>
       )}
 
+      {/* Inline Quick Pet Customization Popover directly on desktop */}
+      {petPopoverOpen && (
+        <DesktopPetQuickPopover
+          onClose={() => setPetPopoverOpen(false)}
+          onOpenFullStudio={() => void commands.openDashboardWithView('companions')}
+        />
+      )}
+
+      {/* Auto-Dismissing Feedback Toast for quick desktop actions */}
+      {desktopToast && (
+        <div className="fixed top-14 right-4 z-[62] pointer-events-none">
+          <AutoDismissToastCard
+            variant="success"
+            title={desktopToast.title}
+            message={desktopToast.message}
+            durationSec={3.2}
+            onDismiss={() => setDesktopToast(null)}
+          />
+        </div>
+      )}
+
+      {/* Fallback Auto-Dismiss Reminder Stack when Always-On-Top Overlay is disabled */}
+      {!settings.overlay.enabled && (
+        <WellnessAndReminderStack className="fixed bottom-16 right-5 z-[60]" />
+      )}
+
       {/* Unified Studio Pro Floating Glass Action Dock */}
       <div
         ref={bottomBarRef}
@@ -1098,8 +1172,10 @@ export const WallpaperWindow: React.FC = () => {
         <button
           type="button"
           data-hitbox-id="wallpaper_add_menu_btn"
+          data-wallpaper-dock-btn="true"
           onClick={() => {
             setThemePickerOpen(false);
+            setPetPopoverOpen(false);
             setAddPopoverOpen((v) => !v);
           }}
           className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
@@ -1140,8 +1216,10 @@ export const WallpaperWindow: React.FC = () => {
         <button
           type="button"
           data-hitbox-id="wallpaper_theme_btn"
+          data-wallpaper-dock-btn="true"
           onClick={() => {
             setAddPopoverOpen(false);
+            setPetPopoverOpen(false);
             setThemePickerOpen((v) => !v);
           }}
           className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
@@ -1152,6 +1230,25 @@ export const WallpaperWindow: React.FC = () => {
           title="Ganti tema langsung di wallpaper tanpa membuka Settings"
         >
           <Palette className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Tema
+        </button>
+
+        <button
+          type="button"
+          data-hitbox-id="wallpaper_pet_btn"
+          data-wallpaper-dock-btn="true"
+          onClick={() => {
+            setAddPopoverOpen(false);
+            setThemePickerOpen(false);
+            setPetPopoverOpen((v) => !v);
+          }}
+          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            petPopoverOpen
+              ? 'bg-[var(--accent-primary)]/18 text-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
+              : 'hover:bg-[var(--surface-interactive)]'
+          }`}
+          title="Kustomisasi kucing, warna bulu, aksesori & hewan lain"
+        >
+          <PawPrint className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Pet
         </button>
 
         <span className="h-4 w-px bg-[var(--border-subtle)] mx-0.5" />
@@ -1193,10 +1290,20 @@ export const WallpaperWindow: React.FC = () => {
           onSpawnStickyAt={handleSpawnStickyAt}
           onQuickAddPhoto={handleQuickAddPhoto}
           onQuickWater={handleQuickWater}
-          onOpenThemePicker={() => setThemePickerOpen(true)}
+          onOpenThemePicker={() => {
+            setAddPopoverOpen(false);
+            setPetPopoverOpen(false);
+            setThemePickerOpen(true);
+          }}
+          onOpenPetCustomizer={() => {
+            setAddPopoverOpen(false);
+            setThemePickerOpen(false);
+            setPetPopoverOpen(true);
+          }}
           onTidyLayout={async () => {
             await autoHealLayoutV4(themeDef, widgets, workArea);
             await refreshBootstrap();
+            showDesktopToast('Tata Letak Rapi', 'Semua kartu Bento disusun ulang tanpa tumpang tindih.');
           }}
           onToggleEditMode={() => setEditLayoutMode(!editLayoutMode)}
           editLayoutMode={editLayoutMode}

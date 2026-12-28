@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { open, save } from '@tauri-apps/plugin-dialog';
-import { SupernovaLogoMark } from '../../components/icons/StudioIcons';
+import {
+  CategorySvgIcon,
+  SupernovaLogoMark,
+  THEME_CATEGORIES,
+  type ThemeCategoryId,
+} from '../../components/icons/StudioIcons';
 import {
   CalendarDays,
   Camera,
@@ -31,20 +36,14 @@ import { autoHealLayoutV4 } from '../../layout/NovaBentoLayoutEngine';
 import { useMochiStore } from '../../store/useMochiStore';
 import { resolveEffectiveThemeId } from '../../themes/seasonalResolver';
 import { LAUNCH_THEMES, type SkinPackId } from '../../themes/themeCatalog';
+import { ThemeDesktopMiniPreview } from '../../themes/ThemeDesktopMiniPreview';
 import { AppManagerDashboardSection } from '../../widgets/apps/AppGenreFoldersWidget';
 import { getThemePhotoSlotSpecs } from '../../widgets/photo-wall/PhotoWallBoardLayer';
 import { POMODORO_GADGET_SKINS } from '../../widgets/pomodoro/SkeuomorphicPomodoro';
+import { PetCustomizationStudio } from '../../widgets/roaming-pet/PetCustomizationStudio';
 import { PRO_PET_PACKS } from '../../widgets/roaming-pet/spriteManifest';
 
 type StudioTab = 'themes' | 'layout' | 'vault' | 'pets' | 'photos' | 'data';
-
-type ThemeCategoryFilter =
-  | 'all'
-  | 'cork_photo'
-  | 'stationery'
-  | 'living'
-  | 'minimal_dark'
-  | 'seasonal';
 
 const ACCENT_SWATCHES = [
   { label: 'Mochi Pink', hex: '#FF7B9C' },
@@ -101,7 +100,7 @@ export const CozySettingsStudioModal: React.FC = () => {
   const [petShowEmotes, setPetShowEmotes] = useState(roamingPet?.show_emote_bubbles ?? true);
   const [petEmoteFreq, setPetEmoteFreq] = useState(roamingPet?.emote_frequency ?? 'normal');
 
-  const [themeFilter, setThemeFilter] = useState<ThemeCategoryFilter>('all');
+  const [themeFilter, setThemeFilter] = useState<ThemeCategoryId>('all');
   const [themeSearch, setThemeSearch] = useState('');
   const [osIconsVisible, setOsIconsVisible] = useState<boolean | null>(null);
 
@@ -138,6 +137,12 @@ export const CozySettingsStudioModal: React.FC = () => {
   }, [settingsStudioOpen, profile, roamingPet]);
 
   useEffect(() => {
+    if (!statusBanner) return;
+    const t = window.setTimeout(() => setStatusBanner(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [statusBanner]);
+
+  useEffect(() => {
     if (!settingsStudioOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -152,16 +157,17 @@ export const CozySettingsStudioModal: React.FC = () => {
     const q = themeSearch.trim().toLowerCase();
     const list = LAUNCH_THEMES.filter((t) => {
       const cat = t.category ?? 'living';
-      if (themeFilter === 'cork_photo' && cat !== 'cork_photo') return false;
-      if (themeFilter === 'stationery' && cat !== 'stationery') return false;
-      if (themeFilter === 'living' && cat !== 'living') return false;
-      if (themeFilter === 'minimal_dark' && cat !== 'minimal_dark') return false;
-      if (themeFilter === 'seasonal' && cat !== 'seasonal') return false;
+      if (themeFilter === 'favorites' && !favoriteThemeIds.includes(t.id)) return false;
+      if (themeFilter === 'minimal_dark' && cat !== 'minimal_dark' && !t.dayPalette.isDark) return false;
+      if (themeFilter !== 'all' && themeFilter !== 'favorites' && themeFilter !== 'minimal_dark' && cat !== themeFilter) {
+        return false;
+      }
       if (
         q &&
         !t.name.toLowerCase().includes(q) &&
         !t.tagline.toLowerCase().includes(q) &&
-        !t.styleLabel.toLowerCase().includes(q)
+        !t.styleLabel.toLowerCase().includes(q) &&
+        !(t.animeVibe ?? '').toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -567,25 +573,19 @@ export const CozySettingsStudioModal: React.FC = () => {
                     />
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    {[
-                      { id: 'all', label: `Semua (${LAUNCH_THEMES.length})` },
-                      { id: 'minimal_dark', label: 'Dark Studio' },
-                      { id: 'seasonal', label: 'Musiman' },
-                      { id: 'living', label: 'Cozy Room' },
-                      { id: 'stationery', label: 'Stationery' },
-                      { id: 'cork_photo', label: 'Papan Gabus' },
-                    ].map((f) => (
+                    {THEME_CATEGORIES.map((f) => (
                       <button
                         key={f.id}
                         type="button"
-                        onClick={() => setThemeFilter(f.id as ThemeCategoryFilter)}
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
+                        onClick={() => setThemeFilter(f.id)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-colors ${
                           themeFilter === f.id
                             ? 'bg-[var(--accent-primary)] text-white'
-                            : 'bg-[var(--surface-interactive)] opacity-85'
+                            : 'bg-[var(--surface-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
-                        {f.label}
+                        <CategorySvgIcon category={f.id} className="w-3 h-3 shrink-0" />
+                        <span>{f.label}</span>
                       </button>
                     ))}
                   </div>
@@ -606,10 +606,8 @@ export const CozySettingsStudioModal: React.FC = () => {
                             : 'border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/45'
                         }`}
                       >
-                        <div
-                          className="aspect-video rounded-lg mb-1.5 relative overflow-hidden border border-black/10"
-                          style={{ background: t.previewGradient }}
-                        >
+                        <div className="aspect-video rounded-lg mb-1.5 relative overflow-hidden border border-black/10">
+                          <ThemeDesktopMiniPreview theme={t} compact />
                           <button
                             type="button"
                             onClick={async (e) => {
@@ -617,14 +615,14 @@ export const CozySettingsStudioModal: React.FC = () => {
                               await commands.toggleFavoriteTheme(t.id);
                               await refreshBootstrap();
                             }}
-                            className={`absolute top-1.5 left-1.5 p-1 rounded-full bg-black/45 cursor-pointer ${
+                            className={`absolute top-1.5 left-1.5 p-1 rounded-full bg-black/45 cursor-pointer z-10 ${
                               fav ? 'text-amber-300' : 'text-white/75 hover:text-white'
                             }`}
                           >
                             <Star className={`w-3 h-3 ${fav ? 'fill-current' : ''}`} />
                           </button>
                           {active && (
-                            <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[var(--accent-primary)] text-white flex items-center justify-center shadow">
+                            <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[var(--accent-primary)] text-white flex items-center justify-center shadow z-10">
                               <Check className="w-3 h-3" />
                             </span>
                           )}
@@ -934,149 +932,8 @@ export const CozySettingsStudioModal: React.FC = () => {
               </div>
             )}
 
-            {/* TAB 4: PET & ANIMASI (PRO PIXEL-ART SPRITE ENGINE) */}
-            {studioTab === 'pets' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div>
-                    <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
-                      Single Hero Pro Pixel-Art Pet (Terverifikasi CC0 / Free Commercial)
-                    </div>
-                    <div className="text-[11px] text-[var(--text-secondary)]">
-                      Hanya 1 hewan utama menapak tajam di pinggir meja (pixel scaling bulat + contact shadow) agar kanvas tetap elegan.
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={petEnabled}
-                      onChange={(e) => {
-                        setPetEnabled(e.target.checked);
-                        void savePetConfig({ is_enabled: e.target.checked });
-                      }}
-                    />
-                    Tampilkan Pet
-                  </label>
-                </div>
-
-                {/* Curated Pixel-Art Pet Packs Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {PRO_PET_PACKS.map((pk) => {
-                    const selected = petSpecies === pk.packId || petSpecies === pk.legacySpeciesAlias;
-                    return (
-                      <button
-                        key={pk.packId}
-                        type="button"
-                        onClick={() => {
-                          setPetSpecies(pk.packId);
-                          void savePetConfig({ pet_species: pk.packId, is_enabled: true });
-                        }}
-                        className={`p-3 rounded-xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-all ${
-                          selected
-                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
-                            : 'border-[var(--border-subtle)] bg-[var(--surface-widget)] hover:border-[var(--accent-primary)]/45'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold truncate">{pk.displayName}</div>
-                          <div className="text-[10px] text-[var(--text-secondary)] truncate">{pk.authorCredit}</div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/15 text-emerald-700 shrink-0">
-                          {pk.licenseCode}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-interactive)]/35">
-                  <label className="block">
-                    <span className="text-[11px] font-bold block mb-1">Nama Pet</span>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={petName}
-                        onChange={(e) => setPetName(e.target.value)}
-                        className="flex-1 px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border-subtle)] bg-[var(--surface-widget)]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void savePetConfig()}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[var(--accent-primary)] text-white cursor-pointer"
-                      >
-                        Simpan
-                      </button>
-                    </div>
-                  </label>
-
-                  <label className="block">
-                    <span className="text-[11px] font-bold block mb-1">Skala Pixel Bulat ({petScale.toFixed(1)}×)</span>
-                    <input
-                      type="range"
-                      min={0.8}
-                      max={1.6}
-                      step={0.2}
-                      value={petScale}
-                      onChange={(e) => setPetScale(Number(e.target.value))}
-                      onMouseUp={() => void savePetConfig({ scale: petScale })}
-                      className="w-full accent-[var(--accent-primary)]"
-                    />
-                  </label>
-
-                  <label className="block">
-                    <span className="text-[11px] font-bold block mb-1">Frekuensi Balon Emote</span>
-                    <select
-                      value={petEmoteFreq}
-                      onChange={(e) => {
-                        setPetEmoteFreq(e.target.value);
-                        void savePetConfig({ emote_frequency: e.target.value });
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border-subtle)] bg-[var(--surface-widget)]"
-                    >
-                      <option value="subtle">Kalem (Jarang)</option>
-                      <option value="normal">Normal</option>
-                      <option value="chatty">Ceria</option>
-                    </select>
-                  </label>
-                </div>
-
-                <div className="flex flex-wrap gap-4 text-xs font-semibold">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={petSleepFocus}
-                      onChange={(e) => {
-                        setPetSleepFocus(e.target.checked);
-                        void savePetConfig({ sleep_during_focus: e.target.checked });
-                      }}
-                    />
-                    Tidur tenang saat Pomodoro berjalan
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={petShowEmotes}
-                      onChange={(e) => {
-                        setPetShowEmotes(e.target.checked);
-                        void savePetConfig({ show_emote_bubbles: e.target.checked });
-                      }}
-                    />
-                    Balon emote mini
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={animationsEnabled}
-                      onChange={(e) => {
-                        setAnimationsEnabled(e.target.checked);
-                        void savePersonalization({ animations_enabled: e.target.checked });
-                      }}
-                    />
-                    Animasi wallpaper &amp; partikel cuaca aktif
-                  </label>
-                </div>
-              </div>
-            )}
+            {/* TAB 4: PET & ANIMASI (STUDIO VECTOR & 32-BIT PIXEL CUSTOMIZER) */}
+            {studioTab === 'pets' && <PetCustomizationStudio compact />}
 
             {/* TAB 5: FOTO & POSTER */}
             {studioTab === 'photos' && (

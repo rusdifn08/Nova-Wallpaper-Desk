@@ -1216,7 +1216,7 @@ pub async fn get_wellness_summary(pool: &SqlitePool) -> Result<WellnessSummary, 
 
     let profile = get_profile(pool).await?;
     let water_today: f64 = sqlx::query_scalar(
-        "SELECT COALESCE(SUM(value_numeric), 0.0) FROM wellness_logs WHERE log_type = 'water' AND recorded_at >= ?1"
+        "SELECT COALESCE(SUM(value_numeric), 0.0) FROM wellness_logs WHERE log_type IN ('water', 'water_ml') AND recorded_at >= ?1"
     )
     .bind(start_of_day)
     .fetch_one(pool)

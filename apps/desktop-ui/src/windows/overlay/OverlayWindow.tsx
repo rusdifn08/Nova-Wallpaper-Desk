@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AppWindow,
-  CalendarDays,
-  Eye,
   LayoutGrid,
   Pause,
   Play,
@@ -11,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { commands, type HitboxRect } from '../../bindings';
+import { WellnessAndReminderStack } from '../../components/ui/AutoDismissToastCard';
 import { RoamingAnimalsLayer } from '../../companions/RoamingAnimalsLayer';
 import { applySkinToDocument } from '../../design-system/applySkin';
 import { useMochiStore } from '../../store/useMochiStore';
@@ -42,9 +41,6 @@ export const OverlayWindow: React.FC = () => {
     lastCompletedTaskStamp,
     editLayoutMode,
     setEditLayoutMode,
-    clearDistraction,
-    clearWellnessReminder,
-    clearCalendarReminder,
     setCompanionBubble,
   } = useMochiStore();
 
@@ -61,6 +57,32 @@ export const OverlayWindow: React.FC = () => {
   useEffect(() => {
     applySkinToDocument(themeDef, settings, profile?.animations_enabled !== false);
   }, [themeDef, settings, profile?.animations_enabled]);
+
+  // Auto-close overlay drawers when pressing Escape or clicking outside
+  useEffect(() => {
+    if (activeDrawer === 'none') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveDrawer('none');
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.closest('[data-overlay-hitbox="hud_command_dock"]') ||
+          target.closest('[data-overlay-hitbox="hud_apps_drawer"]') ||
+          target.closest('[data-overlay-hitbox="hud_utility_drawer"]'))
+      ) {
+        return;
+      }
+      setActiveDrawer('none');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [activeDrawer]);
 
   // Sync exact bounding boxes of compact overlay interactive elements to Rust so empty space stays 100% click-through!
   useEffect(() => {
@@ -157,7 +179,7 @@ export const OverlayWindow: React.FC = () => {
         />
       )}
 
-      {/* Single Pro Pixel-Art Sprite Pet grounded cleanly on the Desk Ledge */}
+      {/* Single Pro Studio Vector / Pixel-Art Pet grounded cleanly on the Desk Ledge */}
       {roamingPet?.is_enabled && (
         <ProPetCanvas
           config={roamingPet}
@@ -166,6 +188,7 @@ export const OverlayWindow: React.FC = () => {
           animationsEnabled={profile?.animations_enabled !== false}
           celebrateStamp={lastCompletedTaskStamp}
           language={settings.accessibility.language}
+          onOpenCustomize={() => void commands.openDashboardWithView('companions')}
           onReportHitbox={(rect) => {
             roamingPetBoxRef.current = rect;
           }}
@@ -321,102 +344,8 @@ export const OverlayWindow: React.FC = () => {
         />
       </div>
 
-      {/* Gentle Distraction Shield Peek Nudge */}
-      {activeDistraction && (
-        <div
-          data-overlay-hitbox="distraction_nudge"
-          className="pointer-events-auto absolute bottom-20 right-6 z-40 w-72 p-3.5 rounded-2xl mochi-widget-surface border-2 border-[var(--accent-primary)] shadow-xl"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="text-xs font-bold text-[var(--accent-primary)]">
-              Psst! Stay Cozy &amp; Focused
-            </div>
-            <button type="button" onClick={clearDistraction} className="opacity-60 hover:opacity-100 cursor-pointer">
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Detected <strong>{activeDistraction.app_name}</strong> while{' '}
-            {Math.ceil(activeDistraction.remaining_pomo_sec / 60)}m remain in your focus session.
-          </p>
-          <div className="flex gap-2 mt-2.5">
-            <button
-              type="button"
-              onClick={clearDistraction}
-              className="flex-1 py-1.5 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-semibold cursor-pointer"
-            >
-              Back to Focus
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await commands.snoozeDistractionShield(5);
-                clearDistraction();
-              }}
-              className="px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-medium cursor-pointer"
-            >
-              Snooze 5m
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Gentle Wellness Corner Reminder */}
-      {activeWellnessReminder && (
-        <div
-          data-overlay-hitbox="wellness_nudge"
-          className="pointer-events-auto absolute bottom-20 left-5 z-40 w-72 p-3 rounded-2xl mochi-widget-surface border border-[var(--accent-secondary)] shadow-lg"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold flex items-center gap-1.5 text-[var(--accent-secondary)]">
-              <Eye className="w-3.5 h-3.5" /> {activeWellnessReminder.title}
-            </span>
-            <button type="button" onClick={clearWellnessReminder} className="opacity-60 hover:opacity-100 cursor-pointer">
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">{activeWellnessReminder.message}</p>
-          <button
-            type="button"
-            onClick={async () => {
-              if (activeWellnessReminder.reminder_type === 'water') {
-                await commands.logWellness('water', 250);
-              } else if (activeWellnessReminder.reminder_type === 'eye_care') {
-                await commands.logWellness('eye_care', 20);
-              } else if (activeWellnessReminder.reminder_type === 'stretch') {
-                await commands.logWellness('stretch', 30);
-              }
-              clearWellnessReminder();
-            }}
-            className="mt-2 px-3 py-1 rounded-xl bg-[var(--accent-secondary)] text-white text-xs font-semibold cursor-pointer"
-          >
-            Done!
-          </button>
-        </div>
-      )}
-
-      {/* Gentle Calendar Event Reminder Nudge */}
-      {activeCalendarReminder && (
-        <div
-          data-overlay-hitbox="calendar_reminder_nudge"
-          className="pointer-events-auto absolute bottom-24 left-5 z-40 w-72 p-3 rounded-2xl mochi-widget-surface border border-[var(--accent-primary)] shadow-lg"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold flex items-center gap-1.5 text-[var(--accent-primary)]">
-              <CalendarDays className="w-3.5 h-3.5" /> Pengingat Agenda
-            </span>
-            <button type="button" onClick={clearCalendarReminder} className="opacity-60 hover:opacity-100 cursor-pointer">
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="text-xs font-extrabold mt-1">{activeCalendarReminder.title}</div>
-          <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-            {activeCalendarReminder.minutes_until <= 1
-              ? 'Dimulai sekarang!'
-              : `Dimulai dalam ${activeCalendarReminder.minutes_until} menit`}
-          </div>
-        </div>
-      )}
+      {/* Unified Auto-Dismiss Reminder & Wellness Stack (Hydration, Posture Stretch, Eye Care, Calendar, Focus Shield) */}
+      <WellnessAndReminderStack className="fixed bottom-16 right-5 z-40" withOverlayHitbox />
 
       {showBreathing && (
         <div data-overlay-hitbox="breathing_modal" className="pointer-events-auto">

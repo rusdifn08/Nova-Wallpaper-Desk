@@ -5,6 +5,7 @@ import {
   Droplets,
   LayoutGrid,
   Palette,
+  PawPrint,
   SlidersHorizontal,
   StickyNote,
   Wand2,
@@ -37,6 +38,7 @@ interface DesktopContextMenuProps {
   onQuickAddPhoto: () => Promise<void>;
   onQuickWater: () => Promise<void>;
   onOpenThemePicker: () => void;
+  onOpenPetCustomizer?: () => void;
   onTidyLayout: () => Promise<void>;
   onToggleEditMode: () => void;
   editLayoutMode: boolean;
@@ -54,6 +56,7 @@ export const DesktopContextMenu: React.FC<DesktopContextMenuProps> = ({
   onQuickAddPhoto,
   onQuickWater,
   onOpenThemePicker,
+  onOpenPetCustomizer,
   onTidyLayout,
   onToggleEditMode,
   editLayoutMode,
@@ -176,6 +179,19 @@ export const DesktopContextMenu: React.FC<DesktopContextMenuProps> = ({
           <Palette className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
           <span>Ganti Tema Cepat</span>
         </button>
+        {onOpenPetCustomizer && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenPetCustomizer();
+            }}
+            className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-[var(--surface-interactive)] text-xs font-semibold text-left cursor-pointer"
+          >
+            <PawPrint className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Kustomisasi Kucing &amp; Hewan</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={async () => {

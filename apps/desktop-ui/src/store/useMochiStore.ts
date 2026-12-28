@@ -147,6 +147,7 @@ interface MochiStoreState {
   clearDistraction: () => void;
   clearWellnessReminder: () => void;
   clearCalendarReminder: () => void;
+  triggerWellnessPreview: (kind: 'water' | 'stretch' | 'eye_care') => void;
   setCompanionBubble: (mood: CompanionMoodState, speech: string | null, durationMs?: number) => void;
 }
 
@@ -395,6 +396,18 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
       events.workspaceDataChangedEvent.listen(() => {
         get().refreshBootstrap();
       });
+
+      window.addEventListener('storage', (e: StorageEvent) => {
+        if (e.key !== 'novadesk_preview_reminder_v1' || !e.newValue) return;
+        try {
+          const parsed = JSON.parse(e.newValue) as { payload?: WellnessReminderEvent };
+          if (parsed?.payload) {
+            set({ activeWellnessReminder: parsed.payload });
+          }
+        } catch {
+          // ignore corrupt preview payload
+        }
+      });
     }
   },
 
@@ -430,6 +443,35 @@ export const useMochiStore = create<MochiStoreState>((set, get) => ({
   clearDistraction: () => set({ activeDistraction: null }),
   clearWellnessReminder: () => set({ activeWellnessReminder: null }),
   clearCalendarReminder: () => set({ activeCalendarReminder: null }),
+  triggerWellnessPreview: (kind) => {
+    const payload: WellnessReminderEvent =
+      kind === 'water'
+        ? {
+            reminder_type: 'water',
+            title: 'Waktunya Hidrasi Segar',
+            message: 'Minum seteguk air putih agar fokus tetap tajam (+250ml).',
+          }
+        : kind === 'stretch'
+        ? {
+            reminder_type: 'stretch',
+            title: 'Postur & Peregangan Bahu',
+            message: 'Tegakkan punggung & putar bahu perlahan selama 20 detik.',
+          }
+        : {
+            reminder_type: 'eye_care',
+            title: 'Istirahat Mata 20-20-20',
+            message: 'Alihkan pandangan ke objek jauh selama 20 detik agar mata rileks.',
+          };
+    set({ activeWellnessReminder: payload });
+    try {
+      localStorage.setItem(
+        'novadesk_preview_reminder_v1',
+        JSON.stringify({ kind, ts: Date.now(), payload }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  },
 
   setCompanionBubble: (mood, speech, durationMs = 4500) => {
     if (speechTimeout) clearTimeout(speechTimeout);

@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  Activity,
   Check,
   Coins,
   Download,
+  Droplets,
   Eye,
   EyeOff,
   Heart,
@@ -27,8 +29,9 @@ import {
 } from 'lucide-react';
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 import { commands, type AppSettings, type LayerVisibility } from '../../bindings';
-import { CompanionAvatar } from '../../companions/CompanionAvatar';
+import { savePopupPrefs, usePopupPrefs } from '../../components/ui/AutoDismissToastCard';
 import { useMochiStore } from '../../store/useMochiStore';
+import { PetCustomizationStudio } from '../../widgets/roaming-pet/PetCustomizationStudio';
 import { LAUNCH_THEMES } from '../../themes/themeCatalog';
 import {
   DEFAULT_WIDGET_SIZES,
@@ -562,34 +565,16 @@ export const ThemesAndProfilesSection: React.FC = () => {
 // 9. COMPANIONS, ROAMING ANIMALS, COZY SHOP & ACHIEVEMENTS
 // ============================================================================
 export const CompanionsAndShopSection: React.FC = () => {
-  const { profile, inventory, shopCatalog, achievements, settings, updateSettings } = useMochiStore();
+  const { profile, inventory, shopCatalog, achievements, settings } = useMochiStore();
   const [shopMsg, setShopMsg] = useState<string | null>(null);
 
-  const equippedItems = useMemo(
-    () => inventory.filter((i) => i.is_equipped).map((i) => i.item_key),
-    [inventory],
-  );
+  useEffect(() => {
+    if (!shopMsg) return;
+    const t = window.setTimeout(() => setShopMsg(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [shopMsg]);
 
   if (!settings) return null;
-
-  const companions = [
-    { id: 'mochi_cat', name: 'Mochi Cat' },
-    { id: 'shiba_inu', name: 'Shiba Inu' },
-    { id: 'capybara', name: 'Capybara' },
-    { id: 'axolotl', name: 'Axolotl' },
-    { id: 'red_panda', name: 'Red Panda' },
-    { id: 'little_ghost', name: 'Little Ghost' },
-  ];
-
-  const animalToggles: { key: keyof AppSettings['animals']; label: string; desc: string }[] = [
-    { key: 'roaming_cat', label: 'Roaming Calico / Mochi Cat', desc: 'Walks peacefully across your desk & taskbar' },
-    { key: 'waddling_ducklings', label: 'Waddling Ducklings', desc: 'Cute yellow ducklings waddling along the bottom edge' },
-    { key: 'hopping_shiba', label: 'Hopping Shiba Pup', desc: 'Cheerful bouncing shiba pup' },
-    { key: 'butterflies', label: 'Fluttering Butterflies', desc: 'Pastel butterflies drifting gently in the air' },
-    { key: 'koi_fish', label: 'Swimming Koi Fish', desc: 'Graceful koi swimming in wallpaper water zones' },
-    { key: 'blinking_owl', label: 'Perching Blinking Owl', desc: 'Wise cozy owl watching from the top corner' },
-    { key: 'fireflies', label: 'Glowing Fireflies', desc: 'Warm evening firefly ambiance' },
-  ];
 
   const buyOrEquip = async (itemKey: string, owned: boolean) => {
     setShopMsg(null);
@@ -600,146 +585,16 @@ export const CompanionsAndShopSection: React.FC = () => {
       if (res.status === 'error') {
         setShopMsg(res.error.message);
       } else {
-        setShopMsg('Unlocked! Click Equip to wear it.');
+        setShopMsg('Berhasil dibuka! Klik Equip untuk memasangnya.');
       }
     }
   };
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Live Companion Preview & Roaming Animals Studio */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="mochi-widget-surface p-5 flex flex-col items-center justify-center gap-3">
-          <CompanionAvatar
-            species={settings.animals.primary_companion || profile?.active_companion_id || 'mochi_cat'}
-            moodState="idle"
-            equippedItems={equippedItems}
-            pointerNorm={{ x: 0.5, y: 0.5 }}
-            speechBubble="Click me to pet! ~"
-            onPet={() => commands.petCompanion()}
-          />
-          <div className="text-center">
-            <div className="text-sm font-bold">Primary Companion</div>
-            <select
-              value={settings.animals.primary_companion}
-              onChange={(e) =>
-                updateSettings({
-                  ...settings,
-                  animals: { ...settings.animals, primary_companion: e.target.value },
-                })
-              }
-              className="mt-2 px-3 py-1.5 rounded-xl bg-[var(--surface-interactive)] text-xs font-semibold outline-none"
-            >
-              {companions.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="lg:col-span-2 mochi-widget-surface p-4 flex flex-col gap-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="text-sm font-bold flex items-center gap-1.5">
-              <Heart className="w-4 h-4 text-[var(--accent-primary)]" /> Moving Animals &amp; Animated Assets
-            </div>
-            <div className="flex gap-3 text-xs">
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.animals.show_on_wallpaper}
-                  onChange={(e) =>
-                    updateSettings({
-                      ...settings,
-                      animals: { ...settings.animals, show_on_wallpaper: e.target.checked },
-                    })
-                  }
-                />
-                Show on Wallpaper
-              </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.animals.show_on_overlay}
-                  onChange={(e) =>
-                    updateSettings({
-                      ...settings,
-                      animals: { ...settings.animals, show_on_overlay: e.target.checked },
-                    })
-                  }
-                />
-                Show on Always-On-Top Overlay
-              </label>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {animalToggles.map((at) => (
-              <label
-                key={at.key}
-                className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--surface-interactive)]/60 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  checked={Boolean(settings.animals[at.key])}
-                  onChange={(e) =>
-                    updateSettings({
-                      ...settings,
-                      animals: { ...settings.animals, [at.key]: e.target.checked },
-                    })
-                  }
-                />
-                <div>
-                  <div className="text-xs font-bold">{at.label}</div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">{at.desc}</div>
-                </div>
-              </label>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 pt-1">
-            <div>
-              <label className="text-xs font-semibold">
-                Movement Speed ({settings.animals.movement_speed.toFixed(1)}x)
-              </label>
-              <input
-                type="range"
-                min={0.3}
-                max={2.0}
-                step={0.1}
-                value={settings.animals.movement_speed}
-                onChange={(e) =>
-                  updateSettings({
-                    ...settings,
-                    animals: { ...settings.animals, movement_speed: parseFloat(e.target.value) },
-                  })
-                }
-                className="w-full accent-[var(--accent-primary)]"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold">
-                Creature Count / Density ({settings.animals.animal_density})
-              </label>
-              <input
-                type="range"
-                min={1}
-                max={10}
-                step={1}
-                value={settings.animals.animal_density}
-                onChange={(e) =>
-                  updateSettings({
-                    ...settings,
-                    animals: { ...settings.animals, animal_density: Number(e.target.value) },
-                  })
-                }
-                className="w-full accent-[var(--accent-secondary)]"
-              />
-            </div>
-          </div>
-        </div>
+      {/* Upgraded Studio Vector & 32-Bit Pixel Pet Customization Engine */}
+      <div className="mochi-widget-surface p-4">
+        <PetCustomizationStudio />
       </div>
 
       {/* Cozy Local Shop */}
@@ -1028,7 +883,9 @@ export const CompleteSettingsSection: React.FC = () => {
     workArea,
     updateSettings,
     refreshBootstrap,
+    triggerWellnessPreview,
   } = useMochiStore();
+  const popupPrefs = usePopupPrefs();
   const [tab, setTab] = useState<'kartu' | 'overlay' | 'fokus' | 'backup'>('kartu');
   const [cardFilter, setCardFilter] = useState<'all' | 'active' | 'hidden'>('all');
   const [cardSearch, setCardSearch] = useState('');
@@ -1825,6 +1682,136 @@ export const CompleteSettingsSection: React.FC = () => {
 
       {tab === 'fokus' && (
       <div className="flex flex-col gap-4">
+        {/* Pop-up & Pengingat Otomatis (Auto-Dismiss) */}
+        <div className="mochi-widget-surface p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <div className="text-sm font-bold">Pop-up &amp; Pengingat Otomatis (Auto-Dismiss)</div>
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                Hidrasi, Postur Stretch, Mata 20-20-20, Agenda &amp; Perisai Fokus hilang otomatis sesuai durasi.
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => triggerWellnessPreview('water')}
+                className="px-2.5 py-1 rounded-xl bg-sky-500/15 border border-sky-500/35 text-sky-600 dark:text-sky-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-sky-500 hover:text-white transition-colors"
+              >
+                <Droplets className="w-3 h-3" /> Tes Hidrasi
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerWellnessPreview('stretch')}
+                className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-600 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-emerald-500 hover:text-white transition-colors"
+              >
+                <Activity className="w-3 h-3" /> Tes Postur
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerWellnessPreview('eye_care')}
+                className="px-2.5 py-1 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-600 dark:text-cyan-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-cyan-500 hover:text-white transition-colors"
+              >
+                <Eye className="w-3 h-3" /> Tes Mata
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="flex flex-col gap-1.5">
+              <span className="font-bold text-[11px] text-[var(--text-secondary)]">
+                Durasi Tutup Otomatis
+              </span>
+              <div className="flex items-center gap-1.5">
+                {[5, 9, 15, 25].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => savePopupPrefs({ autoDismissSec: sec })}
+                    className={`px-3 py-1.5 rounded-xl font-bold tabular-nums cursor-pointer border transition-colors ${
+                      popupPrefs.autoDismissSec === sec
+                        ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-white'
+                        : 'bg-[var(--surface-interactive)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {sec}d
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[var(--surface-interactive)]/65 border border-[var(--border-subtle)] cursor-pointer self-end">
+              <input
+                type="checkbox"
+                checked={popupPrefs.pauseOnHover}
+                onChange={(e) => savePopupPrefs({ pauseOnHover: e.target.checked })}
+              />
+              <div>
+                <div className="text-xs font-bold">Jeda saat kursor diarahkan ke pop-up</div>
+                <div className="text-[10.5px] text-[var(--text-secondary)]">
+                  Lanjut menutup otomatis begitu kursor menjauh
+                </div>
+              </div>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">
+            <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--surface-interactive)]/50 cursor-pointer">
+              <span className="font-bold flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={settings.wellness.water_reminder_enabled}
+                  onChange={(e) =>
+                    void updateSettings({
+                      ...settings,
+                      wellness: { ...settings.wellness, water_reminder_enabled: e.target.checked },
+                    })
+                  }
+                />
+                Hidrasi
+              </span>
+              <span className="text-[10.5px] text-[var(--text-muted)] tabular-nums">
+                {settings.wellness.water_interval_minutes}m
+              </span>
+            </label>
+
+            <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--surface-interactive)]/50 cursor-pointer">
+              <span className="font-bold flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={settings.wellness.stretch_reminder_enabled}
+                  onChange={(e) =>
+                    void updateSettings({
+                      ...settings,
+                      wellness: { ...settings.wellness, stretch_reminder_enabled: e.target.checked },
+                    })
+                  }
+                />
+                Postur Stretch
+              </span>
+              <span className="text-[10.5px] text-[var(--text-muted)] tabular-nums">
+                {settings.wellness.stretch_interval_minutes}m
+              </span>
+            </label>
+
+            <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--surface-interactive)]/50 cursor-pointer">
+              <span className="font-bold flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={settings.wellness.eye_care_20_20_20}
+                  onChange={(e) =>
+                    void updateSettings({
+                      ...settings,
+                      wellness: { ...settings.wellness, eye_care_20_20_20: e.target.checked },
+                    })
+                  }
+                />
+                Mata 20-20-20
+              </span>
+              <span className="text-[10.5px] text-[var(--text-muted)] tabular-nums">20m</span>
+            </label>
+          </div>
+        </div>
+
         <div className="mochi-widget-surface p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="text-sm font-bold">Mode Hemat Baterai (Windows EcoQoS)</div>

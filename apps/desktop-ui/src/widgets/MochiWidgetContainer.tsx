@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GripVertical, Layers, Lock, Unlock, X } from 'lucide-react';
+import { GripVertical, Layers, Lock, Maximize2, SunMedium, Unlock, X } from 'lucide-react';
 import { commands, type WidgetInstance } from '../bindings';
 import { RedBinderClipSvg, StarPushPinSvg } from '../components/craft/CraftHardware';
 import { snapToPegboard } from '../engine/pegboard/PegboardSnapSolver';
 import { PEG_PREVIEW_EVENT, type PegPreviewEventDetail } from '../engine/pegboard/PegboardWallSurface';
 import { resolveDragPhysicsStrategy, type DropFxKind } from '../engine/physics/DragPhysicsEngine';
 import {
+  DEFAULT_WIDGET_SIZES,
   clampDragAgainstObstacles,
   clampResizeAgainstObstacles,
   findFirstCollision,
@@ -494,10 +495,65 @@ export const MochiWidgetContainer: React.FC<MochiWidgetContainerProps> = ({
           type="button"
           onPointerDown={startDrag}
           title={`Geser ${title}`}
-          className="p-1 rounded-full hover:bg-[var(--surface-interactive)] flex items-center gap-1"
+          className="px-1 py-0.5 rounded-full hover:bg-[var(--surface-interactive)] flex items-center gap-1"
           style={{ cursor: canManipulate ? 'grab' : 'default' }}
         >
-          <GripVertical className="w-3 h-3 opacity-80" />
+          <GripVertical className="w-3 h-3 opacity-80 shrink-0" />
+          <span className="text-[10px] font-bold max-w-[96px] truncate text-[var(--text-primary)]">
+            {title}
+          </span>
+        </button>
+        {canManipulate && (
+          <button
+            type="button"
+            title="Kembalikan ke ukuran ideal (Fit)"
+            onClick={(e) => {
+              e.stopPropagation();
+              const ideal = DEFAULT_WIDGET_SIZES[widget.widget_type] ?? { w: 280, h: 204 };
+              const vpW = Math.max(640, window.innerWidth || 1280);
+              const vpH = Math.max(480, window.innerHeight || 720);
+              const others: GridRect[] = [
+                ...siblingWidgets
+                  .filter((s) => s.id !== widget.id)
+                  .map((s) => ({ x: s.pos_x, y: s.pos_y, w: s.width, h: s.height })),
+                ...extraObstacles,
+              ];
+              const fitted = resolveNonOverlappingRect(
+                { x: widget.pos_x, y: widget.pos_y, w: ideal.w, h: ideal.h },
+                others,
+                { width: vpW, height: vpH },
+                12,
+              );
+              onUpdateWidget({
+                ...widget,
+                pos_x: fitted.x,
+                pos_y: fitted.y,
+                width: fitted.w,
+                height: fitted.h,
+                updated_at: Math.floor(Date.now() / 1000),
+              });
+            }}
+            className="p-1 rounded-full hover:bg-[var(--surface-interactive)] cursor-pointer"
+          >
+            <Maximize2 className="w-3 h-3" />
+          </button>
+        )}
+        <button
+          type="button"
+          title={`Ubah transparansi kartu (${Math.round(widget.opacity * 100)}%)`}
+          onClick={(e) => {
+            e.stopPropagation();
+            const nextOpacity =
+              widget.opacity >= 0.94 ? 0.86 : widget.opacity >= 0.8 ? 0.72 : 0.98;
+            onUpdateWidget({
+              ...widget,
+              opacity: nextOpacity,
+              updated_at: Math.floor(Date.now() / 1000),
+            });
+          }}
+          className="p-1 rounded-full hover:bg-[var(--surface-interactive)] cursor-pointer"
+        >
+          <SunMedium className="w-3 h-3" />
         </button>
         {onBringToFront && (
           <button
