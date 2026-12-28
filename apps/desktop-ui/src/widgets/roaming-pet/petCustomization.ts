@@ -9,10 +9,18 @@ export type PetSpeciesId =
   | 'midnight_void'
   | 'siamese_cat'
   | 'shiba_inu'
+  | 'corgi_pup'
   | 'capybara'
   | 'red_panda'
   | 'pastel_bunny'
-  | 'woodland_fox';
+  | 'woodland_fox'
+  | 'axolotl'
+  | 'snow_owl'
+  | 'penguin_chick'
+  | 'golden_duck'
+  | 'baby_dragon';
+
+export type PetLocomotion = 'quadruped' | 'hop' | 'waddle' | 'flutter';
 
 export type PetCoatPresetId =
   | 'original'
@@ -69,6 +77,7 @@ export interface PetCustomProfile {
   neckwear: PetNeckwearId;
   aura: PetAuraId;
   behaviorMode: PetBehaviorMode;
+  petSoundsEnabled: boolean;
   ambientColorMode: AmbientCritterColorMode;
   ambientScale: number;
 }
@@ -93,8 +102,10 @@ export interface StudioPetSpeciesMeta {
   id: PetSpeciesId;
   legacyPackId: string;
   name: string;
-  group: 'cat' | 'friend';
+  group: 'cat' | 'mammal' | 'unique';
   subtitle: string;
+  voiceSfx: string;
+  locomotion: PetLocomotion;
   defaultColors: {
     coat: string;
     coatShade: string;
@@ -114,6 +125,8 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     name: 'Kucing Mochi',
     group: 'cat',
     subtitle: 'Lembut & bulat dengan telinga blush',
+    voiceSfx: 'cat_meow',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#FFF5EB',
       coatShade: '#E6D3C3',
@@ -131,6 +144,8 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     name: 'Kucing Oren Tabby',
     group: 'cat',
     subtitle: 'Belang jahe klasik & ekor bercincin',
+    voiceSfx: 'cat_meow',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#F39C45',
       coatShade: '#CC7324',
@@ -148,6 +163,8 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     name: 'Kucing Kaliko',
     group: 'cat',
     subtitle: 'Belang tiga warna krem, oranye & arang',
+    voiceSfx: 'cat_meow',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#FFFBF5',
       coatShade: '#E5DDD1',
@@ -165,6 +182,8 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     name: 'Kucing Hitam Void',
     group: 'cat',
     subtitle: 'Hitam elegan dengan mata emas menyala',
+    voiceSfx: 'mascot_purr',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#27272E',
       coatShade: '#17171D',
@@ -182,6 +201,8 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     name: 'Kucing Siam',
     group: 'cat',
     subtitle: 'Wajah cokelat anggun & mata biru safir',
+    voiceSfx: 'cat_meow',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#F4EAE0',
       coatShade: '#D7C4B4',
@@ -197,8 +218,10 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     id: 'shiba_inu',
     legacyPackId: 'luizmelo_dog_akita',
     name: 'Shiba Inu',
-    group: 'friend',
+    group: 'mammal',
     subtitle: 'Ekor sabit melengkung & alis ceria',
+    voiceSfx: 'pet_dog_bark',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#E5954E',
       coatShade: '#BC6D2E',
@@ -211,11 +234,32 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     },
   },
   {
+    id: 'corgi_pup',
+    legacyPackId: 'luizmelo_dog_akita',
+    name: 'Welsh Corgi',
+    group: 'mammal',
+    subtitle: 'Telinga radar lebar & kaki mungil lincah',
+    voiceSfx: 'pet_dog_bark',
+    locomotion: 'quadruped',
+    defaultColors: {
+      coat: '#ECA253',
+      coatShade: '#C97B2F',
+      belly: '#FFFBF3',
+      markings: '#FFFFFF',
+      earInner: '#F6B4B8',
+      eye: '#241812',
+      nose: '#1F1815',
+      cheek: '#FFADBC',
+    },
+  },
+  {
     id: 'capybara',
     legacyPackId: 'niffirg_capybara',
     name: 'Kapibara Santai',
-    group: 'friend',
+    group: 'mammal',
     subtitle: 'Moncong lembut & pembawaan super kalem',
+    voiceSfx: 'pet_axolotl_bloop',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#A47148',
       coatShade: '#7F5539',
@@ -231,8 +275,10 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     id: 'red_panda',
     legacyPackId: 'elthen_fox',
     name: 'Panda Merah',
-    group: 'friend',
+    group: 'mammal',
     subtitle: 'Ekor tebal bergaris & pipi putih manis',
+    voiceSfx: 'pet_fox_yip',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#D95E32',
       coatShade: '#A9411E',
@@ -248,8 +294,10 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     id: 'pastel_bunny',
     legacyPackId: 'duckhive_bunny',
     name: 'Kelinci Pastel',
-    group: 'friend',
-    subtitle: 'Telinga panjang kenyal & ekor kapas',
+    group: 'mammal',
+    subtitle: 'Telinga panjang kenyal & lompatan ringan',
+    voiceSfx: 'pet_bunny_hop',
+    locomotion: 'hop',
     defaultColors: {
       coat: '#FFF5F8',
       coatShade: '#E8D5DC',
@@ -265,8 +313,10 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
     id: 'woodland_fox',
     legacyPackId: 'elthen_fox',
     name: 'Rubah Hutan',
-    group: 'friend',
+    group: 'mammal',
     subtitle: 'Telinga lancip & ekor ujung salju',
+    voiceSfx: 'pet_fox_yip',
+    locomotion: 'quadruped',
     defaultColors: {
       coat: '#E76A2E',
       coatShade: '#BA4C19',
@@ -276,6 +326,101 @@ export const STUDIO_PET_SPECIES: StudioPetSpeciesMeta[] = [
       eye: '#1C1615',
       nose: '#1C1615',
       cheek: '#FFADBC',
+    },
+  },
+  {
+    id: 'axolotl',
+    legacyPackId: 'niffirg_capybara',
+    name: 'Sakura Axolotl',
+    group: 'unique',
+    subtitle: 'Insang berbulu lentik & senyum imut',
+    voiceSfx: 'pet_axolotl_bloop',
+    locomotion: 'waddle',
+    defaultColors: {
+      coat: '#FBCFE8',
+      coatShade: '#F49FC6',
+      belly: '#FFF5FA',
+      markings: '#F43F5E',
+      earInner: '#FB7185',
+      eye: '#1E293B',
+      nose: '#EC4899',
+      cheek: '#F9A8D4',
+    },
+  },
+  {
+    id: 'snow_owl',
+    legacyPackId: 'duckhive_bunny',
+    name: 'Burung Hantu Salju',
+    group: 'unique',
+    subtitle: 'Sayap lembut mengepak & mata emas tenang',
+    voiceSfx: 'pet_owl_hoot',
+    locomotion: 'flutter',
+    defaultColors: {
+      coat: '#F8FAFC',
+      coatShade: '#CBD5E1',
+      belly: '#FFFFFF',
+      markings: '#94A3B8',
+      earInner: '#E2E8F0',
+      eye: '#1E293B',
+      nose: '#F59E0B',
+      cheek: '#FCA5A5',
+    },
+  },
+  {
+    id: 'penguin_chick',
+    legacyPackId: 'luizmelo_cat_tuxedo',
+    name: 'Penguin Mini',
+    group: 'unique',
+    subtitle: 'Jalan goyang menggemaskan & sirip lincah',
+    voiceSfx: 'pet_penguin_chirp',
+    locomotion: 'waddle',
+    defaultColors: {
+      coat: '#334155',
+      coatShade: '#1E293B',
+      belly: '#F8FAFC',
+      markings: '#475569',
+      earInner: '#94A3B8',
+      eye: '#0F172A',
+      nose: '#F97316',
+      cheek: '#FDA4AF',
+    },
+  },
+  {
+    id: 'golden_duck',
+    legacyPackId: 'duckhive_bunny',
+    name: 'Bebek Emas',
+    group: 'unique',
+    subtitle: 'Paruh oranye ceria & jalan lenggang',
+    voiceSfx: 'pet_duck_quack',
+    locomotion: 'waddle',
+    defaultColors: {
+      coat: '#FDE047',
+      coatShade: '#EAB308',
+      belly: '#FEF9C3',
+      markings: '#F59E0B',
+      earInner: '#FACC15',
+      eye: '#1F2937',
+      nose: '#F97316',
+      cheek: '#FDA4AF',
+    },
+  },
+  {
+    id: 'baby_dragon',
+    legacyPackId: 'elthen_fox',
+    name: 'Naga Awan Mini',
+    group: 'unique',
+    subtitle: 'Sayap kecil berkepak & tanduk mutiara',
+    voiceSfx: 'pet_dragon_chime',
+    locomotion: 'flutter',
+    defaultColors: {
+      coat: '#5EEAD4',
+      coatShade: '#2DD4BF',
+      belly: '#FEF3C7',
+      markings: '#0F766E',
+      earInner: '#FDE68A',
+      eye: '#134E4A',
+      nose: '#0D9488',
+      cheek: '#FCA5A5',
     },
   },
 ];
@@ -345,6 +490,7 @@ export const DEFAULT_PET_CUSTOM_PROFILE: PetCustomProfile = {
   neckwear: 'bell_collar',
   aura: 'none',
   behaviorMode: 'roam_free',
+  petSoundsEnabled: true,
   ambientColorMode: 'natural',
   ambientScale: 1.0,
 };
@@ -386,6 +532,10 @@ export function mapLegacyPackToSpecies(packOrSpecies: string | undefined): PetSp
 
 export function getSpeciesMeta(id: PetSpeciesId): StudioPetSpeciesMeta {
   return STUDIO_PET_SPECIES.find((s) => s.id === id) ?? STUDIO_PET_SPECIES[0];
+}
+
+export function getSpeciesVoiceCue(id: PetSpeciesId): string {
+  return getSpeciesMeta(id).voiceSfx;
 }
 
 function darkenHex(hex: string, factor = 0.78): string {

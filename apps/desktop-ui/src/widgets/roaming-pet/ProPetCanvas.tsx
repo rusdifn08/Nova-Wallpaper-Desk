@@ -1,10 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Sliders } from 'lucide-react';
+import {
+  Activity,
+  CalendarDays,
+  Check,
+  Droplets,
+  Eye,
+  Moon,
+  Pause,
+  Play,
+  ShieldAlert,
+  Sliders,
+  Timer,
+  X,
+} from 'lucide-react';
 import { commands, type PerformanceMode, type RoamingPetConfig } from '../../bindings';
+import { usePopupPrefs } from '../../components/ui/AutoDismissToastCard';
 import { useMochiStore } from '../../store/useMochiStore';
 import { getThemeDef } from '../../themes/themeCatalog';
 import {
   getSpeciesMeta,
+  getSpeciesVoiceCue,
   resolvePetColors,
   usePetCustomProfile,
 } from './petCustomization';
@@ -25,6 +40,105 @@ interface ProPetCanvasProps {
   onOpenCustomize?: () => void;
 }
 
+interface ActivePetBubble {
+  key: string;
+  kind: 'water' | 'stretch' | 'eye_care' | 'bedtime' | 'calendar' | 'distraction';
+  accent: string;
+  title: string;
+  message: string;
+  actionLabel: string;
+  guidedSec?: number;
+  onAction: () => Promise<void>;
+  onSecondary?: { label: string; onClick: () => Promise<void> };
+  onDismiss: () => void;
+}
+
+function pickDestinationX(curX: number, minX: number, maxX: number): number {
+  const span = Math.max(80, maxX - minX);
+  const third = span / 3;
+  const curZone = curX < minX + third ? 0 : curX < minX + third * 2 ? 1 : 2;
+  // 75% bias toward a DIFFERENT horizontal zone so the pet genuinely explores Left, Center & Right!
+  let targetZone = curZone;
+  if (Math.random() < 0.78) {
+    const others = [0, 1, 2].filter((z) => z !== curZone);
+    targetZone = others[Math.floor(Math.random() * others.length)];
+  } else {
+    targetZone = Math.floor(Math.random() * 3);
+  }
+  const zoneStart = minX + targetZone * third;
+  return Math.round(Math.max(minX, Math.min(maxX, zoneStart + Math.random() * third)));
+}
+
+function pickRandomAntic(
+  prev: StudioPetState,
+  justArrived: boolean,
+): { next: StudioPetState; durMs: number; speedFactor: number; needsTarget: boolean } {
+  const roll = Math.random();
+  let next: StudioPetState;
+
+  if (justArrived) {
+    // Arrived at a new spot across the screen: perform an expressive pose/antic!
+    if (roll < 0.16) next = 'sit';
+    else if (roll < 0.28) next = 'groom';
+    else if (roll < 0.40) next = 'stretch';
+    else if (roll < 0.52) next = 'sniff';
+    else if (roll < 0.64) next = 'play_ball';
+    else if (roll < 0.74) next = 'chase_butterfly';
+    else if (roll < 0.83) next = 'yawn';
+    else if (roll < 0.90) next = 'loaf';
+    else if (roll < 0.95) next = 'sleep';
+    else next = 'pounce';
+  } else {
+    // Ready to move or switch antic spontaneously!
+    if (roll < 0.30) next = 'walk';
+    else if (roll < 0.48) next = 'trot';
+    else if (roll < 0.59) next = 'zoomies';
+    else if (roll < 0.67) next = 'pounce';
+    else if (roll < 0.74) next = 'play_ball';
+    else if (roll < 0.81) next = 'chase_butterfly';
+    else if (roll < 0.87) next = 'stretch';
+    else if (roll < 0.92) next = 'groom';
+    else if (roll < 0.96) next = 'yawn';
+    else next = 'sniff';
+  }
+
+  // Prevent repetitive identical stationary pose back-to-back
+  if (next === prev && next !== 'walk' && next !== 'trot' && next !== 'zoomies') {
+    next = Math.random() < 0.65 ? 'walk' : 'zoomies';
+  }
+
+  const needsTarget = next === 'walk' || next === 'trot' || next === 'zoomies' || next === 'pounce';
+  const durMs =
+    next === 'zoomies'
+      ? 3800 + Math.random() * 2600
+      : next === 'trot'
+      ? 4500 + Math.random() * 3500
+      : next === 'walk'
+      ? 6000 + Math.random() * 6000
+      : next === 'pounce'
+      ? 2200 + Math.random() * 1400
+      : next === 'stretch' || next === 'yawn'
+      ? 2600 + Math.random() * 1500
+      : next === 'play_ball' || next === 'chase_butterfly'
+      ? 4000 + Math.random() * 2800
+      : next === 'sleep'
+      ? 6500 + Math.random() * 5500
+      : 3200 + Math.random() * 3600;
+
+  const speedFactor =
+    next === 'zoomies'
+      ? 2.25 + Math.random() * 0.55
+      : next === 'trot'
+      ? 1.45 + Math.random() * 0.35
+      : next === 'pounce'
+      ? 1.25 + Math.random() * 0.35
+      : next === 'walk'
+      ? 0.82 + Math.random() * 0.48
+      : 0;
+
+  return { next, durMs, speedFactor, needsTarget };
+}
+
 export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
   config,
   isFocusing,
@@ -36,8 +150,17 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
   onOpenCustomize,
 }) => {
   const custom = usePetCustomProfile();
+  const popupPrefs = usePopupPrefs();
   const pointerNorm = useMochiStore((s) => s.pointerNorm);
   const activeThemeId = useMochiStore((s) => s.settings?.wallpaper.theme_id ?? 'mochi_cat_cafe');
+  const activeWellnessReminder = useMochiStore((s) => s.activeWellnessReminder);
+  const activeCalendarReminder = useMochiStore((s) => s.activeCalendarReminder);
+  const activeDistraction = useMochiStore((s) => s.activeDistraction);
+  const clearWellnessReminder = useMochiStore((s) => s.clearWellnessReminder);
+  const clearCalendarReminder = useMochiStore((s) => s.clearCalendarReminder);
+  const clearDistraction = useMochiStore((s) => s.clearDistraction);
+  const refreshBootstrap = useMochiStore((s) => s.refreshBootstrap);
+
   const activeTheme = useMemo(() => getThemeDef(activeThemeId), [activeThemeId]);
   const speciesMeta = useMemo(() => getSpeciesMeta(custom.speciesId), [custom.speciesId]);
   const colors = useMemo(
@@ -47,15 +170,19 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
 
   const [x, setX] = useState(380);
   const [dir, setDir] = useState<1 | -1>(1);
-  const [petState, setPetState] = useState<StudioPetState>('idle');
+  const [petState, setPetState] = useState<StudioPetState>('walk');
   const [phase, setPhase] = useState(0);
   const [blinking, setBlinking] = useState(false);
   const [emote, setEmote] = useState<string | null>(null);
   const [heartBurst, setHeartBurst] = useState<number>(0);
   const [hovered, setHovered] = useState(false);
+  const [bubbleHovered, setBubbleHovered] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [bubbleRemMs, setBubbleRemMs] = useState(0);
+  const [guidedLeft, setGuidedLeft] = useState<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const pointerNormRef = useRef(pointerNorm);
   pointerNormRef.current = pointerNorm;
   const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,10 +191,14 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
     dir: 1 as 1 | -1,
     petState: 'walk' as StudioPetState,
     phase: 0,
+    curSpeed: 0.9,
+    targetSpeed: 0.9,
+    targetX: null as number | null,
+    lastAutoSfxAt: 0,
     frame: 0,
     lastFrameAt: 0,
     lastRenderAt: 0,
-    nextSwitchAt: Date.now() + 4500,
+    nextSwitchAt: Date.now() + 4200,
     celebrateUntil: 0,
     dragging: false,
     dragStartX: 0,
@@ -78,13 +209,186 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
   const frozen = performanceMode === 'paused_0' || !animationsEnabled;
   const effectiveSpeed = Math.max(0.35, Math.min(2.2, config.roam_speed || 1));
 
+  // Build active interactive reminder bubble if user selected 'pet_bubble' or 'both'
+  const showReminderViaPet =
+    popupPrefs.deliveryMode === 'pet_bubble' || popupPrefs.deliveryMode === 'both';
+
+  const activeBubble: ActivePetBubble | null = useMemo(() => {
+    if (!showReminderViaPet) return null;
+    if (activeWellnessReminder) {
+      const rt = activeWellnessReminder.reminder_type;
+      if (rt === 'water') {
+        return {
+          key: `w-${activeWellnessReminder.title}-${activeWellnessReminder.message}`,
+          kind: 'water',
+          accent: '#0EA5E9',
+          title: activeWellnessReminder.title,
+          message: activeWellnessReminder.message,
+          actionLabel: '+250ml Air',
+          onAction: async () => {
+            await commands.logWellness('water', 250);
+            await commands.playUiSfx('water_drop');
+            await refreshBootstrap();
+          },
+          onSecondary: {
+            label: '+500ml',
+            onClick: async () => {
+              await commands.logWellness('water', 500);
+              await commands.playUiSfx('water_drop');
+              await refreshBootstrap();
+            },
+          },
+          onDismiss: clearWellnessReminder,
+        };
+      }
+      if (rt === 'stretch') {
+        return {
+          key: `s-${activeWellnessReminder.title}`,
+          kind: 'stretch',
+          accent: '#10B981',
+          title: activeWellnessReminder.title,
+          message: activeWellnessReminder.message,
+          actionLabel: 'Sudah Stretch',
+          guidedSec: 20,
+          onAction: async () => {
+            await commands.logWellness('stretch', 30);
+            await refreshBootstrap();
+          },
+          onDismiss: clearWellnessReminder,
+        };
+      }
+      if (rt === 'eye_care') {
+        return {
+          key: `e-${activeWellnessReminder.title}`,
+          kind: 'eye_care',
+          accent: '#06B6D4',
+          title: activeWellnessReminder.title,
+          message: activeWellnessReminder.message,
+          actionLabel: 'Mata Segar',
+          guidedSec: 20,
+          onAction: async () => {
+            await commands.logWellness('eye_care', 20);
+            await refreshBootstrap();
+          },
+          onDismiss: clearWellnessReminder,
+        };
+      }
+      return {
+        key: `b-${activeWellnessReminder.title}`,
+        kind: 'bedtime',
+        accent: '#6366F1',
+        title: activeWellnessReminder.title,
+        message: activeWellnessReminder.message,
+        actionLabel: 'Siap Istirahat',
+        onAction: async () => clearWellnessReminder(),
+        onDismiss: clearWellnessReminder,
+      };
+    }
+    if (activeCalendarReminder) {
+      return {
+        key: `c-${activeCalendarReminder.event_id}-${activeCalendarReminder.title}`,
+        kind: 'calendar',
+        accent: '#EC4899',
+        title: activeCalendarReminder.title,
+        message:
+          activeCalendarReminder.minutes_until <= 1
+            ? 'Agenda dimulai sekarang!'
+            : `Dimulai dalam ${activeCalendarReminder.minutes_until} menit.`,
+        actionLabel: 'Mengerti',
+        onAction: async () => clearCalendarReminder(),
+        onDismiss: clearCalendarReminder,
+      };
+    }
+    if (activeDistraction) {
+      return {
+        key: `d-${activeDistraction.app_name}`,
+        kind: 'distraction',
+        accent: '#F59E0B',
+        title: 'Tetap Fokus Ya',
+        message: `Terdeteksi membuka ${activeDistraction.app_name} saat sesi fokus.`,
+        actionLabel: 'Kembali Fokus',
+        onAction: async () => clearDistraction(),
+        onSecondary: {
+          label: 'Snooze 5m',
+          onClick: async () => {
+            await commands.snoozeDistractionShield(5);
+            clearDistraction();
+          },
+        },
+        onDismiss: clearDistraction,
+      };
+    }
+    return null;
+  }, [
+    showReminderViaPet,
+    activeWellnessReminder,
+    activeCalendarReminder,
+    activeDistraction,
+    refreshBootstrap,
+    clearWellnessReminder,
+    clearCalendarReminder,
+    clearDistraction,
+  ]);
+
+  const totalBubbleMs = Math.max(3000, popupPrefs.autoDismissSec * 1000);
+
+  // Reset & gently alert pet when a reminder bubble arrives
+  useEffect(() => {
+    if (!activeBubble) {
+      setBubbleRemMs(0);
+      setGuidedLeft(null);
+      return;
+    }
+    setBubbleRemMs(totalBubbleMs);
+    setGuidedLeft(null);
+    stateRef.current.petState = activeBubble.kind === 'stretch' ? 'stretch' : 'sit';
+    stateRef.current.nextSwitchAt = Date.now() + 4500;
+    setPetState(stateRef.current.petState);
+  }, [activeBubble?.key, totalBubbleMs]);
+
+  // Auto-dismiss countdown for pet reminder bubble
+  useEffect(() => {
+    if (!activeBubble || guidedLeft !== null) return;
+    if (popupPrefs.pauseOnHover && bubbleHovered) return;
+    const step = 60;
+    const timer = window.setInterval(() => {
+      setBubbleRemMs((prev) => {
+        const next = prev - step;
+        if (next <= 0) {
+          window.clearInterval(timer);
+          activeBubble.onDismiss();
+          return 0;
+        }
+        return next;
+      });
+    }, step);
+    return () => window.clearInterval(timer);
+  }, [activeBubble?.key, bubbleHovered, popupPrefs.pauseOnHover, guidedLeft]);
+
+  // Inline guided timer inside pet bubble (Posture Stretch / Eye Care)
+  useEffect(() => {
+    if (!activeBubble || guidedLeft === null) return;
+    const timer = window.setInterval(() => {
+      setGuidedLeft((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          void activeBubble.onAction().finally(() => activeBubble.onDismiss());
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeBubble?.key, guidedLeft !== null]);
+
   // Natural blinking loop
   useEffect(() => {
     if (frozen) return;
     const id = window.setInterval(() => {
       setBlinking(true);
-      window.setTimeout(() => setBlinking(false), 150);
-    }, 3400 + Math.random() * 1800);
+      window.setTimeout(() => setBlinking(false), 140);
+    }, 2800 + Math.random() * 2400);
     return () => window.clearInterval(id);
   }, [frozen]);
 
@@ -105,53 +409,39 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
     }
   }, [celebrateStamp, language]);
 
-  // Smooth autonomous FSM + behavior engine (0 FPS when paused_0!)
+  // Full-width zone-aware autonomous roaming AI & throttled SFX (0 FPS when paused_0!)
   useEffect(() => {
     if (!config.is_enabled) {
       onReportHitbox?.(null);
       return;
     }
 
-    const readCorridorObstacles = (): { dockRight: number; barLeft: number } => {
-      try {
-        const raw = localStorage.getItem('novadesk_bottom_obstacles');
-        if (raw) {
-          const parsed = JSON.parse(raw) as {
-            folderDock?: { left?: number; right?: number };
-            bottomBar?: { left?: number; right?: number };
-          };
-          return {
-            dockRight: typeof parsed.folderDock?.right === 'number' ? parsed.folderDock.right : 320,
-            barLeft:
-              typeof parsed.bottomBar?.left === 'number'
-                ? parsed.bottomBar.left
-                : Math.max(480, window.innerWidth || 1280) - 24,
-          };
-        }
-      } catch {
-        // ignore storage errors
+    const playAnticSfx = (stateName: StudioPetState, now: number) => {
+      if (!custom.petSoundsEnabled || frozen) return;
+      if (now - stateRef.current.lastAutoSfxAt < 22000) return;
+      if (stateName === 'zoomies') {
+        stateRef.current.lastAutoSfxAt = now;
+        void commands.playUiSfx('pet_zoomies');
+      } else if (stateName === 'yawn') {
+        stateRef.current.lastAutoSfxAt = now;
+        void commands.playUiSfx('pet_yawn');
+      } else if (stateName === 'pounce') {
+        stateRef.current.lastAutoSfxAt = now;
+        void commands.playUiSfx('pet_bunny_hop');
+      } else if (stateName === 'chase_butterfly' || stateName === 'play_ball') {
+        stateRef.current.lastAutoSfxAt = now;
+        void commands.playUiSfx(getSpeciesVoiceCue(custom.speciesId));
       }
-      return {
-        dockRight: 320,
-        barLeft: Math.max(480, window.innerWidth || 1280) - 24,
-      };
     };
-
-    let obstacles = readCorridorObstacles();
-    const obsTimer = window.setInterval(() => {
-      obstacles = readCorridorObstacles();
-    }, 500);
 
     let rafId = 0;
     const tick = (ts: number) => {
       const s = stateRef.current;
       const now = Date.now();
       const vpW = Math.max(480, window.innerWidth || 1280);
-      const minX = Math.max(24, Math.min(vpW - petSize - 140, Math.round(obstacles.dockRight + 16)));
-      const maxX = Math.max(
-        minX + 70,
-        Math.min(vpW - petSize - 24, Math.round(obstacles.barLeft - petSize - 16)),
-      );
+      // Full-screen horizontal roaming (never trapped behind Folder Dock at bottom-right!)
+      const minX = 20;
+      const maxX = Math.max(minX + 120, vpW - petSize - 20);
 
       if (s.x < minX) {
         s.x = minX;
@@ -166,70 +456,128 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
       }
 
       if (!frozen && !s.dragging) {
-        s.phase += 0.045 * (s.petState === 'walk' ? Math.max(0.8, effectiveSpeed) : 1);
+        const paceMult =
+          s.petState === 'zoomies'
+            ? 1.95
+            : s.petState === 'trot'
+            ? 1.45
+            : s.petState === 'walk'
+            ? Math.max(0.85, effectiveSpeed)
+            : 1;
+        s.phase += 0.044 * paceMult;
 
         if (s.celebrateUntil > now) {
           s.petState = 'celebrate';
+          s.targetSpeed = 0;
+        } else if (activeBubble && bubbleHovered) {
+          // Sit attentively while user interacts with the pet's reminder bubble
+          s.petState = 'sit';
+          s.targetSpeed = 0;
         } else if (custom.behaviorMode === 'sleepy_loaf' || (config.sleep_during_focus && isFocusing)) {
           s.petState = 'sleep';
+          s.targetSpeed = 0;
         } else if (custom.behaviorMode === 'desk_guardian') {
+          s.targetSpeed = 0;
           if (now >= s.nextSwitchAt) {
-            const roll = Math.random();
-            s.petState = roll < 0.55 ? 'sit' : roll < 0.85 ? 'idle' : 'groom';
+            const pick = Math.random();
+            s.petState =
+              pick < 0.25
+                ? 'sit'
+                : pick < 0.45
+                ? 'loaf'
+                : pick < 0.62
+                ? 'groom'
+                : pick < 0.76
+                ? 'stretch'
+                : pick < 0.88
+                ? 'yawn'
+                : 'sniff';
             setPetState(s.petState);
-            s.nextSwitchAt = now + 4500 + Math.random() * 5000;
+            playAnticSfx(s.petState, now);
+            s.nextSwitchAt = now + 3800 + Math.random() * 4800;
           }
         } else if (custom.behaviorMode === 'curious_cursor') {
-          const targetX = Math.max(
+          const cursorTarget = Math.max(
             minX,
             Math.min(maxX, pointerNormRef.current.x * vpW - petSize * 0.5),
           );
-          const dx = targetX - s.x;
-          if (Math.abs(dx) > 42) {
-            const step = Math.sign(dx) * 1.15 * effectiveSpeed;
-            s.x = Math.max(minX, Math.min(maxX, s.x + step));
+          const dx = cursorTarget - s.x;
+          if (Math.abs(dx) > 48) {
             s.dir = dx >= 0 ? 1 : -1;
-            s.petState = 'walk';
+            s.petState = Math.abs(dx) > 360 ? 'zoomies' : Math.abs(dx) > 190 ? 'trot' : 'walk';
+            s.targetSpeed =
+              (s.petState === 'zoomies' ? 2.15 : s.petState === 'trot' ? 1.45 : 0.98) *
+              effectiveSpeed;
             setDir(s.dir);
-            setX(Math.round(s.x));
           } else {
-            s.petState = 'sit';
-            s.dir = dx >= 0 ? 1 : -1;
-            setDir(s.dir);
+            s.targetSpeed = 0;
+            if (s.petState === 'walk' || s.petState === 'trot' || s.petState === 'zoomies') {
+              s.petState = Math.random() < 0.5 ? 'sit' : Math.random() < 0.5 ? 'play_ball' : 'idle';
+              setPetState(s.petState);
+            }
           }
         } else {
-          // roam_free
-          if (s.petState === 'walk') {
-            const nextX = s.x + s.dir * 0.78 * effectiveSpeed;
-            if (nextX <= minX) {
-              s.x = minX;
-              s.dir = 1;
-              setDir(1);
-            } else if (nextX >= maxX) {
-              s.x = maxX;
-              s.dir = -1;
-              setDir(-1);
+          // Organic zone-switching roam_free explorer across the entire screen!
+          const isMoving =
+            s.petState === 'walk' ||
+            s.petState === 'trot' ||
+            s.petState === 'zoomies' ||
+            s.petState === 'pounce';
+
+          let arrived = false;
+          if (isMoving && s.targetX !== null) {
+            const dx = s.targetX - s.x;
+            if (Math.abs(dx) <= 14) {
+              arrived = true;
+              s.targetX = null;
             } else {
-              s.x = nextX;
+              const wantDir: 1 | -1 = dx >= 0 ? 1 : -1;
+              if (wantDir !== s.dir) {
+                s.dir = wantDir;
+                setDir(wantDir);
+              }
             }
-            setX(Math.round(s.x));
+          } else if (isMoving && s.targetX === null) {
+            s.targetX = pickDestinationX(s.x, minX, maxX);
+            s.dir = s.targetX >= s.x ? 1 : -1;
+            setDir(s.dir);
           }
 
-          if (now >= s.nextSwitchAt) {
-            const roll = Math.random();
-            if (roll < 0.44) s.petState = 'walk';
-            else if (roll < 0.68) s.petState = 'idle';
-            else if (roll < 0.84) s.petState = 'sit';
-            else if (roll < 0.94) s.petState = 'groom';
-            else s.petState = 'sleep';
-
-            if (s.petState === 'walk' && Math.random() < 0.4) {
-              s.dir = s.dir === 1 ? -1 : 1;
+          if (arrived || now >= s.nextSwitchAt) {
+            const picked = pickRandomAntic(s.petState, arrived);
+            s.petState = picked.next;
+            s.targetSpeed = picked.speedFactor * effectiveSpeed;
+            if (picked.needsTarget) {
+              s.targetX = pickDestinationX(s.x, minX, maxX);
+              s.dir = s.targetX >= s.x ? 1 : -1;
               setDir(s.dir);
+            } else {
+              s.targetX = null;
             }
             setPetState(s.petState);
-            s.nextSwitchAt = now + 3800 + Math.random() * 4800;
+            playAnticSfx(s.petState, now);
+            s.nextSwitchAt = now + picked.durMs;
           }
+        }
+
+        // Smooth acceleration/deceleration easing
+        s.curSpeed += (s.targetSpeed - s.curSpeed) * 0.085;
+        if (s.curSpeed > 0.04) {
+          const nextX = s.x + s.dir * s.curSpeed;
+          if (nextX <= minX) {
+            s.x = minX;
+            s.dir = 1;
+            s.targetX = pickDestinationX(minX, minX, maxX);
+            setDir(1);
+          } else if (nextX >= maxX) {
+            s.x = maxX;
+            s.dir = -1;
+            s.targetX = pickDestinationX(maxX, minX, maxX);
+            setDir(-1);
+          } else {
+            s.x = nextX;
+          }
+          setX(Math.round(s.x));
         }
       }
 
@@ -237,7 +585,16 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (canvas && ctx) {
-          const fps = s.petState === 'walk' || s.petState === 'celebrate' ? 8 : s.petState === 'sleep' ? 2 : 4;
+          const fps =
+            s.petState === 'zoomies'
+              ? 12
+              : s.petState === 'trot'
+              ? 10
+              : s.petState === 'walk' || s.petState === 'celebrate'
+              ? 8
+              : s.petState === 'sleep'
+              ? 2
+              : 4;
           if (!frozen && ts - s.lastFrameAt >= 1000 / fps) {
             s.frame = (s.frame + 1) % 4;
             s.lastFrameAt = ts;
@@ -251,13 +608,25 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
         if (petState !== s.petState) setPetState(s.petState);
       }
 
-      onReportHitbox?.({
-        id: 'pet_pro_hero',
-        x: s.x,
-        y: (window.innerHeight || 720) - petSize - 18,
-        w: petSize,
-        h: petSize + 14,
-      });
+      // Report tight bounding rect including reminder bubble when visible
+      const elRect = containerRef.current?.getBoundingClientRect();
+      if (elRect && elRect.width > 0 && elRect.height > 0) {
+        onReportHitbox?.({
+          id: 'pet_pro_hero',
+          x: elRect.left,
+          y: elRect.top,
+          w: elRect.width,
+          h: elRect.height,
+        });
+      } else {
+        onReportHitbox?.({
+          id: 'pet_pro_hero',
+          x: s.x,
+          y: (window.innerHeight || 720) - petSize - 18,
+          w: petSize,
+          h: petSize + 14,
+        });
+      }
 
       if (!frozen) {
         rafId = requestAnimationFrame(tick);
@@ -267,7 +636,6 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
     rafId = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(rafId);
-      window.clearInterval(obsTimer);
     };
   }, [
     config.is_enabled,
@@ -275,11 +643,14 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
     effectiveSpeed,
     frozen,
     isFocusing,
+    activeBubble?.key,
+    bubbleHovered,
     custom.renderStyle,
     custom.speciesId,
     custom.headwear,
     custom.neckwear,
     custom.behaviorMode,
+    custom.petSoundsEnabled,
     colors,
     petSize,
   ]);
@@ -291,18 +662,51 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
     y: pointerNorm.y - 0.5,
   };
 
-  const triggerPetReaction = (msg?: string) => {
+  const triggerPetReaction = (msg?: string, customSfx?: string) => {
     void commands.petCompanion();
-    void commands.playUiSfx('mascot_purr');
+    const voice = customSfx ?? getSpeciesVoiceCue(custom.speciesId);
+    void commands.playUiSfx(voice);
     stateRef.current.celebrateUntil = Date.now() + 1650;
     stateRef.current.petState = 'celebrate';
     setPetState('celebrate');
     setHeartBurst((n) => n + 1);
-    showEmote(msg ?? (Math.random() > 0.5 ? `Meow ~ ${config.pet_name}` : 'Purr...'), 2100);
+    const cheer =
+      speciesMeta.group === 'cat'
+        ? Math.random() > 0.5
+          ? `Meow ~ ${config.pet_name}`
+          : 'Purr...'
+        : speciesMeta.id === 'shiba_inu' || speciesMeta.id === 'corgi_pup'
+        ? `Arf! ${config.pet_name}`
+        : speciesMeta.id === 'golden_duck'
+        ? 'Kwek kwek!'
+        : speciesMeta.id === 'snow_owl'
+        ? 'Hoo ~ hoo'
+        : speciesMeta.id === 'penguin_chick'
+        ? 'Peep!'
+        : `${config.pet_name} senang!`;
+    showEmote(msg ?? cheer, 2100);
   };
+
+  const BubbleIcon =
+    activeBubble?.kind === 'water'
+      ? Droplets
+      : activeBubble?.kind === 'stretch'
+      ? Activity
+      : activeBubble?.kind === 'eye_care'
+      ? Eye
+      : activeBubble?.kind === 'bedtime'
+      ? Moon
+      : activeBubble?.kind === 'calendar'
+      ? CalendarDays
+      : ShieldAlert;
+
+  const bubblePct = Math.max(0, Math.min(100, (bubbleRemMs / totalBubbleMs) * 100));
+  const vpWNow = typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280;
+  const bubbleAlignRight = x > vpWNow - 290;
 
   return (
     <div
+      ref={containerRef}
       data-overlay-hitbox="pet_pro_hero"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -313,7 +717,7 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
-        triggerPetReaction('Nyam! Enak');
+        triggerPetReaction('Nyam! Enak', 'pet_nibble');
       }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -348,8 +752,114 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
         cursor: dragging ? 'grabbing' : 'grab',
       }}
     >
+      {/* === INTERACTIVE PET REMINDER SPEECH BUBBLE (Auto-Dismiss) === */}
+      {activeBubble && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseEnter={() => setBubbleHovered(true)}
+          onMouseLeave={() => setBubbleHovered(false)}
+          className={`mb-1.5 relative w-[248px] rounded-2xl overflow-hidden mochi-widget-surface backdrop-blur-2xl shadow-2xl border transition-all ${
+            bubbleAlignRight ? 'self-end' : 'self-center'
+          }`}
+          style={{
+            borderColor: `${activeBubble.accent}80`,
+            boxShadow: `0 14px 32px -10px rgba(0,0,0,0.35), 0 0 0 1px ${activeBubble.accent}22`,
+          }}
+        >
+          <div className="p-2.5 flex flex-col gap-1.5">
+            <div className="flex items-start justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className="w-6 h-6 rounded-lg shrink-0 flex items-center justify-center"
+                  style={{ backgroundColor: `${activeBubble.accent}22`, color: activeBubble.accent }}
+                >
+                  <BubbleIcon className="w-3.5 h-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-extrabold text-[var(--text-primary)] leading-tight truncate">
+                    {activeBubble.title}
+                  </div>
+                  <div className="text-[9.5px] font-semibold text-[var(--text-muted)] inline-flex items-center gap-1">
+                    {guidedLeft !== null ? (
+                      <>
+                        <Timer className="w-2.5 h-2.5 text-emerald-500" /> {guidedLeft}d tersisa
+                      </>
+                    ) : popupPrefs.pauseOnHover && bubbleHovered ? (
+                      <>
+                        <Pause className="w-2.5 h-2.5" /> Dijeda
+                      </>
+                    ) : (
+                      <span>Tutup {Math.ceil(bubbleRemMs / 1000)}d</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={activeBubble.onDismiss}
+                className="p-0.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                title="Tutup"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+
+            <p className="text-[10.5px] leading-snug text-[var(--text-secondary)]">
+              {guidedLeft !== null
+                ? `Ikuti perlahan bersama ${config.pet_name} — otomatis tercatat saat selesai.`
+                : activeBubble.message}
+            </p>
+
+            <div className="flex items-center gap-1 flex-wrap pt-0.5">
+              {activeBubble.guidedSec && guidedLeft === null && (
+                <button
+                  type="button"
+                  onClick={() => setGuidedLeft(activeBubble.guidedSec ?? 20)}
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold text-white flex items-center gap-1 cursor-pointer hover:brightness-110"
+                  style={{ backgroundColor: activeBubble.accent }}
+                >
+                  <Play className="w-2.5 h-2.5 fill-current" /> Mulai {activeBubble.guidedSec}d
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void activeBubble.onAction().finally(() => activeBubble.onDismiss())}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer ${
+                  activeBubble.guidedSec
+                    ? 'bg-[var(--surface-interactive)] text-[var(--text-primary)]'
+                    : 'text-white hover:brightness-110'
+                }`}
+                style={activeBubble.guidedSec ? undefined : { backgroundColor: activeBubble.accent }}
+              >
+                {!activeBubble.guidedSec && <Check className="w-2.5 h-2.5" />}
+                <span>{activeBubble.actionLabel}</span>
+              </button>
+              {activeBubble.onSecondary && (
+                <button
+                  type="button"
+                  onClick={() => void activeBubble.onSecondary!.onClick().finally(() => activeBubble.onDismiss())}
+                  className="px-2 py-1 rounded-lg bg-[var(--surface-interactive)] text-[var(--text-primary)] text-[10px] font-bold cursor-pointer hover:brightness-95"
+                >
+                  {activeBubble.onSecondary.label}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="h-[3px] w-full bg-[var(--surface-interactive)]/80">
+            <div
+              className="h-full transition-[width] duration-75 linear"
+              style={{
+                width: `${guidedLeft !== null ? (guidedLeft / Math.max(1, activeBubble.guidedSec ?? 20)) * 100 : bubblePct}%`,
+                backgroundColor: activeBubble.accent,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Floating Customize Shortcut on Hover */}
-      {hovered && onOpenCustomize && (
+      {hovered && !activeBubble && onOpenCustomize && (
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
@@ -365,7 +875,7 @@ export const ProPetCanvas: React.FC<ProPetCanvasProps> = ({
       )}
 
       {/* Subtle Speech Bubble / Sleep Zz */}
-      {(emote || petState === 'sleep') && (
+      {!activeBubble && (emote || petState === 'sleep') && (
         <div className="mb-0.5 px-2.5 py-0.5 rounded-full bg-[#FFFDF9] text-[#2B1E1A] border border-black/15 text-[10px] font-extrabold shadow-sm whitespace-nowrap">
           {emote ?? 'zZz'}
         </div>

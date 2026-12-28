@@ -29,7 +29,11 @@ import {
 } from 'lucide-react';
 import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 import { commands, type AppSettings, type LayerVisibility } from '../../bindings';
-import { savePopupPrefs, usePopupPrefs } from '../../components/ui/AutoDismissToastCard';
+import {
+  savePopupPrefs,
+  usePopupPrefs,
+  type PopupDeliveryMode,
+} from '../../components/ui/AutoDismissToastCard';
 import { useMochiStore } from '../../store/useMochiStore';
 import { PetCustomizationStudio } from '../../widgets/roaming-pet/PetCustomizationStudio';
 import { LAUNCH_THEMES } from '../../themes/themeCatalog';
@@ -1752,6 +1756,37 @@ export const CompleteSettingsSection: React.FC = () => {
                 </div>
               </div>
             </label>
+          </div>
+
+          <div className="flex flex-col gap-1.5 text-xs">
+            <span className="font-bold text-[11px] text-[var(--text-secondary)]">
+              Mode Tampilan Pop-up
+            </span>
+            <div className="inline-flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'pet_bubble', label: 'Lewat Kucing Saja' },
+                  { id: 'card', label: 'Kartu Sudut' },
+                  { id: 'both', label: 'Keduanya' },
+                ] as { id: PopupDeliveryMode; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => savePopupPrefs({ deliveryMode: opt.id })}
+                  className={`px-3 py-1.5 rounded-xl font-bold cursor-pointer border transition-colors ${
+                    popupPrefs.deliveryMode === opt.id
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-white'
+                      : 'bg-[var(--surface-interactive)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/45'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[10.5px] text-[var(--text-secondary)]">
+              Jika hewan desktop dinonaktifkan, pengingat otomatis memakai kartu sudut agar tidak terlewat.
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">

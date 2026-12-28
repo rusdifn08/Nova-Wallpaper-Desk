@@ -17,9 +17,12 @@ import {
 import { commands } from '../../bindings';
 import { useMochiStore } from '../../store/useMochiStore';
 
+export type PopupDeliveryMode = 'pet_bubble' | 'card' | 'both';
+
 export interface PopupPrefs {
   autoDismissSec: number;
   pauseOnHover: boolean;
+  deliveryMode: PopupDeliveryMode;
 }
 
 export const POPUP_PREFS_STORAGE_KEY = 'novadesk_popup_prefs_v1';
@@ -28,6 +31,7 @@ const POPUP_PREFS_EVENT = 'novadesk-popup-prefs';
 export const DEFAULT_POPUP_PREFS: PopupPrefs = {
   autoDismissSec: 9,
   pauseOnHover: true,
+  deliveryMode: 'pet_bubble',
 };
 
 export function loadPopupPrefs(): PopupPrefs {
@@ -39,12 +43,17 @@ export function loadPopupPrefs(): PopupPrefs {
       typeof parsed.autoDismissSec === 'number' && Number.isFinite(parsed.autoDismissSec)
         ? Math.max(4, Math.min(45, Math.round(parsed.autoDismissSec)))
         : DEFAULT_POPUP_PREFS.autoDismissSec;
+    const mode: PopupDeliveryMode =
+      parsed.deliveryMode === 'card' || parsed.deliveryMode === 'both' || parsed.deliveryMode === 'pet_bubble'
+        ? parsed.deliveryMode
+        : DEFAULT_POPUP_PREFS.deliveryMode;
     return {
       autoDismissSec: sec,
       pauseOnHover:
         typeof parsed.pauseOnHover === 'boolean'
           ? parsed.pauseOnHover
           : DEFAULT_POPUP_PREFS.pauseOnHover,
+      deliveryMode: mode,
     };
   } catch {
     return DEFAULT_POPUP_PREFS;
@@ -474,9 +483,16 @@ export const WellnessAndReminderStack: React.FC<{
   const clearCalendarReminder = useMochiStore((s) => s.clearCalendarReminder);
   const clearDistraction = useMochiStore((s) => s.clearDistraction);
   const refreshBootstrap = useMochiStore((s) => s.refreshBootstrap);
+  const roamingPetEnabled = useMochiStore((s) => Boolean(s.roamingPet?.is_enabled));
   const popupPrefs = usePopupPrefs();
 
-  const hasAny = Boolean(activeWellnessReminder || activeCalendarReminder || activeDistraction);
+  // Only render corner cards when deliveryMode allows cards (or pet is hidden so reminders never vanish silently)
+  const showCornerCards =
+    popupPrefs.deliveryMode === 'card' || popupPrefs.deliveryMode === 'both' || !roamingPetEnabled;
+
+  const hasAny =
+    showCornerCards &&
+    Boolean(activeWellnessReminder || activeCalendarReminder || activeDistraction);
 
   const wellnessCardProps = useMemo(() => {
     if (!activeWellnessReminder) return null;

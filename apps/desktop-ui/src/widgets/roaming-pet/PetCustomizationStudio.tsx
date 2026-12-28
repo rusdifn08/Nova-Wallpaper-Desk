@@ -7,9 +7,15 @@ import {
   RotateCcw,
   Shuffle,
   Sparkles,
+  Volume2,
   X,
 } from 'lucide-react';
 import { commands, type AppSettings } from '../../bindings';
+import {
+  savePopupPrefs,
+  usePopupPrefs,
+  type PopupDeliveryMode,
+} from '../../components/ui/AutoDismissToastCard';
 import { useMochiStore } from '../../store/useMochiStore';
 import { getThemeDef } from '../../themes/themeCatalog';
 import {
@@ -18,6 +24,7 @@ import {
   COAT_PRESETS,
   DEFAULT_PET_CUSTOM_PROFILE,
   getSpeciesMeta,
+  getSpeciesVoiceCue,
   HEADWEAR_OPTIONS,
   NECKWEAR_OPTIONS,
   resolvePetColors,
@@ -57,6 +64,7 @@ const AMBIENT_CREATURE_TOGGLES: {
 export const PetCustomizationStudio: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { roamingPet, settings, updateSettings, refreshBootstrap } = useMochiStore();
   const custom = usePetCustomProfile();
+  const popupPrefs = usePopupPrefs();
   const themeId = settings?.wallpaper.theme_id ?? 'mochi_cat_cafe';
   const themeDef = useMemo(() => getThemeDef(themeId), [themeId]);
   const colors = useMemo(
@@ -70,7 +78,16 @@ export const PetCustomizationStudio: React.FC<{ compact?: boolean }> = ({ compac
   const [petNameDraft, setPetNameDraft] = useState(roamingPet?.pet_name ?? 'Mochi');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [subTab, setSubTab] = useState<'karakter' | 'aksesori' | 'perilaku' | 'hewan'>('karakter');
+  const [speciesGroupFilter, setSpeciesGroupFilter] = useState<'all' | 'cat' | 'mammal' | 'unique'>('all');
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const filteredSpecies = useMemo(
+    () =>
+      speciesGroupFilter === 'all'
+        ? STUDIO_PET_SPECIES
+        : STUDIO_PET_SPECIES.filter((s) => s.group === speciesGroupFilter),
+    [speciesGroupFilter],
+  );
 
   useEffect(() => {
     setPetNameDraft(roamingPet?.pet_name ?? 'Mochi');
@@ -210,6 +227,18 @@ export const PetCustomizationStudio: React.FC<{ compact?: boolean }> = ({ compac
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                void commands.playUiSfx(getSpeciesVoiceCue(custom.speciesId));
+                setPreviewState('celebrate');
+                window.setTimeout(() => setPreviewState('idle'), 900);
+              }}
+              className="px-2 py-1 rounded-lg bg-[var(--surface-widget)] border border-[var(--border-subtle)] text-[10.5px] font-bold flex items-center gap-1 cursor-pointer hover:border-[var(--accent-primary)]"
+              title={`Tes suara khas ${currentSpecies.name}`}
+            >
+              <Volume2 className="w-3 h-3 text-[var(--accent-secondary)]" /> Tes Suara
+            </button>
+            <button
+              type="button"
               onClick={() => void handleRandomize()}
               className="px-2 py-1 rounded-lg bg-[var(--surface-widget)] border border-[var(--border-subtle)] text-[10.5px] font-bold flex items-center gap-1 cursor-pointer hover:border-[var(--accent-primary)]"
               title="Acak kombinasi ras, warna & aksesori"
@@ -257,10 +286,13 @@ export const PetCustomizationStudio: React.FC<{ compact?: boolean }> = ({ compac
           <div className="flex items-center gap-1 flex-wrap">
             {(
               [
-                { id: 'idle', label: 'Elus' },
                 { id: 'walk', label: 'Jalan' },
-                { id: 'sit', label: 'Duduk' },
-                { id: 'groom', label: 'Rawat' },
+                { id: 'zoomies', label: 'Zoomies' },
+                { id: 'stretch', label: 'Stretch' },
+                { id: 'play_ball', label: 'Main Bola' },
+                { id: 'chase_butterfly', label: 'Kupu-kupu' },
+                { id: 'yawn', label: 'Menguap' },
+                { id: 'loaf', label: 'Loaf' },
                 { id: 'sleep', label: 'Tidur' },
                 { id: 'celebrate', label: 'Lompat' },
               ] as { id: StudioPetState; label: string }[]
@@ -270,7 +302,15 @@ export const PetCustomizationStudio: React.FC<{ compact?: boolean }> = ({ compac
                 type="button"
                 onClick={() => {
                   setPreviewState(act.id);
-                  if (act.id === 'celebrate') void commands.playUiSfx('mascot_purr');
+                  if (act.id === 'celebrate') {
+                    void commands.playUiSfx(getSpeciesVoiceCue(custom.speciesId));
+                  } else if (act.id === 'zoomies') {
+                    void commands.playUiSfx('pet_zoomies');
+                  } else if (act.id === 'yawn') {
+                    void commands.playUiSfx('pet_yawn');
+                  } else if (act.id === 'play_ball' || act.id === 'chase_butterfly') {
+                    void commands.playUiSfx('pet_bunny_hop');
+                  }
                 }}
                 className={`px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer transition-colors ${
                   previewState === act.id
@@ -373,9 +413,34 @@ export const PetCustomizationStudio: React.FC<{ compact?: boolean }> = ({ compac
             </label>
           </div>
 
-          {/* 10 Species Grid */}
-          <div className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-5'}`}>
-            {STUDIO_PET_SPECIES.map((sp) => {
+          {/* Species Category Filter Pills */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {(
+              [
+                { id: 'all', label: `Semua (${STUDIO_PET_SPECIES.length})` },
+                { id: 'cat', label: `Kucing (${STUDIO_PET_SPECIES.filter((s) => s.group === 'cat').length})` },
+                { id: 'mammal', label: `Mamalia (${STUDIO_PET_SPECIES.filter((s) => s.group === 'mammal').length})` },
+                { id: 'unique', label: `Burung & Unik (${STUDIO_PET_SPECIES.filter((s) => s.group === 'unique').length})` },
+              ] as const
+            ).map((grp) => (
+              <button
+                key={grp.id}
+                type="button"
+                onClick={() => setSpeciesGroupFilter(grp.id)}
+                className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer transition-all ${
+                  speciesGroupFilter === grp.id
+                    ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-white shadow-xs'
+                    : 'bg-[var(--surface-widget)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]/45'
+                }`}
+              >
+                {grp.label}
+              </button>
+            ))}
+          </div>
+
+          {/* 16 Species Grid */}
+          <div className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4 md:grid-cols-6'}`}>
+            {filteredSpecies.map((sp) => {
               const active = custom.speciesId === sp.id;
               const previewColors = resolvePetColors(
                 { ...custom, speciesId: sp.id, coatPreset: 'original' },
@@ -612,7 +677,56 @@ export const PetCustomizationStudio: React.FC<{ compact?: boolean }> = ({ compac
             </label>
           </div>
 
+          <div className="p-3 rounded-xl bg-[var(--surface-interactive)]/55 border border-[var(--border-subtle)] flex flex-col gap-2">
+            <div>
+              <div className="text-[11px] font-extrabold">Mode Pop-up Pengingat</div>
+              <div className="text-[10px] text-[var(--text-secondary)]">
+                Pilih apakah pengingat Hidrasi, Postur &amp; Mata tampil sebagai balon hewan saja, kartu sudut, atau keduanya.
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'pet_bubble', label: 'Hanya Kucing' },
+                  { id: 'card', label: 'Kartu Sudut' },
+                  { id: 'both', label: 'Keduanya' },
+                ] as { id: PopupDeliveryMode; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    savePopupPrefs({ deliveryMode: opt.id });
+                    flashStatus(`Mode pop-up diatur ke: ${opt.label}`);
+                  }}
+                  className={`px-2 py-1.5 rounded-xl text-[10.5px] font-bold border cursor-pointer transition-colors ${
+                    popupPrefs.deliveryMode === opt.id
+                      ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] text-white'
+                      : 'bg-[var(--surface-widget)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]/45'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-3 text-[11px] font-bold">
+            <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--surface-interactive)]/65 border border-[var(--border-subtle)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={custom.petSoundsEnabled !== false}
+                onChange={(e) => {
+                  savePetCustomProfile({ petSoundsEnabled: e.target.checked });
+                  flashStatus(
+                    e.target.checked
+                      ? 'Efek suara hewan otomatis diaktifkan'
+                      : 'Efek suara hewan otomatis dimatikan',
+                  );
+                }}
+              />
+              Efek Suara Hewan Otomatis
+            </label>
             <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--surface-interactive)]/65 border border-[var(--border-subtle)] cursor-pointer">
               <input
                 type="checkbox"

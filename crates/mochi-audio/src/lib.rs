@@ -24,11 +24,28 @@ mod tests {
 
     #[test]
     fn test_sfx_envelope_finishes() {
-        let mut sfx = ActiveSfx::new(SfxCue::PomoFinish, 0.8);
-        for _ in 0..44100 {
-            let sample = sfx.next_sample(1.0 / 44100.0);
-            assert!(sample.is_finite());
+        let cues = [
+            "pomo_finish",
+            "cat_meow",
+            "pet_dog_bark",
+            "pet_duck_quack",
+            "pet_owl_hoot",
+            "pet_penguin_chirp",
+            "pet_bunny_hop",
+            "pet_axolotl_bloop",
+            "pet_fox_yip",
+            "pet_dragon_chime",
+            "pet_yawn",
+            "pet_nibble",
+            "pet_zoomies",
+        ];
+        for key in cues {
+            let mut sfx = ActiveSfx::new(SfxCue::from_str(key), 0.8);
+            for _ in 0..44100 {
+                let sample = sfx.next_sample(1.0 / 44100.0);
+                assert!(sample.is_finite() && sample.abs() <= 1.0, "bad sample for {key}");
+            }
+            assert!(sfx.is_finished(), "sfx {key} did not finish");
         }
-        assert!(sfx.is_finished());
     }
 }

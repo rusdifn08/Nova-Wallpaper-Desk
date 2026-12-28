@@ -15,6 +15,18 @@ pub enum SfxCue {
     CatMeow,
     // v3.0 Gadget & Camera SFX
     CameraShutter,
+    // v8.0 Diverse Animal & Pet Action Procedural SFX
+    PetDogBark,
+    PetDuckQuack,
+    PetOwlHoot,
+    PetPenguinChirp,
+    PetBunnyHop,
+    PetAxolotlBloop,
+    PetFoxYip,
+    PetDragonChime,
+    PetYawn,
+    PetNibble,
+    PetZoomies,
     // v6.0 Anime Signature Procedural Cues (0 = pomo_start, 1 = pomo_finish, 2 = break_start, 3 = task_done, 4 = prop_interact)
     AnimeSignature {
         family: u8,
@@ -72,6 +84,17 @@ impl SfxCue {
             "radio_click" => Self::RadioClick,
             "cat_meow" => Self::CatMeow,
             "camera_shutter" => Self::CameraShutter,
+            "pet_dog_bark" => Self::PetDogBark,
+            "pet_duck_quack" => Self::PetDuckQuack,
+            "pet_owl_hoot" => Self::PetOwlHoot,
+            "pet_penguin_chirp" => Self::PetPenguinChirp,
+            "pet_bunny_hop" => Self::PetBunnyHop,
+            "pet_axolotl_bloop" => Self::PetAxolotlBloop,
+            "pet_fox_yip" => Self::PetFoxYip,
+            "pet_dragon_chime" => Self::PetDragonChime,
+            "pet_yawn" => Self::PetYawn,
+            "pet_nibble" => Self::PetNibble,
+            "pet_zoomies" => Self::PetZoomies,
             _ => Self::KeyClick,
         }
     }
@@ -343,6 +366,17 @@ impl ActiveSfx {
             SfxCue::RadioClick => 0.05,
             SfxCue::CatMeow => 0.28,
             SfxCue::CameraShutter => 0.09,
+            SfxCue::PetDogBark => 0.26,
+            SfxCue::PetDuckQuack => 0.24,
+            SfxCue::PetOwlHoot => 0.42,
+            SfxCue::PetPenguinChirp => 0.22,
+            SfxCue::PetBunnyHop => 0.18,
+            SfxCue::PetAxolotlBloop => 0.21,
+            SfxCue::PetFoxYip => 0.20,
+            SfxCue::PetDragonChime => 0.38,
+            SfxCue::PetYawn => 0.40,
+            SfxCue::PetNibble => 0.24,
+            SfxCue::PetZoomies => 0.32,
             SfxCue::AnimeSignature { cue_kind, .. } => match cue_kind {
                 1 => 0.58,
                 2 => 0.42,
@@ -422,6 +456,130 @@ impl ActiveSfx {
                 } else {
                     0.0
                 }
+            }
+            SfxCue::PetDogBark => {
+                // Cheerful playful double pup woof ("arf-arf!")
+                let sub = if t < 0.11 {
+                    Some(t / 0.11)
+                } else if t > 0.13 && t < 0.25 {
+                    Some((t - 0.13) / 0.12)
+                } else {
+                    None
+                };
+                if let Some(p) = sub {
+                    let freq = if t < 0.11 { 340.0 - 110.0 * p } else { 390.0 - 130.0 * p };
+                    let bark_env = (p * PI).sin().max(0.0);
+                    let tone = (2.0 * PI * freq * t).sin() * 0.45
+                        + (2.0 * PI * freq * 2.0 * t).sin() * 0.22;
+                    tone * bark_env
+                } else {
+                    0.0
+                }
+            }
+            SfxCue::PetDuckQuack => {
+                // Warm nasal double-formant duck quack
+                let p = t / self.duration;
+                let freq = 420.0 - 95.0 * p + (2.0 * PI * 18.0 * t).sin() * 22.0;
+                let fund = (2.0 * PI * freq * t).sin();
+                let harm2 = (2.0 * PI * freq * 2.02 * t).sin() * 0.45;
+                let harm3 = (2.0 * PI * freq * 3.0 * t).sin() * 0.18;
+                (fund + harm2 + harm3) * 0.28
+            }
+            SfxCue::PetOwlHoot => {
+                // Cozy soft owl double-hoot ("hoo-hoo~")
+                let sub = if t < 0.16 {
+                    Some((t / 0.16, 440.0))
+                } else if t > 0.20 && t < 0.41 {
+                    Some(((t - 0.20) / 0.21, 392.0))
+                } else {
+                    None
+                };
+                if let Some((p, base)) = sub {
+                    let hoot_env = (p * PI).sin().max(0.0);
+                    let f = base - 24.0 * p;
+                    ((2.0 * PI * f * t).sin() * 0.52 + (2.0 * PI * f * 2.0 * t).sin() * 0.08)
+                        * hoot_env
+                } else {
+                    0.0
+                }
+            }
+            SfxCue::PetPenguinChirp => {
+                // Bright happy penguin peep-chirp (ascending double trill)
+                let p = t / self.duration;
+                let freq = if p < 0.5 {
+                    820.0 + 360.0 * (p * 2.0)
+                } else {
+                    940.0 + 480.0 * ((p - 0.5) * 2.0)
+                };
+                let vib = (2.0 * PI * 32.0 * t).sin() * 28.0;
+                (2.0 * PI * (freq + vib) * t).sin() * 0.36
+            }
+            SfxCue::PetBunnyHop => {
+                // Soft elastic boing-hop thump
+                let p = t / self.duration;
+                let freq = 260.0 + 260.0 * (p * PI * 0.7).sin();
+                (2.0 * PI * freq * t).sin() * 0.38
+            }
+            SfxCue::PetAxolotlBloop => {
+                // Gentle aquatic bubble bloop (two rising sine pops)
+                let sub = if t < 0.09 {
+                    Some(t / 0.09)
+                } else if t > 0.105 && t < 0.205 {
+                    Some((t - 0.105) / 0.10)
+                } else {
+                    None
+                };
+                if let Some(p) = sub {
+                    let base = if t < 0.09 { 420.0 } else { 540.0 };
+                    let freq = base + 420.0 * p * p;
+                    (2.0 * PI * freq * t).sin() * 0.42
+                } else {
+                    0.0
+                }
+            }
+            SfxCue::PetFoxYip => {
+                // Playful crisp fox/red-panda yip
+                let p = t / self.duration;
+                let freq = 640.0 + 340.0 * (p * PI).sin() - 180.0 * p;
+                ((2.0 * PI * freq * t).sin() * 0.4 + (2.0 * PI * freq * 1.5 * t).sin() * 0.18)
+                    * (p * PI).sin().max(0.0)
+            }
+            SfxCue::PetDragonChime => {
+                // Shimmering pocket dragon harmonic arpeggio (D5 -> A5 -> D6)
+                let f = if t < 0.12 {
+                    587.33
+                } else if t < 0.24 {
+                    880.0
+                } else {
+                    1174.66
+                };
+                (2.0 * PI * f * t).sin() * 0.34 + (2.0 * PI * f * 2.0 * t).sin() * 0.14
+            }
+            SfxCue::PetYawn => {
+                // Gentle sleepy descending sigh contour
+                let p = t / self.duration;
+                let freq = 520.0 - 270.0 * p.powf(0.85);
+                let breath_env = (p * PI).sin().max(0.0);
+                (2.0 * PI * freq * t).sin() * 0.28 * breath_env
+            }
+            SfxCue::PetNibble => {
+                // Cute triple crunchy treat nibble ("nom-nom-nom")
+                let slot = (t / 0.08).floor() as i32;
+                let local = t - (slot as f32) * 0.08;
+                if slot < 3 && local < 0.045 {
+                    let p = local / 0.045;
+                    let f = 540.0 + (slot as f32) * 85.0 - 180.0 * p;
+                    (2.0 * PI * f * t).sin() * 0.38 * (1.0 - p)
+                } else {
+                    0.0
+                }
+            }
+            SfxCue::PetZoomies => {
+                // Playful cartoon dash whoosh rising then zipping down
+                let p = t / self.duration;
+                let freq = 280.0 + 780.0 * (p * PI).sin();
+                let trill = (2.0 * PI * 24.0 * t).sin() * 0.25 + 0.75;
+                (2.0 * PI * freq * t).sin() * 0.30 * trill
             }
             SfxCue::AnimeSignature { family, cue_kind } => {
                 render_anime_cue_sample(family, cue_kind, t)

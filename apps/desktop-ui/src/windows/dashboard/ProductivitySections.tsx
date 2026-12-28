@@ -27,7 +27,11 @@ import {
   type SearchResult,
   type SoundTrackConfig,
 } from '../../bindings';
-import { savePopupPrefs, usePopupPrefs } from '../../components/ui/AutoDismissToastCard';
+import {
+  savePopupPrefs,
+  usePopupPrefs,
+  type PopupDeliveryMode,
+} from '../../components/ui/AutoDismissToastCard';
 import { useMochiStore } from '../../store/useMochiStore';
 import { GuidedBreathingModal } from '../../widgets/WallpaperWidgets';
 
@@ -746,6 +750,31 @@ export const WellnessJournalSection: React.FC = () => {
               Jeda saat kursor di atas pop-up
             </label>
           )}
+        </div>
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border-subtle)] text-xs">
+          <span className="font-semibold text-[var(--text-secondary)]">Mode Tampilan Pop-up</span>
+          <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-[var(--surface-interactive)] border border-[var(--border-subtle)]">
+            {(
+              [
+                { id: 'pet_bubble', label: 'Lewat Kucing Saja' },
+                { id: 'card', label: 'Kartu Sudut' },
+                { id: 'both', label: 'Keduanya' },
+              ] as { id: PopupDeliveryMode; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => savePopupPrefs({ deliveryMode: opt.id })}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                  popupPrefs.deliveryMode === opt.id
+                    ? 'bg-[var(--accent-primary)] text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
         {settings && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-subtle)] text-xs">

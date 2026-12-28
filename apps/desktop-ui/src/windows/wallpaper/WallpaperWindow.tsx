@@ -13,6 +13,7 @@ import {
   Play,
   Plus,
   Search,
+  SlidersHorizontal,
   Sparkles,
   StickyNote,
   Wand2,
@@ -67,7 +68,12 @@ import {
   getThemePhotoSlotSpecs,
   PhotoWallBoardLayer,
 } from '../../widgets/photo-wall/PhotoWallBoardLayer';
-import { renderWidgetContent, StickyNoteCard } from '../../widgets/WallpaperWidgets';
+import { UtilityDrawer } from '../../widgets/utility/UtilityDrawer';
+import {
+  GuidedBreathingModal,
+  renderWidgetContent,
+  StickyNoteCard,
+} from '../../widgets/WallpaperWidgets';
 import { OpenBookJournalModal } from '../journal/OpenBookJournalModal';
 import { DESKTOP_CARD_CATALOG, DesktopContextMenu } from './DesktopContextMenu';
 
@@ -116,6 +122,8 @@ export const WallpaperWindow: React.FC = () => {
   const spawnStickyRef = useRef<() => Promise<void>>(async () => {});
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [petPopoverOpen, setPetPopoverOpen] = useState(false);
+  const [utilityOpen, setUtilityOpen] = useState(false);
+  const [breathingOpen, setBreathingOpen] = useState(false);
   const [inlineThemeCat, setInlineThemeCat] = useState<ThemeCategoryId>('all');
   const [inlineThemeSearch, setInlineThemeSearch] = useState('');
   const [addPopoverOpen, setAddPopoverOpen] = useState(false);
@@ -128,7 +136,7 @@ export const WallpaperWindow: React.FC = () => {
 
   // Auto-close desktop popovers on outside click or Escape key
   useEffect(() => {
-    if (!themePickerOpen && !addPopoverOpen && !petPopoverOpen) return;
+    if (!themePickerOpen && !addPopoverOpen && !petPopoverOpen && !utilityOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -141,12 +149,14 @@ export const WallpaperWindow: React.FC = () => {
       setThemePickerOpen(false);
       setAddPopoverOpen(false);
       setPetPopoverOpen(false);
+      setUtilityOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setThemePickerOpen(false);
         setAddPopoverOpen(false);
         setPetPopoverOpen(false);
+        setUtilityOpen(false);
       }
     };
     window.addEventListener('pointerdown', onPointerDown);
@@ -155,7 +165,7 @@ export const WallpaperWindow: React.FC = () => {
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [themePickerOpen, addPopoverOpen, petPopoverOpen]);
+  }, [themePickerOpen, addPopoverOpen, petPopoverOpen, utilityOpen]);
 
   // Publish bottom-right dock bounds so ProPetCanvas Dynamic Safe Pet Corridor avoids it
   useEffect(() => {
@@ -1146,6 +1156,27 @@ export const WallpaperWindow: React.FC = () => {
         />
       )}
 
+      {/* Utility Drawer anchored directly inside WallpaperWindow (never floats over other apps) */}
+      {utilityOpen && (
+        <div
+          data-wallpaper-popover="true"
+          className="fixed bottom-14 right-4 z-[66]"
+        >
+          <UtilityDrawer
+            open={utilityOpen}
+            onClose={() => setUtilityOpen(false)}
+            onOpenBreathing={() => {
+              setUtilityOpen(false);
+              setBreathingOpen(true);
+            }}
+          />
+        </div>
+      )}
+
+      {breathingOpen && (
+        <GuidedBreathingModal onClose={() => setBreathingOpen(false)} />
+      )}
+
       {/* Auto-Dismissing Feedback Toast for quick desktop actions */}
       {desktopToast && (
         <div className="fixed top-14 right-4 z-[62] pointer-events-none">
@@ -1176,6 +1207,7 @@ export const WallpaperWindow: React.FC = () => {
           onClick={() => {
             setThemePickerOpen(false);
             setPetPopoverOpen(false);
+            setUtilityOpen(false);
             setAddPopoverOpen((v) => !v);
           }}
           className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
@@ -1220,6 +1252,7 @@ export const WallpaperWindow: React.FC = () => {
           onClick={() => {
             setAddPopoverOpen(false);
             setPetPopoverOpen(false);
+            setUtilityOpen(false);
             setThemePickerOpen((v) => !v);
           }}
           className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
@@ -1239,6 +1272,7 @@ export const WallpaperWindow: React.FC = () => {
           onClick={() => {
             setAddPopoverOpen(false);
             setThemePickerOpen(false);
+            setUtilityOpen(false);
             setPetPopoverOpen((v) => !v);
           }}
           className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
@@ -1249,6 +1283,26 @@ export const WallpaperWindow: React.FC = () => {
           title="Kustomisasi kucing, warna bulu, aksesori & hewan lain"
         >
           <PawPrint className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Pet
+        </button>
+
+        <button
+          type="button"
+          data-hitbox-id="wallpaper_utility_btn"
+          data-wallpaper-dock-btn="true"
+          onClick={() => {
+            setAddPopoverOpen(false);
+            setThemePickerOpen(false);
+            setPetPopoverOpen(false);
+            setUtilityOpen((v) => !v);
+          }}
+          className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            utilityOpen
+              ? 'bg-[var(--accent-primary)]/18 text-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
+              : 'hover:bg-[var(--surface-interactive)]'
+          }`}
+          title="Buka panel Utilitas (Mixer, Hidrasi, Habit, Countdown, Sistem)"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" /> Utilitas
         </button>
 
         <span className="h-4 w-px bg-[var(--border-subtle)] mx-0.5" />
