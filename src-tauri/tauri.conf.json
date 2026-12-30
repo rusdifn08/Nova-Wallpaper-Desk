@@ -82,9 +82,23 @@
     "targets": "all",
     "publisher": "Supernova Labs Studio",
     "copyright": "Copyright (c) 2026 Supernova Labs Studio",
+    "category": "Productivity",
+    "shortDescription": "Living Cozy Interactive Wallpaper & Offline-First Productivity Suite",
+    "longDescription": "NovaWalldesk by Supernova Labs Studio transforms your desktop into an interactive, non-blocking, offline-first workspace with animated themes, roaming pets, multi-frame photo wall, and integrated productivity & wellness tools.",
     "windows": {
       "nsis": {
         "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "utils"
+      },
+      "rpm": {
+        "release": "1"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
       }
     },
     "macOS": {

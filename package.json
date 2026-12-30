@@ -9,5 +9,8 @@
     "typecheck": "pnpm --filter desktop-ui exec tsc --noEmit",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.3"
   }
 }
