@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+#[cfg(target_os = "windows")]
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use mochi_core::{
@@ -13,9 +14,12 @@ use tauri_specta::Event;
 use crate::state::AppState;
 use crate::tray::show_dashboard;
 
+#[cfg(target_os = "windows")]
 static ICON_EXTRACT_RUNNING: AtomicBool = AtomicBool::new(false);
 
+#[cfg(target_os = "windows")]
 struct ExtractResetGuard;
+#[cfg(target_os = "windows")]
 impl Drop for ExtractResetGuard {
     fn drop(&mut self) {
         ICON_EXTRACT_RUNNING.store(false, Ordering::SeqCst);
@@ -44,6 +48,7 @@ pub fn populate_shortcut_icon_urls(app_data_dir: &Path, shortcuts: &mut [AppShor
     }
 }
 
+#[cfg(target_os = "windows")]
 #[derive(serde::Serialize)]
 struct IconExtractEntry {
     src: String,
@@ -393,22 +398,22 @@ pub async fn launch_app_shortcut_with_mode(
                 .spawn()
                 .map_err(|e| DomainError::Io(e.to_string()))?;
         }
+
+        if state.settings.read().audio.sfx_enabled {
+            state.audio.play_sfx("key_click");
+        }
+        repos_apps::record_app_launch(&state.db.pool, &shortcut_id).await?;
+        let _ = WorkspaceDataChangedEvent {
+            scope: "apps".into(),
+        }
+        .emit(&app);
+        Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
         let _ = (as_admin, &target);
-        return launch_app_shortcut(app, state, shortcut_id).await;
+        launch_app_shortcut(app, state, shortcut_id).await
     }
-
-    if state.settings.read().audio.sfx_enabled {
-        state.audio.play_sfx("key_click");
-    }
-    repos_apps::record_app_launch(&state.db.pool, &shortcut_id).await?;
-    let _ = WorkspaceDataChangedEvent {
-        scope: "apps".into(),
-    }
-    .emit(&app);
-    Ok(())
 }
 
 #[tauri::command]

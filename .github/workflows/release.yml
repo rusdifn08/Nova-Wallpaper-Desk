@@ -76,17 +76,36 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Configure optional macOS signing
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          RAW_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          RAW_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          RAW_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          RAW_APPLE_ID: ${{ secrets.APPLE_ID }}
+          RAW_APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          RAW_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$RAW_APPLE_CERTIFICATE" ]; then
+            echo "Apple signing certificate detected; exporting signing env."
+            {
+              [ -n "$RAW_APPLE_SIGNING_IDENTITY" ] && echo "APPLE_SIGNING_IDENTITY=$RAW_APPLE_SIGNING_IDENTITY"
+              echo "APPLE_CERTIFICATE=$RAW_APPLE_CERTIFICATE"
+              [ -n "$RAW_APPLE_CERTIFICATE_PASSWORD" ] && echo "APPLE_CERTIFICATE_PASSWORD=$RAW_APPLE_CERTIFICATE_PASSWORD"
+              [ -n "$RAW_APPLE_ID" ] && echo "APPLE_ID=$RAW_APPLE_ID"
+              [ -n "$RAW_APPLE_PASSWORD" ] && echo "APPLE_PASSWORD=$RAW_APPLE_PASSWORD"
+              [ -n "$RAW_APPLE_TEAM_ID" ] && echo "APPLE_TEAM_ID=$RAW_APPLE_TEAM_ID"
+            } >> "$GITHUB_ENV"
+          else
+            echo "No APPLE_CERTIFICATE secret set; building unsigned macOS bundle."
+          fi
+
       - name: Build Tauri installers
         run: pnpm exec tauri build ${{ matrix.args }}
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
           NO_STRIP: 'true'
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
       - name: Stage Windows release assets
         if: runner.os == 'Windows'
