@@ -22,13 +22,9 @@ jobs:
             args: '--bundles deb rpm appimage'
             target-name: linux-x64
           - platform: macos-latest
-            args: '--target aarch64-apple-darwin --bundles dmg app'
-            rust-target: aarch64-apple-darwin
-            target-name: macos-arm64
-          - platform: macos-latest
-            args: '--target x86_64-apple-darwin --bundles dmg app'
-            rust-target: x86_64-apple-darwin
-            target-name: macos-x64
+            args: '--target universal-apple-darwin --bundles dmg app'
+            rust-target: aarch64-apple-darwin,x86_64-apple-darwin
+            target-name: macos-universal
 
     runs-on: ${{ matrix.platform }}
 
@@ -152,7 +148,7 @@ jobs:
             app_parent=$(dirname "$app_dir")
             app_name=$(basename "$app_dir")
             tar -czf "release-assets/NovaWalldesk_${ver}_${{ matrix.target-name }}.app.tar.gz" -C "$app_parent" "$app_name"
-          done < <(find target -maxdepth 5 -type d -path "*/release/bundle/macos/*.app")
+          done < <(find target -maxdepth 6 -type d -path "*/release/bundle/macos/*.app")
           count=$(find release-assets -type f | wc -l)
           if [ "$count" -lt 1 ]; then
             echo "Error: No macOS installer artifacts found in release-assets/" >&2
@@ -207,12 +203,9 @@ jobs:
               - Debian/Ubuntu: `*.deb`
               - Fedora/RHEL/openSUSE: `*.rpm`
               - Portable AppImage: `*.AppImage`
-            - **macOS (Apple Silicon — arm64)**
-              - Disk Image: `*aarch64.dmg`
-              - App Bundle Archive: `NovaWalldesk_${{ github.ref_name }}_macos-arm64.app.tar.gz`
-            - **macOS (Intel — x64)**
-              - Disk Image: `*x64.dmg`
-              - App Bundle Archive: `NovaWalldesk_${{ github.ref_name }}_macos-x64.app.tar.gz`
+            - **macOS (Universal — Apple Silicon & Intel)**
+              - Disk Image: `*universal.dmg`
+              - App Bundle Archive: `NovaWalldesk_${{ github.ref_name }}_macos-universal.app.tar.gz`
             - **Checksums**
               - `SHA256SUMS.txt`
 
