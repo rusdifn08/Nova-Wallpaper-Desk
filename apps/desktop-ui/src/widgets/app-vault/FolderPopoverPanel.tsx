@@ -26,8 +26,9 @@ export const FolderPopoverPanel: React.FC<{
   allFolders: AppFolder[];
   apps: AppShortcut[];
   singleClickLaunch: boolean;
+  maxHeightPx?: number;
   onClose: () => void;
-}> = ({ folder, allFolders, apps, singleClickLaunch, onClose }) => {
+}> = ({ folder, allFolders, apps, singleClickLaunch, maxHeightPx, onClose }) => {
   const { refreshBootstrap } = useMochiStore();
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'frequent' | 'az'>('frequent');
@@ -77,7 +78,10 @@ export const FolderPopoverPanel: React.FC<{
         setCtxMenu(null);
         setSelectedAppId(null);
       }}
-      className="pointer-events-auto relative w-[430px] max-w-[92vw] rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl p-3.5 flex flex-col gap-2.5 animate-in fade-in zoom-in-95 duration-150"
+      style={maxHeightPx ? { maxHeight: `${maxHeightPx}px` } : undefined}
+      className={`pointer-events-auto relative ${
+        maxHeightPx ? 'w-full' : 'w-[430px]'
+      } max-w-[92vw] overflow-hidden rounded-2xl mochi-widget-surface backdrop-blur-xl border border-[var(--border-subtle)] shadow-2xl p-3.5 flex flex-col gap-2.5 animate-in fade-in zoom-in-95 duration-150`}
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
@@ -143,7 +147,7 @@ export const FolderPopoverPanel: React.FC<{
       </div>
 
       {/* 4-Column Crisp Native Icon Grid */}
-      <div className="grid grid-cols-4 gap-2 max-h-64 overflow-y-auto mochi-scroll pr-1 content-start">
+      <div className="grid grid-cols-4 gap-2 flex-1 min-h-0 overflow-y-auto mochi-scroll pr-1 content-start">
         {filteredApps.length === 0 ? (
           <div className="col-span-4 py-6 text-center text-xs text-[var(--text-muted)]">
             Tidak ada aplikasi cocok.
@@ -175,7 +179,13 @@ export const FolderPopoverPanel: React.FC<{
                   e.preventDefault();
                   e.stopPropagation();
                   setSelectedAppId(app.id);
-                  setCtxMenu({ app, x: Math.min(220, e.nativeEvent.offsetX + 12), y: Math.min(180, e.nativeEvent.offsetY + 24) });
+                  const vpW = window.innerWidth || 1280;
+                  const vpH = window.innerHeight || 720;
+                  setCtxMenu({
+                    app,
+                    x: Math.max(12, Math.min(vpW - 224, e.clientX)),
+                    y: Math.max(12, Math.min(vpH - 280, e.clientY)),
+                  });
                 }}
                 title={`${app.name}\n${app.target_path}\n(Klik untuk pilih, klik kanan untuk opsi)`}
                 className={`mochi-app-tile group relative flex flex-col items-center gap-1.5 p-2 rounded-xl border cursor-pointer transition-all hover:-translate-y-0.5 active:scale-95 text-center select-none ${
@@ -224,11 +234,11 @@ export const FolderPopoverPanel: React.FC<{
         </button>
       </div>
 
-      {/* Native-Style Context Menu */}
+      {/* Native-Style Context Menu (viewport-clamped fixed overlay) */}
       {ctxMenu && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute z-50 w-52 rounded-xl mochi-widget-surface bg-[var(--surface-widget-elevated,var(--surface-widget))] border border-[var(--border-subtle)] shadow-2xl p-1.5 text-xs flex flex-col gap-0.5"
+          className="fixed z-[90] w-52 rounded-xl mochi-widget-surface bg-[var(--surface-widget-elevated,var(--surface-widget))] border border-[var(--border-subtle)] shadow-2xl p-1.5 text-xs flex flex-col gap-0.5"
           style={{ left: `${ctxMenu.x}px`, top: `${ctxMenu.y}px` }}
         >
           <div className="px-2 py-1 text-[10px] font-extrabold text-[var(--text-secondary)] truncate border-b border-[var(--border-subtle)] mb-0.5">

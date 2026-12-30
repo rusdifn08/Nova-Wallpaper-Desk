@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, EyeOff, GripVertical } from 'lucide-react';
 import { commands } from '../../bindings';
 import { useMochiStore } from '../../store/useMochiStore';
@@ -53,6 +53,14 @@ function loadSavedPos(): DockPos | null {
 export const DesktopFolderDock: React.FC = () => {
   const { appFolders, appShortcuts, settings, refreshBootstrap } = useMochiStore();
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
+  const [anchorBtnCenterX, setAnchorBtnCenterX] = useState<number | null>(null);
+  const [popoverLayout, setPopoverLayout] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
   const [osIconsHidden, setOsIconsHidden] = useState<boolean>(true);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -64,6 +72,7 @@ export const DesktopFolderDock: React.FC = () => {
   const [pos, setPos] = useState<DockPos | null>(loadSavedPos);
 
   const dockRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const dockWidthRef = useRef<number>(340);
   const expandedWidthRef = useRef<number>(340);
   const dragRef = useRef<{
@@ -85,8 +94,10 @@ export const DesktopFolderDock: React.FC = () => {
   useEffect(() => {
     if (!openFolderId) return;
     const onPointerDown = (e: PointerEvent) => {
-      const el = dockRef.current;
-      if (el && !el.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideDock = dockRef.current?.contains(target) ?? false;
+      const insidePopover = popoverRef.current?.contains(target) ?? false;
+      if (!insideDock && !insidePopover) {
         setOpenFolderId(null);
       }
     };
@@ -229,6 +240,52 @@ export const DesktopFolderDock: React.FC = () => {
     return () => ro.disconnect();
   }, [collapsed]);
 
+  const computePopoverLayout = useCallback(() => {
+    const dockEl = dockRef.current;
+    if (!openFolderId || collapsed || !dockEl) {
+      setPopoverLayout(null);
+      return;
+    }
+    const dockRect = dockEl.getBoundingClientRect();
+    const MARGIN = 12;
+    const GAP = 10;
+    const vpW = Math.max(480, window.innerWidth || 1280);
+    const vpH = Math.max(360, window.innerHeight || 720);
+    const panelW = Math.min(430, vpW - MARGIN * 2);
+    const spaceAbove = Math.max(0, dockRect.top - MARGIN - GAP);
+    const spaceBelow = Math.max(0, vpH - dockRect.bottom - MARGIN - GAP);
+    const dockCenterY = dockRect.top + dockRect.height * 0.5;
+    const openUpward = spaceBelow < 380 ? spaceAbove >= spaceBelow : dockCenterY > vpH * 0.45;
+    const dockOnRight = dockRect.left + dockRect.width * 0.5 > vpW * 0.5;
+    const idealLeft =
+      anchorBtnCenterX !== null
+        ? anchorBtnCenterX - panelW * 0.5
+        : dockOnRight
+        ? dockRect.right - panelW
+        : dockRect.left;
+    const left = Math.max(MARGIN, Math.min(vpW - panelW - MARGIN, Math.round(idealLeft)));
+
+    if (openUpward) {
+      const bottom = Math.max(MARGIN, Math.round(vpH - dockRect.top + GAP));
+      const maxHeight = Math.max(220, Math.min(460, Math.floor(vpH - bottom - MARGIN)));
+      setPopoverLayout({ left, bottom, width: panelW, maxHeight });
+    } else {
+      const top = Math.max(MARGIN, Math.round(dockRect.bottom + GAP));
+      const maxHeight = Math.max(220, Math.min(460, Math.floor(vpH - top - MARGIN)));
+      setPopoverLayout({ left, top, width: panelW, maxHeight });
+    }
+  }, [openFolderId, collapsed, anchorBtnCenterX]);
+
+  useLayoutEffect(() => {
+    computePopoverLayout();
+  }, [computePopoverLayout, pos, appFolders.length]);
+
+  useEffect(() => {
+    if (!openFolderId || collapsed) return;
+    window.addEventListener('resize', computePopoverLayout);
+    return () => window.removeEventListener('resize', computePopoverLayout);
+  }, [openFolderId, collapsed, computePopoverLayout]);
+
   const dockPos = settings?.wallpaper.desktop_vault_dock_position ?? 'bottom_left';
   const singleClick = settings?.wallpaper.desktop_vault_single_click ?? true;
   const vpWNow = typeof window !== 'undefined' ? Math.max(480, window.innerWidth || 1280) : 1280;
@@ -264,9 +321,6 @@ export const DesktopFolderDock: React.FC = () => {
       : 'bottom-2 left-4 flex-col items-start';
 
   const isHorizontal = pos !== null || dockPos !== 'left_rail';
-  const openBelow =
-    (pos !== null && pos.y < (window.innerHeight || 720) * 0.45) ||
-    (pos === null && dockPos === 'top_pill');
 
   const handleToggleOsIcons = async () => {
     const nextHide = !osIconsHidden;
@@ -280,6 +334,7 @@ export const DesktopFolderDock: React.FC = () => {
   const startDrag = (fromArrow: boolean) => (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    setOpenFolderId(null);
     const rect = dockRef.current?.getBoundingClientRect();
     const origX = pos?.x ?? rect?.left ?? 16;
     const origY = pos?.y ?? rect?.top ?? Math.max(16, (window.innerHeight || 720) - 72);
@@ -302,26 +357,39 @@ export const DesktopFolderDock: React.FC = () => {
     }
   };
 
-  const popoverNode = activeFolder ? (
-    <FolderPopoverPanel
-      folder={activeFolder}
-      allFolders={appFolders}
-      apps={grouped.get(activeFolder.id) ?? []}
-      singleClickLaunch={singleClick}
-      onClose={() => setOpenFolderId(null)}
-    />
-  ) : null;
+  const popoverNode =
+    !collapsed && activeFolder && popoverLayout ? (
+      <div
+        ref={popoverRef}
+        className="fixed z-[68] pointer-events-auto"
+        style={{
+          left: `${popoverLayout.left}px`,
+          width: `${popoverLayout.width}px`,
+          ...(popoverLayout.bottom !== undefined
+            ? { bottom: `${popoverLayout.bottom}px` }
+            : { top: `${popoverLayout.top ?? 12}px` }),
+        }}
+      >
+        <FolderPopoverPanel
+          folder={activeFolder}
+          allFolders={appFolders}
+          apps={grouped.get(activeFolder.id) ?? []}
+          singleClickLaunch={singleClick}
+          maxHeightPx={popoverLayout.maxHeight}
+          onClose={() => setOpenFolderId(null)}
+        />
+      </div>
+    ) : null;
 
   return (
-    <div
-      ref={dockRef}
-      className={`fixed z-[42] flex flex-col gap-2 pointer-events-none ${
-        isRightSide ? 'items-end' : 'items-start'
-      } ${pos ? '' : defaultAnchorClass}`}
-      style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined}
-    >
-      {/* Expanded Folder Popover opens upward cleanly unless anchored near top */}
-      {!collapsed && !openBelow && popoverNode}
+    <>
+      <div
+        ref={dockRef}
+        className={`fixed z-[42] flex flex-col gap-2 pointer-events-none ${
+          isRightSide ? 'items-end' : 'items-start'
+        } ${pos ? '' : defaultAnchorClass}`}
+        style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined}
+      >
 
       {collapsed ? (
         /* Collapsed Directional Arrow-Only Pill (points inward: Right when on left, Left when on right) */
@@ -383,7 +451,11 @@ export const DesktopFolderDock: React.FC = () => {
               <button
                 key={folder.id}
                 type="button"
-                onClick={() => setOpenFolderId((cur) => (cur === folder.id ? null : folder.id))}
+                onClick={(e) => {
+                  const br = e.currentTarget.getBoundingClientRect();
+                  setAnchorBtnCenterX(br.left + br.width * 0.5);
+                  setOpenFolderId((cur) => (cur === folder.id ? null : folder.id));
+                }}
                 title={`${folder.name} (${apps.length} apps)`}
                 className={`group relative flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-xl transition-all cursor-pointer ${
                   isOpen
@@ -474,8 +546,9 @@ export const DesktopFolderDock: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
 
-      {!collapsed && openBelow && popoverNode}
-    </div>
+      {popoverNode}
+    </>
   );
 };

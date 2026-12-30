@@ -200,6 +200,22 @@ pub fn build_specta_builder() -> Builder<tauri::Wry> {
         ])
 }
 
+fn append_crash_log(context: &str, detail: &str) {
+    let dir = MochiDb::default_data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let log_path = dir.join("novawalldesk_crash.log");
+    let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
+    let line = format!("[{ts}] [{context}] {detail}\n");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)
+    {
+        use std::io::Write;
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
 pub fn run() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter("info,mochidesk=debug")
@@ -215,6 +231,7 @@ pub fn run() {
     mochi_wallpaper::install_console_ctrl_handler();
     let prev_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        append_crash_log("panic", &info.to_string());
         mochi_wallpaper::restore_desktop_icons_emergency();
         prev_hook(info);
     }));
@@ -247,7 +264,25 @@ pub fn run() {
     }
 
     let db = tauri::async_runtime::block_on(async {
-        let db = MochiDb::connect_default().await.expect("connect MochiDb");
+        let db = match MochiDb::connect_default().await {
+            Ok(db) => db,
+            Err(first_err) => {
+                warn!("Primary DB connect failed ({first_err}); attempting safe backup & recovery");
+                append_crash_log("db_connect", &first_err.to_string());
+                let dir = MochiDb::default_data_dir();
+                let db_path = dir.join("novawalldesk.db");
+                let ts = chrono::Utc::now().timestamp();
+                let corrupt_bak = dir.join(format!("novawalldesk.db.corrupt.{ts}"));
+                if db_path.exists() {
+                    let _ = std::fs::rename(&db_path, &corrupt_bak);
+                }
+                let _ = std::fs::remove_file(dir.join("novawalldesk.db-wal"));
+                let _ = std::fs::remove_file(dir.join("novawalldesk.db-shm"));
+                MochiDb::connect_default()
+                    .await
+                    .expect("connect MochiDb after recovery")
+            }
+        };
         let _ = db.create_rolling_backup_if_needed().await;
         db
     });

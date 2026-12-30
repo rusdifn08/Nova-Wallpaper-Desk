@@ -475,4 +475,60 @@ mod tests {
             .expect("list after delete")
             .is_empty());
     }
+
+    #[tokio::test]
+    async fn test_migration_checksum_mismatch_self_heals() {
+        let tmp_path = std::env::temp_dir().join(format!(
+            "novawalldesk_checksum_test_{}.db",
+            uuid::Uuid::now_v7()
+        ));
+
+        let db = MochiDb::connect_file(&tmp_path)
+            .await
+            .expect("initial connect");
+        let task = repos::create_task(
+            &db.pool,
+            CreateTaskInput {
+                title: "Preserve me across checksum heal".into(),
+                project_id: None,
+                parent_task_id: None,
+                description_md: None,
+                status: Some("todo".into()),
+                priority: Some(2),
+                quest_type: None,
+                estimated_pomodoros: None,
+                due_at: None,
+                scheduled_start_at: None,
+                scheduled_end_at: None,
+                recurrence_rule: None,
+                tags: vec![],
+            },
+        )
+        .await
+        .expect("create marker task");
+
+        // Simulate CRLF vs LF checksum mismatch on migrations 1 and 2
+        let bogus_checksum = vec![0xAA_u8; 48];
+        for ver in [1_i64, 2_i64] {
+            sqlx::query("UPDATE _sqlx_migrations SET checksum = ?1 WHERE version = ?2")
+                .bind(&bogus_checksum)
+                .bind(ver)
+                .execute(&db.pool)
+                .await
+                .expect("corrupt migration checksum");
+        }
+        db.pool.close().await;
+
+        // Reconnecting must self-heal checksums and preserve all existing user data
+        let db2 = MochiDb::connect_file(&tmp_path)
+            .await
+            .expect("reconnect after checksum mismatch");
+        let tasks = repos::list_tasks(&db2.pool).await.expect("list tasks");
+        assert!(tasks.iter().any(|t| t.id == task.id));
+        db2.pool.close().await;
+
+        let _ = std::fs::remove_file(&tmp_path);
+        let _ = std::fs::remove_file(tmp_path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(tmp_path.with_extension("db-shm"));
+    }
 }

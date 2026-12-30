@@ -249,6 +249,7 @@ pub fn acquire_single_instance_or_focus() -> bool {
         if GetLastError() == ERROR_ALREADY_EXISTS {
             if let Ok(existing) = FindWindowW(PCWSTR::null(), w!("NovaWalldesk Studio & Settings")) {
                 if !existing.0.is_null() {
+                    let _ = ShowWindow(existing, SW_SHOW);
                     let _ = ShowWindow(existing, SW_RESTORE);
                     let _ = SetForegroundWindow(existing);
                 }

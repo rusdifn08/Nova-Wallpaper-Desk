@@ -5,7 +5,7 @@ use chrono::{Duration, Utc};
 use mochi_core::{AppSettings, DomainError, SoundTrackConfig};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Row, SqlitePool};
-use tracing::info;
+use tracing::{info, warn};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -116,11 +116,35 @@ impl MochiDb {
 
     async fn run_migrations(pool: &SqlitePool) -> Result<(), DomainError> {
         // Includes 0001..0007 (v7.0 pegboard catalog, 3D desk props & drag physics prefs)
-        sqlx::migrate!("./migrations")
-            .run(pool)
-            .await
-            .map_err(|e| DomainError::Database(format!("Migration failed: {e}")))?;
-        Ok(())
+        let migrator = sqlx::migrate!("./migrations");
+        match migrator.run(pool).await {
+            Ok(()) => Ok(()),
+            Err(sqlx::migrate::MigrateError::VersionMismatch(ver)) => {
+                warn!(
+                    version = ver,
+                    "SQLx migration checksum mismatch detected (likely CRLF/LF line-ending difference); reconciling _sqlx_migrations checksums safely"
+                );
+                for m in migrator.iter() {
+                    sqlx::query("UPDATE _sqlx_migrations SET checksum = ?1 WHERE version = ?2")
+                        .bind(m.checksum.as_ref())
+                        .bind(m.version)
+                        .execute(pool)
+                        .await
+                        .map_err(|e| {
+                            DomainError::Database(format!(
+                                "Failed to reconcile migration checksum for version {}: {e}",
+                                m.version
+                            ))
+                        })?;
+                }
+                migrator.run(pool).await.map_err(|e| {
+                    DomainError::Database(format!(
+                        "Migration failed after checksum reconciliation: {e}"
+                    ))
+                })
+            }
+            Err(e) => Err(DomainError::Database(format!("Migration failed: {e}"))),
+        }
     }
 
     pub async fn run_integrity_check(pool: &SqlitePool) -> Result<(), DomainError> {
